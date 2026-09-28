@@ -87,8 +87,12 @@ tools = ["click>=8.1", "numpy", "sounddevice", "Pillow"]
 # `unrecognized arguments: -n`, which read as a broken suite rather than a
 # missing extra until 2026-09-28. `build` is what `tests/test_packaging.py`
 # builds the wheel with; it skips, saying so, when this is absent.
-dev = ["pytest", "pytest-xdist", "pytest-randomly", "ruff>=0.16,<0.17",
-       "build"]
+# `pytest-timeout` is for CI: the public repository's first runs were killed
+# by the JOB's 30-minute limit with no log of which test hung, because a
+# job GitHub kills keeps no log. `--timeout` fails the hanging test BY NAME
+# instead (.github/workflows/tests.yml passes it; local runs need not).
+dev = ["pytest", "pytest-xdist", "pytest-randomly", "pytest-timeout",
+       "ruff>=0.16,<0.17", "build"]
 
 [project.urls]
 Homepage = "https://github.com/rhooper/synthpi-osmose"

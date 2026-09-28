@@ -32,6 +32,12 @@
 #                        visible regardless.
 #   -m "not slow"        the `slow` mark is the opt-in 609-preset sweep and
 #                        `addopts` does not deselect it.
+#   --timeout=300        a test that hangs fails BY NAME after five minutes.
+#                        Without it the third run on this repository sat in
+#                        the Test step until the job's own 30-minute limit
+#                        killed it — and a job GitHub kills keeps NO log, so
+#                        nothing said which test. `--durations=25` names the
+#                        slow ones while they are still passing.
 #
 # The first run on a new runner image is where a host Qt warning shows up as
 # an innocent-looking test failure: the assertion prints every message it
@@ -89,4 +95,4 @@ jobs:
         run: ruff check osmose/ scripts/ tests/
 
       - name: Test
-        run: pytest -q -m "not slow"
+        run: pytest -q -m "not slow" --timeout=300 --durations=25 -p no:cacheprovider
