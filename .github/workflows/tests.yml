@@ -12,10 +12,10 @@
 #                        shallow checkout has no tags and reports a bare hash.
 #   libegl1 & friends    PySide6's QPA plugin links them even for `offscreen`;
 #                        ubuntu-latest ships none of them.
-#   fonts-dejavu-*       tests/surface.py pins DejaVu Sans, Sans Mono and Sans
-#                        Condensed by name; Condensed is in `-extra`. A missing
-#                        face is substituted silently and every width test
-#                        moves, so `fc-list` is checked before the suite runs.
+#   (no fonts)           tests/surface.py SHIPS its three faces (tests/fonts/,
+#                        Book and Bold) and loads them itself, since 2026-09-28;
+#                        a system DejaVu beside them would only give Qt a
+#                        second copy to choose from.
 #   nodejs               tests/test_elk_bridge.py shells out to `node` with no
 #                        skip; the block diagrams are laid out by elkjs.
 #   libasound2-dev       python-rtmidi has no cp314 wheel yet and builds from
@@ -89,14 +89,12 @@ jobs:
           python-version: "3.14"
           cache: pip
 
-      - name: Host libraries, the pinned fonts, node
+      - name: Host libraries and node
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon-x11-0 \
-              libdbus-1-3 fonts-dejavu-core fonts-dejavu-extra nodejs \
-              libasound2-dev pkg-config
+              libdbus-1-3 nodejs libasound2-dev pkg-config
           mkdir -m 700 -p "$XDG_RUNTIME_DIR"
-          fc-list : family | grep -i "dejavu sans condensed"
           node --version
 
       - name: Install

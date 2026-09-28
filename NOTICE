@@ -90,10 +90,10 @@ Where a document quotes one of these sources it says so at the quotation.
    is bundled rather than installed.
 
 8. The DejaVu fonts authors — DejaVu Sans, DejaVu Sans Mono and DejaVu
-   Serif, version 2.37, "Fonts are (c) Bitstream (see below). DejaVu
-   changes are in public domain." Bitstream Vera Fonts Copyright (c) 2003
-   by Bitstream, Inc. tests/fonts/*.ttf, unmodified; the licence text is
-   tests/fonts/LICENSE-DejaVu.txt. Loaded by the TEST SUITE only
+   Serif, Book and Bold, version 2.37, "Fonts are (c) Bitstream (see
+   below). DejaVu changes are in public domain." Bitstream Vera Fonts
+   Copyright (c) 2003 by Bitstream, Inc. tests/fonts/*.ttf, unmodified; the
+   licence text is tests/fonts/LICENSE-DejaVu.txt. Loaded by the TEST SUITE only
    (tests/surface.py), so that every machine measures the same glyphs; the
    app ships no DejaVu and the wheel carries none.
 

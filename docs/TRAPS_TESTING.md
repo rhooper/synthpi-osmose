@@ -847,12 +847,29 @@ other file would produce a different `#rrggbb`, which is the whole assertion.
   passed on the Mac in Apple's face and failed on the runner in DejaVu's,
   with nothing in the assertion to say the two had measured different glyphs.
 
-  **THE FIX IS TO SHIP THE FILES.** `tests/fonts/` carries DejaVu Sans,
-  DejaVu Sans Mono and DejaVu Serif (2.37, their licence beside them, `NOTICE`
-  item 8), and `app()` loads them with `QFontDatabase.addApplicationFont` the
-  moment it creates the application, so FACES resolves exactly on every
-  machine. The three files are 1.4 MB and the wheel does not carry them;
-  the app bundles Oswald the same way in `deploy/fonts/`.
+  **THE FIX IS TO SHIP THE FILES — IN EVERY WEIGHT THE SURFACE ASKS FOR.**
+  `tests/fonts/` carries DejaVu Sans, DejaVu Sans Mono and DejaVu Serif,
+  Book AND Bold (2.37, their licence beside them, `NOTICE` item 8), and
+  `app()` loads them with `QFontDatabase.addApplicationFont` the moment it
+  creates the application, so FACES resolves to the same file on every
+  machine. Bold is not optional: the surface asks for `Font.DemiBold` in
+  dozens of places, and a family with one weight answers that differently
+  per platform — FreeType takes the nearest weight it can find, which on a
+  Linux box with a system DejaVu is the system's Bold, while CoreText falls
+  back to a SYSTEM face entirely. Measured 2026-09-28: the header's scan
+  line, `Font.DemiBold` with 1.2px of letter spacing, was 125.5px on the CI
+  runner and on the Pi and 115.5px on the Mac off the same Book file; with
+  Bold bundled all three measure 125.5. The six files are 3 MB and the wheel
+  does not carry them; the app bundles Oswald the same way in
+  `deploy/fonts/`, and the CI runner installs no DejaVu of its own any more.
+
+  **AND A FIT TEST IN THE FIXTURE FACE IS NOT A FIT TEST.** DejaVu Sans is
+  some twenty percent wider than the condensed face the panel wears, so
+  `test_header.py`'s "the scan message fits without being elided" — which
+  had passed for the whole life of the suite in Apple's face — fails in the
+  face it claimed to be measuring: 125.5px against a 122.7px budget. The
+  test asserts the word and the lane's arithmetic now, and says so; the fit
+  is `measure_panel.py`'s to answer, on the Pi.
 
   **WHY `faceNarrow` IS DEJAVU SERIF AND NOT DEJAVU SANS CONDENSED.** The
   QML asks for a face by family name, and "DejaVu Sans Condensed" is a

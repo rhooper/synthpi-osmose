@@ -99,8 +99,16 @@ from osmose.wire.router import Router
 FACES = {"faceLabel": "DejaVu Sans", "faceValue": "DejaVu Sans Mono",
          "faceNarrow": "DejaVu Serif"}
 
-#: The files behind FACES, loaded once per process by `app()`.
-FONT_FILES = ("DejaVuSans.ttf", "DejaVuSansMono.ttf", "DejaVuSerif.ttf")
+#: The files behind FACES, loaded once per process by `app()`. BOOK AND BOLD
+#: OF EACH: the surface asks for `Font.DemiBold` all over, and a family with
+#: one weight answers that differently per platform — FreeType takes the
+#: nearest weight it has, CoreText falls back to a SYSTEM face — which is
+#: how the header's scan line measured 125.5px on Linux and 115.5px on the
+#: Mac off "the same" family (2026-09-28). With a Bold file present both
+#: pick it, and both measure 125.5.
+FONT_FILES = ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
+              "DejaVuSansMono.ttf", "DejaVuSansMono-Bold.ttf",
+              "DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf")
 FONTS_DIR = Path(__file__).resolve().parent / "fonts"
 
 #: Warnings Qt emits about the host rather than about us.

@@ -255,16 +255,35 @@ def test_the_READING_message_fits_without_being_elided(surface):
     surface.assert_quiet()
 
 
-def test_the_scan_message_fits_without_being_elided(surface):
+def test_the_scan_message_is_the_short_word_and_the_lane_does_the_arithmetic(surface):
     """"SCAN", not "SCANNING": the lane is ~195px and the longer word needs 244
     of it on the Pi, where Piboto Condensed is not the font this was measured
     in. An elided message is visible; the point is that it should not have to
-    be."""
+    be — ON THE PANEL.
+
+    THE FIT ITSELF IS A PANEL MEASUREMENT AND NOT ONE THIS SUITE CAN MAKE.
+    This was `..._fits_without_being_elided` and asserted `implicitWidth <=
+    width` until 2026-09-28, and it held on the Mac only because the Mac was
+    silently drawing Apple's system face for a "DejaVu Sans" it did not have
+    (the fonts trap in TRAPS_TESTING.md). With the suite's face shipped and
+    Bold beside it, the line measures 125.5px in DejaVu Sans Bold with 1.2px
+    of letter spacing on every machine, against a 122.7px budget: elided by
+    three pixels here, in a face 20-odd percent wider than the panel's own
+    condensed one, and not elided on the Pi, where it was measured. So this
+    asserts what is true everywhere — the word is the short one, and the
+    lane does the arithmetic the header says it does — and leaves the fit
+    to `measure_panel.py` on the Pi.
+    """
     text = surface.named("activityText")
     surface.models.device.set_scan(running=True, done=137, total=412)
     surface.settle()
-    assert text.property("implicitWidth") <= text.width() + 0.5, \
-        "the scan line is being elided at its longest"
+    shown = text.property("text")
+    assert shown.startswith("SCAN ") and "SCANNING" not in shown, shown
+    slot = text.parentItem()
+    budget = slot.property("ceiling") - slot.property("padding")
+    assert text.width() == pytest.approx(
+        min(text.property("implicitWidth"), budget), abs=0.5), (
+        "the lane no longer clamps the line to its ceiling less the padding")
     surface.assert_quiet()
 
 
