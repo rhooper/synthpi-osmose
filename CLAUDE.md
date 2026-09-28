@@ -1175,6 +1175,19 @@ runs it — the config is not the gate, the test is.
 - **A PROBE'S PORT ANNOUNCEMENT MUST *LEAD* WITH THE WORD `port`, and a
   sentence containing it does not.** `tests/test_probe_ports.py` also wants
   BOTH wires opened.
+- **A `close()` THAT ONLY SCHEDULES A DELETE, IN A HARNESS WITH NO EVENT
+  LOOP, DELETES NOTHING.** `deleteLater()` posts a DeferredDelete that a
+  plain `processEvents()` from loop level zero never delivers, and a root
+  window has no parent to cascade from. `tests/surface.py`'s `close()`
+  closes both windows, schedules them, and delivers with
+  `sendPostedEvents(None, QEvent.DeferredDelete)` — measured 2026-09-28
+  after 338 leaked windows, 7.6 GB and five CI runs that swapped to death.
+- **THE SUITE'S PINNED FACES WERE NAMED, NOT SHIPPED, so a width test
+  measured a different font on every machine.** The dev Mac has no DejaVu
+  and resolved every one to Apple's system face; the CI runner had the
+  real thing. `tests/fonts/` bundles the three and `app()` loads them;
+  `faceNarrow` is DejaVu Serif because "DejaVu Sans Condensed" is a family
+  only where fontconfig says so.
 
 ---
 

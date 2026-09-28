@@ -770,3 +770,105 @@ other file would produce a different `#rrggbb`, which is the whole assertion.
   round trip every time.
 
 ---
+
+### A `close()` THAT ONLY SCHEDULES A DELETE, IN A HARNESS WITH NO EVENT LOOP, DELETES NOTHING
+
+- **A `close()` THAT ONLY SCHEDULES A DELETE, IN A HARNESS WITH NO EVENT
+  LOOP, DELETES NOTHING.** `tests/surface.py`'s `Surface.close()` called
+  `deleteLater()` on the QML engine and the models' root and then
+  `processEvents()` once, and that was the whole of its teardown from
+  2026-08-02 to 2026-09-28. Two things were wrong with it, and neither showed
+  on the Mac.
+
+  **`deleteLater()` from loop level zero is a promise the harness never
+  keeps.** Qt delivers a DeferredDelete when control returns to an event loop
+  at or below the level the call was made at; a test harness that never calls
+  `exec()` is at level zero, and a plain `processEvents()` there does not
+  count. `QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)` is
+  the documented way to deliver them by hand, and `close()` does that now.
+
+  **The two root windows were never scheduled at all.** A
+  `QQmlApplicationEngine`'s root objects have no parent (the trap above about
+  holding the window is the same fact from the other side), so deleting the
+  engine and the models' root reaches neither `Shell.window` nor
+  `Shell.matrix_window`. `close()` now closes both and calls `deleteLater()`
+  on each before delivering.
+
+  **MEASURED, serially on the dev Mac, 2026-09-28**, with a plugin printing
+  `ru_maxrss`, `QGuiApplication.allWindows()` and the thread count every
+  twenty tests across six surface-building files:
+
+  | tests | before: maxrss | live windows | after: maxrss | live windows |
+  |---|---|---|---|---|
+  | 20 | 1,036 MB | 40 | 295 MB | 0 |
+  | 100 | 3,407 MB | 158 | 370 MB | 0 |
+  | 200 | 7,608 MB | 338 | 402 MB | 0 |
+
+  Roughly 1.7 windows and 35 MB leaked per test, and the same 211 tests
+  ran in 157 s before and 91 s after.
+
+  **WHY THE MAC NEVER NOTICED.** `-n auto` on a ten-core machine with
+  `--dist loadfile` hands each worker a few files, so no process builds more
+  than a few dozen surfaces, and the machine has memory to spare. The public
+  repository's CI runner has four cores and seven gigabytes: each xdist
+  worker built hundreds, the process swapped, and the next `engine.load()`
+  took five minutes. Five runs went by before the cause was named — the first
+  killed by the job's 30-minute limit, which keeps NO LOG (a job GitHub
+  kills discards the step's output, so nothing said which test), then a
+  per-test timeout by SIGNAL that never fired (the interpreter never got
+  control back from Qt's C++ loop), then the THREAD method, which under xdist
+  ends the worker and takes the test's name with it (`node down: Not properly
+  terminated`). One serial, verbose run (`-n 0 -v`) is what finally printed
+  each test's name as it started and the growth from 33 s to 84 s to 172 s
+  to a 438 s timeout across four surfaces in a row — the signature of a
+  process running out of memory, not of any one test.
+
+  **WHAT IT DOES NOT COVER.** The app itself is not affected: it builds one
+  shell per process and re-execs on reload. `run_for()` and `settle()` are
+  unchanged. Anything else a test creates outside the shell — a `QLocalServer`,
+  a `Router`, a thread — is its own to release; `close()` releases the shell.
+
+---
+
+### THE SUITE'S PINNED FACES WERE NAMED, NOT SHIPPED, so a width test measured a different font on every machine
+
+- **THE SUITE'S PINNED FACES WERE NAMED, NOT SHIPPED, so a width test
+  measured a different font on every machine.** `tests/surface.py` has
+  pinned `faceLabel`, `faceValue` and `faceNarrow` to "DejaVu Sans", "DejaVu
+  Sans Mono" and "DejaVu Sans Condensed" by NAME since the suite was built,
+  on the reasoning that a named family is the same on every machine. It is
+  the same on every machine that HAS it. Measured 2026-09-28 with
+  `QFontInfo`: on the dev Mac none of the three exists, and Qt resolved every
+  one of them to `.AppleSystemUIFont` — `exactMatch() == False` for all
+  three, the "Populating font family aliases" warning the suite lists as
+  benign being the only sign — while the CI runner, which installs
+  `fonts-dejavu-core` and `fonts-dejavu-extra`, resolved the real faces.
+  `tests/test_header.py::test_the_scan_message_fits_without_being_elided`
+  passed on the Mac in Apple's face and failed on the runner in DejaVu's,
+  with nothing in the assertion to say the two had measured different glyphs.
+
+  **THE FIX IS TO SHIP THE FILES.** `tests/fonts/` carries DejaVu Sans,
+  DejaVu Sans Mono and DejaVu Serif (2.37, their licence beside them, `NOTICE`
+  item 8), and `app()` loads them with `QFontDatabase.addApplicationFont` the
+  moment it creates the application, so FACES resolves exactly on every
+  machine. The three files are 1.4 MB and the wheel does not carry them;
+  the app bundles Oswald the same way in `deploy/fonts/`.
+
+  **WHY `faceNarrow` IS DEJAVU SERIF AND NOT DEJAVU SANS CONDENSED.** The
+  QML asks for a face by family name, and "DejaVu Sans Condensed" is a
+  family name only where fontconfig says so: on Linux the file registers
+  both "DejaVu Sans" and "DejaVu Sans Condensed"; on macOS
+  `addApplicationFont` on the same file registers "DejaVu Sans" with a
+  Condensed style and the condensed name resolves to nothing. A fixture that
+  is its own family everywhere is the only one that measures the same
+  everywhere, and `faceNarrow` was never meant to be a narrow face here —
+  only a family DIFFERENT from `faceLabel`, so `test_voice_notes.py` can
+  tell the two roles apart by name.
+
+  **WHAT IT DOES NOT COVER.** Every width budget on the panel was measured
+  against Piboto Condensed on the Pi, and a width test in the suite is still
+  a test of the layout arithmetic at one known face, not of the fit on the
+  panel. `measure_panel.py` on the Pi is what answers that; the fonts trap
+  in `TRAPS_SURFACE.md` is unchanged.
+
+---

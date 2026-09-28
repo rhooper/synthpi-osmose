@@ -44,14 +44,21 @@ import os
 # before Qt is loaded, which is the whole point of the arrangement.
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+import gc
 import json
 import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QtMsgType, qInstallMessageHandler
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QObject,
+    QtMsgType,
+    qInstallMessageHandler,
+)
+from PySide6.QtGui import QFontDatabase, QGuiApplication
 
 from osmose.core import ribbon
 
@@ -69,19 +76,32 @@ from osmose.qt import probe
 from osmose.store.presets import PresetDatabase
 from osmose.wire.router import Router
 
-#: Resolving the real families costs half a second of font-database population
-#: and says nothing about this code. Anything asserting a WIDTH has to think
-#: about this: every budget on the panel was measured against a condensed face,
-#: so a width test run here is a test of the layout arithmetic, not of whether
-#: it fits on the Pi. `measure_panel.py` on the Pi is what answers that.
+#: THE THREE FACES ARE BUNDLED (`tests/fonts/`, DejaVu 2.37) AND LOADED BY
+#: `app()`, so every machine measures the same glyphs. Until 2026-09-28 they
+#: were named and not shipped: the dev Mac has no DejaVu at all, so every width
+#: test there measured Apple's system face while the CI runner, which does
+#: have DejaVu, measured the real thing — and a fit test passed on one and
+#: failed on the other with nothing in the assertion to say why. Anything
+#: asserting a WIDTH still has to think: every budget on the panel was measured
+#: against a condensed face on the Pi, so a width test here is a test of the
+#: layout arithmetic at ONE known face, not of whether it fits on the Pi.
+#: `measure_panel.py` on the Pi is what answers that.
 #:
 #: `faceNarrow` is DELIBERATELY A DIFFERENT FAMILY from `faceLabel` here, and
 #: not the narrow face any real machine resolves: the note labels are the one
 #: thing that asks for it, and a fixture where the two roles were the same
 #: string could not tell "bound the narrow role" from "bound the label role".
-#: `test_voice_notes.py` reads these by NAME for exactly that reason.
+#: `test_voice_notes.py` reads these by NAME for exactly that reason. It is
+#: DejaVu SERIF rather than DejaVu Sans Condensed because a family name is the
+#: only handle QML has, and "DejaVu Sans Condensed" is a family only where
+#: fontconfig says so (Linux); on macOS the same file registers as a style of
+#: "DejaVu Sans". A face that is its own family everywhere is the fixture.
 FACES = {"faceLabel": "DejaVu Sans", "faceValue": "DejaVu Sans Mono",
-         "faceNarrow": "DejaVu Sans Condensed"}
+         "faceNarrow": "DejaVu Serif"}
+
+#: The files behind FACES, loaded once per process by `app()`.
+FONT_FILES = ("DejaVuSans.ttf", "DejaVuSansMono.ttf", "DejaVuSerif.ttf")
+FONTS_DIR = Path(__file__).resolve().parent / "fonts"
 
 #: Warnings Qt emits about the host rather than about us.
 BENIGN = ("Populating font family aliases",)
@@ -304,8 +324,16 @@ def seeded_ring(megabytes: float):
 
 
 def app() -> QGuiApplication:
-    """The one application object. Qt allows exactly one per process."""
-    return QGuiApplication.instance() or QGuiApplication([])
+    """The one application object. Qt allows exactly one per process — and
+    the suite's three faces go in with it, once, so that FACES resolves to
+    the bundled files and never to whatever the host substitutes."""
+    instance = QGuiApplication.instance()
+    if instance is None:
+        instance = QGuiApplication([])
+        for name in FONT_FILES:
+            font_id = QFontDatabase.addApplicationFont(str(FONTS_DIR / name))
+            assert font_id >= 0, f"tests/fonts/{name} did not load"
+    return instance
 
 
 def run_for(seconds: float) -> None:
@@ -682,11 +710,30 @@ class Surface:
                                 + "\n  ".join(complaints[:10]))
 
     def close(self) -> None:
+        """Take the surface DOWN, not just out of sight.
+
+        MEASURED 2026-09-28, serially on the Mac: 200 tests left 338 live
+        windows and a 7.6 GB process, because `deleteLater()` posts a
+        DeferredDelete that a plain `processEvents()` from loop level zero
+        — which is where a harness with no `exec()` always is — never
+        delivers, and because the two root windows were never scheduled at
+        all (they have no parent; `root.deleteLater()` reaches the models,
+        not them). One process building a few hundred surfaces grew until
+        the CI runner swapped, and the QML load of the next surface took
+        five minutes. `sendPostedEvents(None, DeferredDelete)` is the
+        documented way to deliver them from here.
+        """
         self.shell.timers.stop()
         self.shell.close_policies()
         self.shell.engine.close()
+        for window in (self.shell.matrix_window, self.shell.window):
+            if window is not None:
+                window.close()
+                window.deleteLater()
         if self.shell.qml is not None:
             self.shell.qml.deleteLater()
         self.root.deleteLater()
         self.watch.release()
+        QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
         self.instance.processEvents()
+        gc.collect()

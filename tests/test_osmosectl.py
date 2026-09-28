@@ -375,11 +375,18 @@ def test_a_server_that_closes_mid_reply_says_so_and_names_what_it_held():
     only clue to where the server got to. The close happens after the request
     goes out, because closing first turns this into a broken pipe on the SEND
     — a different failure, and one that would pass this test for the wrong
-    reason."""
+    reason.
+
+    THE SERVER READS THE REQUEST BEFORE IT DIES. On Linux a unix socket closed
+    with unread data in its receive queue answers the peer's next `recv` with
+    ECONNRESET rather than EOF — a different failure again, and the one this
+    test hit on the first CI run (2026-09-28); macOS delivers EOF either way.
+    A server that got as far as half a reply had read the request."""
     control, other = paired()
 
     def cut():
         time.sleep(0.1)
+        other.recv(65536)
         other.sendall(b'{"id": 1, "ok": tr')
         other.close()
 

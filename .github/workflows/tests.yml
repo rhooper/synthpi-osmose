@@ -37,30 +37,19 @@
 #                        the Test step until the job's own 30-minute limit
 #                        killed it — and a job GitHub kills keeps NO log, so
 #                        nothing said which test. `--durations=25` names the
-#                        slow ones while they are still passing.
+#                        slow ones while they are still passing; `-rfEs`
+#                        lists failures, errors and skips at the end.
 #   --timeout-method=thread
-#                        The fourth run stalled twice for ~10 minutes each
-#                        with the SIGNAL method armed and nothing fired: a
-#                        test stuck inside Qt's C++ event loop never returns
-#                        to the interpreter, so SIGALRM's handler never runs.
-#                        The thread method needs no cooperation — it dumps
-#                        every thread's stack to stderr (which IS the answer
-#                        wanted: where it hung) and ends the worker; xdist
-#                        then reports the test the worker died in, by name.
-#   timeout-minutes: 45  The runner is slow: 68% of the suite in three
-#                        minutes, then whatever the stalls cost. Enough to
-#                        finish and PRINT the failure summary, which a killed
-#                        job never does.
-#   -n 0, -v, PYTHONUNBUFFERED
-#                        DIAGNOSTIC, 2026-09-28. Under xdist a worker the
-#                        thread timeout ends takes its stack dump and the
-#                        failing test's name with it (`node down: Not
-#                        properly terminated`, and the summary never
-#                        prints), and the fifth run's last hang at 98% was
-#                        never ended at all. Serial and verbose, the name
-#                        of every test prints as it STARTS, a failure prints
-#                        where it happens, and the dump is the job's own
-#                        stderr. Slower, and the whole point for now.
+#                        The SIGNAL method cannot interrupt a test stuck
+#                        inside Qt's C++ event loop (SIGALRM's handler runs
+#                        only when the interpreter gets control). The thread
+#                        method dumps every thread's stack and ends the
+#                        process. Under xdist that costs the failing test's
+#                        name (`node down`); one serial, verbose run
+#                        (`-n 0 -v`, 2026-09-28) is what found the cause —
+#                        `tests/surface.py`'s close leaking every window —
+#                        and that is the move to make if a hang comes back.
+#   PYTHONUNBUFFERED     so a killed step's log ends where the run did.
 #
 # The first run on a new runner image is where a host Qt warning shows up as
 # an innocent-looking test failure: the assertion prints every message it
@@ -85,7 +74,7 @@ concurrency:
 jobs:
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     env:
       QT_QPA_PLATFORM: offscreen
       XDG_RUNTIME_DIR: /tmp/xdg-runtime
@@ -119,4 +108,4 @@ jobs:
         run: ruff check osmose/ scripts/ tests/
 
       - name: Test
-        run: pytest -v -n 0 -m "not slow" --timeout=300 --timeout-method=thread --durations=25 -rfEs -p no:cacheprovider
+        run: pytest -q -m "not slow" --timeout=300 --timeout-method=thread --durations=25 -rfEs -p no:cacheprovider

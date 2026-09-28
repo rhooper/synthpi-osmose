@@ -89,7 +89,15 @@ Where a document quotes one of these sources it says so at the quotation.
    deploy/fonts/OFL-Oswald.txt and deploy/fonts/README.md says why the face
    is bundled rather than installed.
 
-8. Python dependencies are installed from PyPI under their own licences and
+8. The DejaVu fonts authors — DejaVu Sans, DejaVu Sans Mono and DejaVu
+   Serif, version 2.37, "Fonts are (c) Bitstream (see below). DejaVu
+   changes are in public domain." Bitstream Vera Fonts Copyright (c) 2003
+   by Bitstream, Inc. tests/fonts/*.ttf, unmodified; the licence text is
+   tests/fonts/LICENSE-DejaVu.txt. Loaded by the TEST SUITE only
+   (tests/surface.py), so that every machine measures the same glyphs; the
+   app ships no DejaVu and the wheel carries none.
+
+9. Python dependencies are installed from PyPI under their own licences and
    are not redistributed here. PySide6 (Qt for Python) is
    "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only" and is used as an ordinary
    runtime dependency; the rest are MIT or BSD — pyproject.toml names them.
