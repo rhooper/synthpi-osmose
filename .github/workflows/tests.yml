@@ -51,6 +51,16 @@
 #                        minutes, then whatever the stalls cost. Enough to
 #                        finish and PRINT the failure summary, which a killed
 #                        job never does.
+#   -n 0, -v, PYTHONUNBUFFERED
+#                        DIAGNOSTIC, 2026-09-28. Under xdist a worker the
+#                        thread timeout ends takes its stack dump and the
+#                        failing test's name with it (`node down: Not
+#                        properly terminated`, and the summary never
+#                        prints), and the fifth run's last hang at 98% was
+#                        never ended at all. Serial and verbose, the name
+#                        of every test prints as it STARTS, a failure prints
+#                        where it happens, and the dump is the job's own
+#                        stderr. Slower, and the whole point for now.
 #
 # The first run on a new runner image is where a host Qt warning shows up as
 # an innocent-looking test failure: the assertion prints every message it
@@ -79,6 +89,7 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       XDG_RUNTIME_DIR: /tmp/xdg-runtime
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -108,4 +119,4 @@ jobs:
         run: ruff check osmose/ scripts/ tests/
 
       - name: Test
-        run: pytest -q -m "not slow" --timeout=300 --timeout-method=thread --durations=25 -p no:cacheprovider
+        run: pytest -v -n 0 -m "not slow" --timeout=300 --timeout-method=thread --durations=25 -rfEs -p no:cacheprovider
