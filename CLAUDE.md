@@ -1297,6 +1297,17 @@ revision 0007. Do not delete the `v1-final` tag.
   Audio's explicit permission or a real IP opinion before any public or
   open-source release** — the explicit long-term goal of this project.
 
+  **THE PUBLICATION TREE EXISTS AND IS STILL PRIVATE, 2026-09-28.** This
+  `main` is a single-commit orphan (v3.0.0) with no vendor data in it or
+  behind it, pushed to `rhooper/synthpi-osmose` — set PRIVATE until the
+  owner flips it, against exactly the rule above. The full history lives on
+  as `private-main` in `rhooper/synthpi-osmose-private` (tag
+  `archive/full-history-2026-09-28`), and the Osmose-specific data in the
+  private `osmose-data` repository beside this checkout. `NOTICE` and
+  `docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing state the header's status
+  honestly either way; the flip is `gh repo edit --visibility public`, and
+  it is the owner's.
+
   **This is NOT the same question as the vendored elkjs**, and the two must
   not be conflated when the release question is next asked. `scripts/
   vendor/elk.bundled.js` is `EPL-2.0 OR GPL-3.0-or-later` — a real dual

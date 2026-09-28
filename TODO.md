@@ -15,6 +15,28 @@ history only.
 
 ---
 
+## Publication — 2026-09-28, waiting on the owner
+
+The tree was prepared for publication and pushed as a fresh single-commit
+history to `rhooper/synthpi-osmose`, **still private**. Open:
+
+- **The visibility flip is the owner's.** `CLAUDE.md` § Status names the
+  gate: Haken Audio's permission or an IP opinion on the `HakenMidi.h`
+  prose this tree quotes. `gh repo edit --visibility public` when decided.
+- **Reaching the Pi's control port from the dev Mac.** Python sockets get
+  `No route to host` to `10.19.69.138:5510` at once, while `nc -z -G 5` and
+  `ssh -o ConnectTimeout=10` connect — the same Mac oddity `CLAUDE.md`
+  records for ssh and ping. The listener is verified ON THE PI (`ss -ltnp`,
+  the banner); `osmosectl --host` from this Mac does not work until that is
+  understood. The Pi's own venv has no `click`, so `osmosectl.py` cannot run
+  there either (`nc -U -i 2 /run/osmose/osmose.ctl` can).
+- **Tests that read the preset archive skip without `../osmose-data`** — 18
+  by name, in `tests/test_gen_preset_blocks.py` and
+  `tests/test_preset_capture.py`. A generated deep capture with 22 formulas
+  and ~85 cords would let them run everywhere; not built.
+
+---
+
 ## Where things stand
 
 Deployed, autostarting across reboots, in daily use — the app is the whole X
