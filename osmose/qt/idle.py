@@ -234,13 +234,25 @@ class IdlePolicy(QObject):
 
         # `--saver-now` DOES NOT FORCE THE STATE, it declines to claim startup
         # as activity. The machine then computes `saver` from an elapsed time
-        # that has never been reset, which means the panel is genuinely idle
-        # rather than pinned: the first touch wakes it, the dim threshold still
-        # exists behind it, and `state` is still something the policy DERIVED
-        # rather than something it was told. Forcing `Device.set_idle_state`
-        # would have produced a saver nothing could wake, and the bug would
-        # have read as a touch fault.
+        # that is already past the saver threshold, which means the panel is
+        # genuinely idle rather than pinned: the first touch wakes it, the dim
+        # threshold still exists behind it, and `state` is still something the
+        # policy DERIVED rather than something it was told. Forcing
+        # `Device.set_idle_state` would have produced a saver nothing could
+        # wake, and the bug would have read as a touch fault.
+        #
+        # `sleep(now)`, NOT `pump(now)`. Until 2026-09-28 this pumped the
+        # machine against a last activity of 0.0, so the elapsed time was the
+        # MONOTONIC CLOCK — the machine's uptime — and `--saver-now` on a
+        # panel booted less than ten minutes ago came up `dim`, or `awake`,
+        # and not in the saver at all. The dev Mac's uptime is days, which is
+        # why the test for this passed there and failed on a CI runner that
+        # had been up for four minutes. `sleep` sets the elapsed time to the
+        # saver threshold by construction, and is what the device menu's
+        # SLEEP NOW already uses for the same reason; the pump that follows
+        # is what DERIVES the state from it.
         if start_idle:
+            self._machine.sleep(time.monotonic())
             self._machine.pump(time.monotonic())
         else:
             self._machine.activity(time.monotonic())

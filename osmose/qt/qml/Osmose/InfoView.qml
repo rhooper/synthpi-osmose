@@ -459,6 +459,14 @@ Item {
                     color: CurrentPreset.address.favourite === true
                            ? Theme.coral : Theme.inkFaint
                     font { family: Theme.faceLabel; pixelSize: Theme.sizeValue }
+                    // A FINGER TARGET, not a glyph: the star's advance is
+                    // 27px at this size in the suite's face (measured
+                    // 2026-09-28 on the CI runner, which is what caught it —
+                    // the Mac's sweep had let it through), and the finger
+                    // minimum is 28. Floored at the minimum, centred, so the
+                    // tap lands on the same pixels the eye does.
+                    width: Math.max(implicitWidth, Theme.fingerMin)
+                    horizontalAlignment: Text.AlignHCenter
                     TapHandler { onTapped: root.starred() }
                 }
 

@@ -58,7 +58,7 @@ from PySide6.QtCore import (
     QtMsgType,
     qInstallMessageHandler,
 )
-from PySide6.QtGui import QFontDatabase, QGuiApplication
+from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication
 
 from osmose.core import ribbon
 
@@ -333,6 +333,16 @@ def app() -> QGuiApplication:
         for name in FONT_FILES:
             font_id = QFontDatabase.addApplicationFont(str(FONTS_DIR / name))
             assert font_id >= 0, f"tests/fonts/{name} did not load"
+        # UNHINTED, so the same file lays out the same everywhere. FreeType
+        # on Linux rounds every advance to whole pixels under its default
+        # hinting and CoreText never does: measured 2026-09-28, the header's
+        # "SCAN 137/412" at DejaVu Sans 14px was 125.5px on the CI runner and
+        # 115.5px on the Mac, off the same TTF. A QML `Text` starts from the
+        # application font and overrides family and size only, so the
+        # preference set here is the one every item lays out with.
+        default = instance.font()
+        default.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+        instance.setFont(default)
     return instance
 
 

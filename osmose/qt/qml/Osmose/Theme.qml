@@ -496,6 +496,9 @@ QtObject {
     // 1280 x 400, budgeted exactly.
     // 52 + 190 + 158 = 400, exactly.
     readonly property int headerHeight: 52    // was 40 — tabs need a bigger target
+    //: The smallest a tap target may be in its smaller dimension — the 28px
+    //: finger minimum every press sweep in tests/ measures against.
+    readonly property int fingerMin: 28
     readonly property int macroHeight:  190
     readonly property int detailHeight: 158
     readonly property int gap:          9     // between wells; the chassis shows through
