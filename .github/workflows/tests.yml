@@ -38,6 +38,19 @@
 #                        killed it — and a job GitHub kills keeps NO log, so
 #                        nothing said which test. `--durations=25` names the
 #                        slow ones while they are still passing.
+#   --timeout-method=thread
+#                        The fourth run stalled twice for ~10 minutes each
+#                        with the SIGNAL method armed and nothing fired: a
+#                        test stuck inside Qt's C++ event loop never returns
+#                        to the interpreter, so SIGALRM's handler never runs.
+#                        The thread method needs no cooperation — it dumps
+#                        every thread's stack to stderr (which IS the answer
+#                        wanted: where it hung) and ends the worker; xdist
+#                        then reports the test the worker died in, by name.
+#   timeout-minutes: 45  The runner is slow: 68% of the suite in three
+#                        minutes, then whatever the stalls cost. Enough to
+#                        finish and PRINT the failure summary, which a killed
+#                        job never does.
 #
 # The first run on a new runner image is where a host Qt warning shows up as
 # an innocent-looking test failure: the assertion prints every message it
@@ -62,7 +75,7 @@ concurrency:
 jobs:
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       QT_QPA_PLATFORM: offscreen
       XDG_RUNTIME_DIR: /tmp/xdg-runtime
@@ -95,4 +108,4 @@ jobs:
         run: ruff check osmose/ scripts/ tests/
 
       - name: Test
-        run: pytest -q -m "not slow" --timeout=300 --durations=25 -p no:cacheprovider
+        run: pytest -q -m "not slow" --timeout=300 --timeout-method=thread --durations=25 -p no:cacheprovider
