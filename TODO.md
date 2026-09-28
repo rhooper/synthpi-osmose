@@ -20,9 +20,11 @@ history only.
 The tree was prepared for publication and pushed as a fresh single-commit
 history to `rhooper/synthpi-osmose`, **still private**. Open:
 
-- **The visibility flip is the owner's.** `CLAUDE.md` § Status names the
-  gate: Haken Audio's permission or an IP opinion on the `HakenMidi.h`
-  prose this tree quotes. `gh repo edit --visibility public` when decided.
+- **PARKED — the owner's call, 2026-09-28: "leave it private for now."**
+  `CLAUDE.md` § Status names the gate: Haken Audio's permission or an IP
+  opinion on the `HakenMidi.h` prose this tree quotes. When that changes,
+  the flip is `gh repo edit --visibility public` on `rhooper/synthpi-osmose`
+  and nothing else; the tree is already in its public shape.
 - **Reaching the Pi's control port from the dev Mac.** Python sockets get
   `No route to host` to `10.19.69.138:5510` at once, while `nc -z -G 5` and
   `ssh -o ConnectTimeout=10` connect — the same Mac oddity `CLAUDE.md`
