@@ -12,6 +12,15 @@
 #     v1.2.0                 exactly a tagged release
 #     v1.2.0+7.g1a2b3c4      seven commits past it
 #     v1.2.0+7.g1a2b3c4.dirty  ...with uncommitted changes
+#     v1.2.0+dirty           uncommitted changes on the release itself
+#
+# EVERYTHING AFTER THE `+` IS PEP 440's LOCAL SEGMENT, and "dirty" has to
+# live there too: `3.0.4.dirty` — which is what a dirty tree ON a tag
+# rendered until 2026-09-28 — is not a version at all, and setuptools
+# refuses it, so neither a wheel nor `pip install -e .` could be built from
+# a tree with local changes. Found by tests/test_packaging.py the first time
+# it ran on a dirty tree; the hook tags every commit, so the tree is
+# usually clean and the case had never come up.
 #
 # THE PI HAS NO .git. scripts/deploy.sh excludes it, deliberately — the
 # appliance should not carry the history of how it got here. So deploy STAMPS
@@ -73,7 +82,9 @@ def _from_git() -> str | None:
         version = f"{UNTAGGED}+g{raw}"
     else:
         version = raw.lstrip("v")
-    return version + (".dirty" if dirty else "")
+    if not dirty:
+        return version
+    return f"{version}.dirty" if "+" in version else f"{version}+dirty"
 
 
 def _from_stamp() -> str | None:
@@ -118,7 +129,9 @@ def short() -> str:
     """
     full = version()
     base, _, meta = full.partition("+")
-    dirty = full.endswith(".dirty")
+    dirty = meta.endswith("dirty")
+    if dirty:
+        meta = meta.removesuffix("dirty").rstrip(".")
     if not meta:
         return base + ("*" if dirty else "")
     distance = meta.split(".")[0]
