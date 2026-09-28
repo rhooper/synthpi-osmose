@@ -1,0 +1,77 @@
+#!/bin/sh
+#
+# post-commit — tag a new version on every commit to `main`, level decided
+# from the commit itself.
+#
+#   scripts/install_hooks.sh      # link this into .git/hooks
+#   git config --unset core.hooksPath    # ...it does not use that; see below
+#
+# Asked for by the owner 2026-08-05: *"bump minor every commit"*, then the same
+# day: *"bump minor and point releases automatically, using standard semver
+# rules to decide which"*. `version.py bump auto` is where the deciding lives
+# and where the reasoning for it is written down; the short version is that
+# semver's own rules are about a public API and this is an appliance, so what
+# is mechanised is `version.py`'s own translation of them, MAJOR is never
+# inferred, and a `Version: major|minor|patch|skip` trailer always wins.
+#
+# ─── WHY post-commit AND NOT pre-commit, WHICH IS WHAT WAS ASKED FOR ─────────
+#
+# `pre-commit` runs BEFORE the commit object exists, so `HEAD` there is the
+# PARENT. A tag written from it would name the previous commit — every version
+# in the history would be off by one, silently, and `git describe` would report
+# the new work as `+1` past a tag that is actually the thing before it.
+#
+# `post-commit` runs once the commit exists and `HEAD` is it. Its exit code is
+# ignored by git, which is the other half of why it is the right hook: a
+# failure here can never lose a commit.
+#
+# ─── WHAT THIS COSTS, AND IT IS NOT NOTHING ──────────────────────────────────
+#
+# The FIRST version of this hook bumped minor unconditionally, which spent
+# `version.py`'s own definition of the word — a typo fix in a document became a
+# minor release. `auto` buys that back: the definition sorts the history again,
+# at the price of a heuristic that can be wrong, which is what the trailer is
+# for. A version that is occasionally one level generous is a much smaller
+# problem than one that means nothing at all.
+#
+# The remaining cost is quieter and `auto` does not touch it. `git describe`
+# reports `2.3.0+108.g63249c9`, and the `+108` is how far past a release this
+# build is — the number `deploy.sh` stamps into the payload and the device menu
+# shows. With a tag on every commit that suffix is permanently `+0`, so the
+# version says WHICH commit and stops saying HOW FAR. RELEASES.md, which is
+# organised by tag, gains a row a commit.
+#
+# ─── ONLY ON `main`, AND ONLY IN THE PRIMARY WORKTREE ────────────────────────
+#
+# `.git/hooks` is shared by every worktree (`$GIT_COMMON_DIR/hooks`), and this
+# repository runs up to four agent worktrees at once. Without this guard they
+# would each consume version numbers from one namespace concurrently — `bump`
+# refuses a tag that already exists, so the visible result would be a race that
+# mostly skips, which is worse than either doing it or not.
+#
+# Nothing is lost by it: a feature branch merges to `main` as a merge commit,
+# and that commit bumps — through `post-merge`, which execs this file, because
+# `git merge` does not run post-commit (found 2026-09-24, the hard way). The
+# version line therefore means `main`'s history, which is the only history
+# that is ever deployed.
+
+set -u
+
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+[ "$branch" = "main" ] || exit 0
+
+# ALREADY TAGGED IS NOT A FAILURE. A hand-cut `version.py bump` immediately
+# before a commit, or any other route that put a tag on this exact commit,
+# means the label already exists and a second one would be a duplicate of it.
+if git describe --tags --exact-match HEAD >/dev/null 2>&1; then
+    exit 0
+fi
+
+root=$(git rev-parse --show-toplevel)
+python3 "$root/scripts/version.py" bump auto --allow-dirty || {
+    # Deliberately loud. The commit stands either way — git ignores this exit
+    # code — so a silent skip would leave the history a version short with
+    # nothing anywhere saying when it stopped.
+    echo "post-commit: the minor bump did NOT happen; this commit has no tag" >&2
+    exit 0
+}

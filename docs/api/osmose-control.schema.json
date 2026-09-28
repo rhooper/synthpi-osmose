@@ -1,0 +1,665 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://synthpi-osmose.invalid/osmose-control.schema.json",
+  "title": "Osmose control socket",
+  "description": "Every line either end of the Osmose control socket may send.\n\nTHE TRANSPORT IS NOT HTTP. It is line-delimited JSON — one object per line, UTF-8, terminated by \\n — over a unix socket (`/run/osmose/osmose.ctl` and three documented fallbacks) or a raw TCP connection. There are no paths, methods, status codes or headers, which is why this is JSON Schema and not OpenAPI.\n\nA line over 65536 bytes with no newline in it is refused: there is no resynchronising a newline-framed stream once a newline is missing.\n\nGENERATED from `osmose/control/protocol.py`'s verb table by `scripts/gen_api_schema.py`. Do not edit.",
+  "x-protocol-version": 1,
+  "x-max-line-bytes": 65536,
+  "$defs": {
+    "id": {
+      "type": "integer",
+      "description": "Echoed on the reply. A client that matched replies by arrival order would break the first time a `log.follow` line landed between a request and its answer. Optional, but a request sent without one cannot be matched to its reply at all."
+    },
+    "session": {
+      "type": "object",
+      "description": "One attached connection, as `status` lists it.",
+      "properties": {
+        "client": {
+          "type": "string"
+        },
+        "peer": {
+          "type": "string",
+          "enum": [
+            "unix",
+            "tcp"
+          ]
+        },
+        "instrument": {
+          "type": "string",
+          "enum": [
+            "share",
+            "yield",
+            "offline"
+          ]
+        },
+        "since": {
+          "type": "string",
+          "pattern": "^\\d{2}:\\d{2}:\\d{2}$",
+          "description": "Time of day. The server formats it — there is one `Session.stamp()` and every reader takes it, after a spell where three places did their own and disagreed."
+        }
+      },
+      "required": [
+        "client",
+        "peer",
+        "instrument",
+        "since"
+      ]
+    },
+    "success": {
+      "type": "object",
+      "description": "A reply. The verb's own fields are NOT described: the verb table knows what goes in, not what comes back, and a second table for replies would be one nobody validates against.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ]
+    },
+    "failure": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "string",
+          "enum": [
+            "bad argument",
+            "bad request",
+            "bad token",
+            "handshake required",
+            "instrument held",
+            "refused",
+            "unavailable",
+            "unknown verb"
+          ],
+          "description": "Short and machine-readable."
+        },
+        "detail": {
+          "type": "string",
+          "description": "One sentence, for a person."
+        },
+        "holder": {
+          "$ref": "#/$defs/session",
+          "description": "On `instrument held` only. STRUCTURED because naming the holder is a requirement somebody may want to act on, and a prose-only field cannot be acted on."
+        }
+      },
+      "required": [
+        "ok",
+        "error"
+      ]
+    },
+    "event": {
+      "type": "object",
+      "description": "Unsolicited, server to client. THE DISCRIMINATOR IS THE ABSENCE OF `id` — that is the rule this protocol tells clients to use, and it is why `hello` and `bye` carry one like every other request.",
+      "properties": {
+        "event": {
+          "type": "string"
+        },
+        "line": {
+          "type": "string",
+          "description": "On `{\"event\": \"log\"}`."
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "not": {
+        "required": [
+          "id"
+        ]
+      }
+    },
+    "request.hello": {
+      "type": "object",
+      "title": "hello",
+      "description": "identify, authenticate on TCP, and claim an instrument mode",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "hello"
+        },
+        "token": {
+          "type": "string"
+        },
+        "client": {
+          "type": "string"
+        },
+        "instrument": {
+          "type": "string",
+          "enum": [
+            "share",
+            "yield",
+            "offline"
+          ],
+          "default": "share"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false,
+      "x-before-handshake": true
+    },
+    "request.bye": {
+      "type": "object",
+      "title": "bye",
+      "description": "close this connection, releasing whatever it holds",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "bye"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.status": {
+      "type": "object",
+      "title": "status",
+      "description": "version, firmware, preset, clients and the verb table",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "status"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.saver.list": {
+      "type": "object",
+      "title": "saver.list",
+      "description": "every screensaver piece, in the QML's own order",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "saver.list"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.saver.start": {
+      "type": "object",
+      "title": "saver.start",
+      "description": "screensave now, optionally on a named piece",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "saver.start"
+        },
+        "piece": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.saver.stop": {
+      "type": "object",
+      "title": "saver.stop",
+      "description": "wake the panel",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "saver.stop"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.midi.pause": {
+      "type": "object",
+      "title": "midi.pause",
+      "description": "stop sending to the instrument — this is `yield`",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "midi.pause"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.midi.resume": {
+      "type": "object",
+      "title": "midi.resume",
+      "description": "send again, releasing what was queued",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "midi.resume"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.midi.subscribe": {
+      "type": "object",
+      "title": "midi.subscribe",
+      "description": "stream every MIDI message crossing either port, as `{\"event\":\"midi\",...}` — claims yield as a side effect, same as midi.pause",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "midi.subscribe"
+        },
+        "on": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.midi.unsubscribe": {
+      "type": "object",
+      "title": "midi.unsubscribe",
+      "description": "stop the stream midi.subscribe started",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "midi.unsubscribe"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.midi.send": {
+      "type": "object",
+      "title": "midi.send",
+      "description": "a BATCH of messages to the instrument, through the same gate a local transport already goes through — never a bypass",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "midi.send"
+        },
+        "port": {
+          "type": "string",
+          "enum": [
+            "haken",
+            "play"
+          ],
+          "default": "haken"
+        },
+        "messages": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "cmd",
+        "messages"
+      ],
+      "additionalProperties": false
+    },
+    "request.view.page": {
+      "type": "object",
+      "title": "view.page",
+      "description": "go to a page, by the id the parameter map declares",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "view.page"
+        },
+        "page": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd",
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "request.view.global": {
+      "type": "object",
+      "title": "view.global",
+      "description": "open INFO (labelled SYSTEM on screen) on one of its three tabs (diagnostics/patch/device)",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "view.global"
+        },
+        "pane": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd",
+        "pane"
+      ],
+      "additionalProperties": false
+    },
+    "request.view.matrix": {
+      "type": "object",
+      "title": "view.matrix",
+      "description": "on the MATRIX page (`points`), select which of the corner toggle's states is showing: grid/config/formulas",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "view.matrix"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "grid",
+            "config",
+            "formulas"
+          ]
+        }
+      },
+      "required": [
+        "cmd",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "request.view.close": {
+      "type": "object",
+      "title": "view.close",
+      "description": "shut every modal",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "view.close"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.log.tail": {
+      "type": "object",
+      "title": "log.tail",
+      "description": "the last N log lines, newest LAST",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "log.tail"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 50
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.log.follow": {
+      "type": "object",
+      "title": "log.follow",
+      "description": "send every log line as it happens, as `{\"event\":\"log\"}`",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "log.follow"
+        },
+        "on": {
+          "type": "boolean",
+          "default": true
+        },
+        "backlog": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "default": 0
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.wire.tail": {
+      "type": "object",
+      "title": "wire.tail",
+      "description": "the last N MIDI messages, decoded, newest LAST",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "wire.tail"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000,
+          "default": 50
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.wire.since": {
+      "type": "object",
+      "title": "wire.since",
+      "description": "every MIDI message after a sequence number",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "wire.since"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000,
+          "default": 200
+        }
+      },
+      "required": [
+        "cmd",
+        "seq"
+      ],
+      "additionalProperties": false
+    },
+    "request.wire.stats": {
+      "type": "object",
+      "title": "wire.stats",
+      "description": "what the MIDI ring holds, and how much went past",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "wire.stats"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "request.wire.dump": {
+      "type": "object",
+      "title": "wire.dump",
+      "description": "write the ring out; returns the path it wrote",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "cmd": {
+          "const": "wire.dump"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "midi",
+            "json"
+          ],
+          "default": "midi"
+        },
+        "port": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cmd"
+      ],
+      "additionalProperties": false
+    },
+    "clientLine": {
+      "description": "Anything a client may send.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/request.hello"
+        },
+        {
+          "$ref": "#/$defs/request.bye"
+        },
+        {
+          "$ref": "#/$defs/request.status"
+        },
+        {
+          "$ref": "#/$defs/request.saver.list"
+        },
+        {
+          "$ref": "#/$defs/request.saver.start"
+        },
+        {
+          "$ref": "#/$defs/request.saver.stop"
+        },
+        {
+          "$ref": "#/$defs/request.midi.pause"
+        },
+        {
+          "$ref": "#/$defs/request.midi.resume"
+        },
+        {
+          "$ref": "#/$defs/request.midi.subscribe"
+        },
+        {
+          "$ref": "#/$defs/request.midi.unsubscribe"
+        },
+        {
+          "$ref": "#/$defs/request.midi.send"
+        },
+        {
+          "$ref": "#/$defs/request.view.page"
+        },
+        {
+          "$ref": "#/$defs/request.view.global"
+        },
+        {
+          "$ref": "#/$defs/request.view.matrix"
+        },
+        {
+          "$ref": "#/$defs/request.view.close"
+        },
+        {
+          "$ref": "#/$defs/request.log.tail"
+        },
+        {
+          "$ref": "#/$defs/request.log.follow"
+        },
+        {
+          "$ref": "#/$defs/request.wire.tail"
+        },
+        {
+          "$ref": "#/$defs/request.wire.since"
+        },
+        {
+          "$ref": "#/$defs/request.wire.stats"
+        },
+        {
+          "$ref": "#/$defs/request.wire.dump"
+        }
+      ]
+    },
+    "serverLine": {
+      "description": "Anything the server may send.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/success"
+        },
+        {
+          "$ref": "#/$defs/failure"
+        },
+        {
+          "$ref": "#/$defs/event"
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/clientLine"
+    },
+    {
+      "$ref": "#/$defs/serverLine"
+    }
+  ]
+}

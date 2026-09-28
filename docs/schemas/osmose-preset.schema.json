@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://synthpi-osmose.invalid/osmose-preset.schema.json",
+  "title": "Osmose preset — wire truth",
+  "description": "Everything one Osmose config dump answers for, decoded. No app-local bookkeeping (bank/program address, favourite, capture timestamp) — see osmose-preset-archive.schema.json for that layer. A dump never states its own slot address, which is why bank/program are NOT here. Deliberately declares no top-level additionalProperties: false — doing so would make osmose-preset-archive.schema.json's allOf composition unsatisfiable; closure is enforced there instead, via unevaluatedProperties.",
+  "type": "object",
+  "properties": {
+    "preset_name": {"type": "string", "description": "s_Name stream, as the device sent it."},
+    "control_text": {"type": "string", "description": "s_ConText — the raw preset control text before splitting into macro labels."},
+    "author": {"type": "string", "description": "Parsed out of control_text. Empty string, not absent, when the preset states none."},
+    "tags": {"type": "array", "items": {"type": "string"}, "description": "2-letter vendor tag codes, parsed out of control_text."},
+    "macro_names": {"type": "array", "items": {"type": "string"}, "description": "Best-effort split of control_text into per-macro labels. May hold fewer than six, or none."},
+    "config": {
+      "type": "object",
+      "description": "The 72 stream-20 CONFIG ids, raw id -> raw value. Renamed from the wire's own internal 'matrix' field name to avoid confusion with the patch matrix (see 'cells').",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}
+    },
+    "cells": {
+      "type": "array",
+      "description": "The patch matrix — one entry per (row, col) the device reported.",
+      "items": {"$ref": "#/$defs/cell"}
+    },
+    "macros": {
+      "type": "object",
+      "description": "Macro number 1..90 -> the full 14-bit value.",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 16383}
+    },
+    "macro_lsb": {
+      "type": "object",
+      "description": "'prefix_cc,msb_cc' -> the low seven bits of that macro fraction.",
+      "propertyNames": {"pattern": "^[0-9]+,[0-9]+$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}
+    },
+    "ch1_cc": {
+      "type": "object",
+      "description": "Channel-1 global controls, raw CC number -> raw value.",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}
+    },
+    "ch16_cc": {
+      "type": "object",
+      "description": "Channel-16 configuration-channel controls, raw CC number -> raw value.",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"type": "integer", "minimum": 0, "maximum": 127}
+    },
+    "formulas": {
+      "type": "object",
+      "description": "Every distinct formula this preset's cells reference that has actually been read. Selector (1..44) -> its decoded macro assignment and config. ABSENT (not an empty object) when this preset has never had its formulas scanned.",
+      "propertyNames": {"pattern": "^[0-9]+$"},
+      "additionalProperties": {"$ref": "#/$defs/formula"}
+    },
+    "firmware": {"type": "string", "description": "e.g. \"10.52\". Absent when this dump never carried identity."},
+    "hardware": {"type": "string", "description": "e.g. \"Osmose\". Absent when this dump never carried identity."},
+    "streams_seen": {"type": "array", "items": {"type": "integer"}, "description": "Which stream-20 sub-streams this dump opened."},
+    "complete": {"type": "boolean", "description": "Whether the terminating channel-16 program change arrived."},
+    "message_count": {"type": "integer", "minimum": 0, "description": "How many messages this reading was decoded from."},
+    "raw": {"type": "string", "contentEncoding": "base64", "description": "The literal MIDI capture this was decoded from. Absent for presets captured before raw-capture existed."}
+  },
+  "required": ["preset_name", "control_text", "author", "tags", "macro_names",
+               "config", "cells", "macros", "macro_lsb", "ch1_cc", "ch16_cc",
+               "streams_seen", "complete", "message_count"],
+  "$defs": {
+    "cell": {
+      "type": "object",
+      "description": "One patch point — where a row meets a column in the EaganMatrix.",
+      "additionalProperties": false,
+      "properties": {
+        "row": {"type": "integer", "minimum": 0},
+        "col": {"type": "integer", "minimum": 0},
+        "value": {"type": "integer", "minimum": 0, "description": "0 for no connection, 1..44 formulas A..V', 45..48 W/X/Y/Z squared, 49 fractional constant, 50..58 constants 1..9, 59/60 row squared/cubed."},
+        "muted": {"type": "boolean"},
+        "dec_hi": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Fractional-constant tenths/hundredths, when value is the DECIMAL kind."},
+        "dec_lo": {"type": "integer", "minimum": 0, "maximum": 99, "description": "Fractional-constant .00xx digits."}
+      },
+      "required": ["row", "col", "value", "muted", "dec_hi", "dec_lo"]
+    },
+    "formula": {
+      "type": "object",
+      "description": "One formula's decoded reading, keyed by selector in the parent object.",
+      "additionalProperties": false,
+      "properties": {
+        "letter": {"type": "string", "description": "e.g. \"A\", \"V'\" — the palette's own naming, from patch_points.formula_list()."},
+        "macros": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "X": {"type": "integer"}, "Y": {"type": "integer"}, "Z": {"type": "integer"}
+          },
+          "description": "Which macro drives each axis. 0 is none, 1..6 are i..vi, 7..90 are m7..m90. Absent axis = the device didn't say."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "operator": {"type": "integer"}, "blend": {"type": "integer"},
+            "w_shape": {"type": "integer"}, "w_shape_accessory": {"type": "integer"},
+            "w_height": {"type": "integer"}, "w_negative": {"type": "integer"},
+            "w_multiplier": {"type": "integer"}, "x_multiplier": {"type": "integer"},
+            "y_multiplier": {"type": "integer"}, "z_multiplier": {"type": "integer"},
+            "w_scale": {"type": "integer"}, "w_scale_macro": {"type": "integer"},
+            "blend_macro": {"type": "integer"}
+          },
+          "description": "Raw values, keyed by dump.FORMULA_CONFIG_IDS' own names. A key the device didn't report is absent, never defaulted to 0 — several of these ARE meaningfully 0."
+        }
+      },
+      "required": ["letter", "macros", "config"]
+    }
+  }
+}

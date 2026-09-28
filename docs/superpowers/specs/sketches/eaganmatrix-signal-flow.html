@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EaganMatrix — Signal Flow in Modular Terms</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#2d3646;
+    --ink:#dbe2ea; --dim:#8b98a9; --faint:#5c6879;
+    --audio:#e8b64c;   /* audio-ish paths */
+    --cv:#5cc8ff;      /* control-ish paths */
+    --fb:#ff7a6e;      /* feedback */
+    --mix:#8ce99a;     /* summing/mixer */
+    --mod:#c792ea;     /* formulas/mod layer */
+    --mono:'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:0 0 80px}
+  header{padding:38px 28px 10px;max-width:1180px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 6px;font-weight:650;letter-spacing:.2px}
+  h1 small{color:var(--dim);font-weight:400;font-size:15px;display:block;margin-top:4px}
+  main{max-width:1180px;margin:0 auto;padding:0 28px}
+  section{margin:34px 0}
+  h2{font-size:18px;font-weight:650;margin:0 0 4px;color:var(--ink)}
+  h2 .tag{font:600 10px/1 var(--mono);letter-spacing:1.2px;color:var(--faint);display:block;margin-bottom:6px}
+  .sub{color:var(--dim);font-size:13.5px;margin:0 0 14px;max-width:860px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;overflow-x:auto}
+  svg{display:block;margin:0 auto;max-width:100%;height:auto}
+  svg text{font-family:var(--mono)}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin:10px 2px 0;font:12px var(--mono);color:var(--dim)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .sw{width:18px;height:3px;border-radius:2px;display:inline-block}
+  table{border-collapse:collapse;width:100%;font-size:13.5px}
+  th{font:600 11px var(--mono);letter-spacing:.8px;text-transform:uppercase;color:var(--faint);
+     text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+  td{padding:8px 12px;border-bottom:1px solid #1e2530;vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td.k{font-family:var(--mono);font-size:12.5px;color:var(--audio);white-space:nowrap}
+  td.k.c{color:var(--cv)} td.k.m{color:var(--mod)} td.k.g{color:var(--mix)}
+  .prov{font:600 10px var(--mono);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--faint);margin-left:6px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:900px){.grid2{grid-template-columns:1fr}}
+  .break{border-left:3px solid var(--fb);background:var(--panel2);border-radius:0 10px 10px 0;
+         padding:10px 14px;margin:10px 0;font-size:13.5px}
+  .break b{color:var(--ink)}
+  .break p{margin:2px 0 0;color:var(--dim)}
+  .recipe{margin-bottom:16px}
+  .rhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .rhead b{font-size:14px;color:var(--ink)}
+  .rhead span{font-size:12px;color:var(--dim);font-style:italic}
+  .rcols{display:grid;grid-template-columns:1fr 1.3fr 1.2fr;gap:14px}
+  @media(max-width:950px){.rcols{grid-template-columns:1fr}}
+  .rcols h4{font:600 10px var(--mono);letter-spacing:1px;color:var(--faint);margin:0 0 6px;text-transform:uppercase}
+  .rcols pre{margin:0;background:#10151d;border:1px solid #232c3a;border-radius:8px;padding:10px 12px;
+             font:11.5px/1.65 var(--mono);color:var(--ink);overflow-x:auto}
+  .rcols pre i{color:var(--faint);font-style:normal}
+  .rcols pre b{color:var(--audio);font-weight:600}
+  .rcols pre em{color:var(--mod);font-style:normal}
+  .rcols pre u{color:var(--cv);text-decoration:none}
+  .rnote{color:var(--dim);font-size:12px;margin:10px 2px 0}
+  .foot{color:var(--faint);font-size:12px;margin-top:40px;line-height:1.7}
+  .foot a{color:var(--cv);text-decoration:none}
+  .pill{display:inline-block;font:600 10.5px var(--mono);letter-spacing:.6px;padding:2px 8px;
+        border-radius:999px;border:1px solid var(--line);color:var(--dim);margin:0 4px 4px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>The EaganMatrix, as a modular synthesizer
+    <small>Osmose / Haken engine · fw 10.52 · companion to <code style="font-family:var(--mono)">docs/EAGANMATRIX_AS_MODULAR.md</code> — one modular system per finger, one shared master chain</small>
+  </h1>
+</header>
+<main>
+
+<!-- ============ 1. TOP-LEVEL FLOW ============ -->
+<section>
+  <h2><span class="tag">§1 · TOP-LEVEL SIGNAL FLOW</span>Per-voice patchbay, global master, uniform feedback</h2>
+  <p class="sub">Everything left of the master is replicated per note (up to 24 notes / 12 stereo voices).
+     Every column of the matrix is a summing mixer bus; every row a buffered mult; every loop is legal and costs one sample.</p>
+  <div class="card">
+  <svg viewBox="0 0 1120 560" role="img" aria-label="EaganMatrix top level signal flow">
+    <defs>
+      <marker id="aA" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker>
+      <marker id="aC" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+      <marker id="aF" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#ff7a6e"/></marker>
+      <marker id="aG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#8ce99a"/></marker>
+    </defs>
+
+    <!-- voice enclosure -->
+    <rect x="14" y="14" width="700" height="532" rx="14" fill="#131926" stroke="#2d3646" stroke-dasharray="6 4"/>
+    <text x="30" y="38" fill="#5c6879" font-size="11" letter-spacing="2">PER-VOICE — ×N FINGERS, EACH A COMPLETE MODULAR</text>
+
+    <!-- sources column -->
+    <g font-size="11.5">
+      <rect x="30" y="60" width="150" height="40" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="105" y="78" text-anchor="middle" fill="#dbe2ea">Osc/Fil slots 1–5</text>
+      <text x="105" y="92" text-anchor="middle" fill="#8b98a9" font-size="10">outs → rows</text>
+
+      <rect x="30" y="110" width="150" height="40" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="105" y="128" text-anchor="middle" fill="#dbe2ea">Banks A · B · C</text>
+      <text x="105" y="142" text-anchor="middle" fill="#8b98a9" font-size="10">outs → rows</text>
+
+      <rect x="30" y="160" width="150" height="34" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="105" y="181" text-anchor="middle" fill="#dbe2ea">Noise · Audio In L/R</text>
+
+      <rect x="30" y="204" width="150" height="34" rx="8" fill="#1c2330" stroke="#ff7a6e"/>
+      <text x="105" y="219" text-anchor="middle" fill="#ff9d94">Sub L/R</text>
+      <text x="105" y="232" text-anchor="middle" fill="#8b98a9" font-size="10">master feedback return</text>
+
+      <rect x="30" y="248" width="150" height="48" rx="8" fill="#1c2330" stroke="#5cc8ff"/>
+      <text x="105" y="266" text-anchor="middle" fill="#9fdcff">Direct + + − rails</text>
+      <text x="105" y="280" text-anchor="middle" fill="#8b98a9" font-size="10">CV offsets · 41% of all cords</text>
+      <text x="105" y="291" text-anchor="middle" fill="#8b98a9" font-size="10">Direct × = bus VCA</text>
+    </g>
+
+    <!-- matrix -->
+    <g>
+      <rect x="240" y="60" width="200" height="240" rx="10" fill="#1a2130" stroke="#e8b64c" stroke-width="1.5"/>
+      <text x="340" y="84" text-anchor="middle" fill="#e8b64c" font-size="13" font-weight="bold">THE MATRIX</text>
+      <text x="340" y="100" text-anchor="middle" fill="#8b98a9" font-size="10">17 rows × 61 cols · ~50 cords/preset</text>
+      <!-- pin grid -->
+      <g fill="#2d3646">
+        <circle cx="280" cy="130" r="3"/><circle cx="310" cy="130" r="3"/><circle cx="340" cy="130" r="3"/><circle cx="370" cy="130" r="3"/><circle cx="400" cy="130" r="3"/>
+        <circle cx="280" cy="158" r="3"/><circle cx="340" cy="158" r="3"/><circle cx="400" cy="158" r="3"/>
+        <circle cx="280" cy="186" r="3"/><circle cx="310" cy="186" r="3"/><circle cx="370" cy="186" r="3"/>
+        <circle cx="310" cy="214" r="3"/><circle cx="340" cy="214" r="3"/><circle cx="400" cy="214" r="3"/>
+      </g>
+      <g fill="#e8b64c"><circle cx="310" cy="130" r="4.5"/><circle cx="400" cy="158" r="4.5"/><circle cx="340" cy="214" r="4.5"/></g>
+      <g fill="#c792ea"><circle cx="280" cy="186" r="4.5"/><circle cx="370" cy="186" r="4.5"/></g>
+      <text x="340" y="248" text-anchor="middle" fill="#8b98a9" font-size="10">every pin = cord + attenuverter + VCA</text>
+      <text x="340" y="262" text-anchor="middle" fill="#8b98a9" font-size="10">pin value: const · x² x³ · W X Y Z</text>
+      <text x="340" y="276" text-anchor="middle" fill="#c792ea" font-size="10">or a FORMULA (44 per preset)</text>
+      <text x="340" y="290" text-anchor="middle" fill="#8ce99a" font-size="10">each column = summing bus (+limiter)</text>
+    </g>
+
+    <!-- destinations -->
+    <g font-size="11.5">
+      <rect x="500" y="60" width="190" height="52" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="595" y="79" text-anchor="middle" fill="#dbe2ea">Module inputs</text>
+      <text x="595" y="93" text-anchor="middle" fill="#8b98a9" font-size="10">▲ FM/audio in · F pitch/cutoff CV</text>
+      <text x="595" y="105" text-anchor="middle" fill="#8b98a9" font-size="10">S timbre · B resonance …</text>
+
+      <rect x="500" y="124" width="190" height="52" rx="8" fill="#1c2330" stroke="#c792ea"/>
+      <text x="595" y="143" text-anchor="middle" fill="#d9b8f5">Shape gens 1–5</text>
+      <text x="595" y="157" text-anchor="middle" fill="#8b98a9" font-size="10">SgF = rate CV in · SgT = trigger in</text>
+      <text x="595" y="169" text-anchor="middle" fill="#8b98a9" font-size="10">LFO ↔ one-shot function gens</text>
+
+      <rect x="500" y="188" width="190" height="46" rx="8" fill="#1c2330" stroke="#8ce99a"/>
+      <text x="595" y="206" text-anchor="middle" fill="#a5f0b0">SL / SR — FX bus</text>
+      <text x="595" y="220" text-anchor="middle" fill="#8b98a9" font-size="10">L / R — dry bus</text>
+
+      <rect x="500" y="246" width="190" height="54" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="595" y="264" text-anchor="middle" fill="#dbe2ea">FX param CV columns</text>
+      <text x="595" y="278" text-anchor="middle" fill="#8b98a9" font-size="10">Cnv I/M · Recirc ×2 · Out M</text>
+      <text x="595" y="291" text-anchor="middle" fill="#8b98a9" font-size="10">global: pressure-avg of all fingers</text>
+    </g>
+
+    <!-- flows into matrix -->
+    <path d="M180 80 H236" stroke="#e8b64c" stroke-width="2" fill="none" marker-end="url(#aA)"/>
+    <path d="M180 130 H236" stroke="#e8b64c" stroke-width="2" fill="none" marker-end="url(#aA)"/>
+    <path d="M180 177 H236" stroke="#e8b64c" stroke-width="2" fill="none" marker-end="url(#aA)"/>
+    <path d="M180 221 H236" stroke="#ff7a6e" stroke-width="2" fill="none" marker-end="url(#aF)"/>
+    <path d="M180 272 H236" stroke="#5cc8ff" stroke-width="2" fill="none" marker-end="url(#aC)"/>
+    <!-- flows out of matrix -->
+    <path d="M440 86 H496" stroke="#e8b64c" stroke-width="2" fill="none" marker-end="url(#aA)"/>
+    <path d="M440 150 H496" stroke="#5cc8ff" stroke-width="2" fill="none" marker-end="url(#aC)"/>
+    <path d="M440 211 H496" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#aG)"/>
+    <path d="M440 273 H496" stroke="#5cc8ff" stroke-width="2" fill="none" marker-end="url(#aC)"/>
+
+    <!-- module out feedback to rows -->
+    <path d="M595 112 C 595 330, 105 330, 105 300" stroke="#ff7a6e" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#aF)" opacity=".8"/>
+    <text x="350" y="322" text-anchor="middle" fill="#ff9d94" font-size="10">module outs re-enter as rows — every loop legal, one sample (Z⁻¹) per pass</text>
+
+    <!-- formula rack strip -->
+    <rect x="30" y="370" width="660" height="160" rx="10" fill="#191527" stroke="#c792ea"/>
+    <text x="48" y="394" fill="#c792ea" font-size="12" font-weight="bold">THE CONTROL RACK — 44 FORMULAS (A–V, A′–V′), per note</text>
+    <text x="48" y="414" fill="#8b98a9" font-size="11">each = source-select (gate · SG · CV-delay · RMS) → attenuverters → curves → math ops → scene-blend → slew</text>
+    <g font-size="10.5" fill="#dbe2ea">
+      <rect x="48" y="428" width="120" height="34" rx="6" fill="#221c33" stroke="#4a3f63"/><text x="108" y="449" text-anchor="middle">W · gate/env/LFO</text>
+      <rect x="176" y="428" width="120" height="34" rx="6" fill="#221c33" stroke="#4a3f63"/><text x="236" y="449" text-anchor="middle">X · keytrack+quant</text>
+      <rect x="304" y="428" width="120" height="34" rx="6" fill="#221c33" stroke="#4a3f63"/><text x="364" y="449" text-anchor="middle">Y · axis CV+curve</text>
+      <rect x="432" y="428" width="120" height="34" rx="6" fill="#221c33" stroke="#4a3f63"/><text x="492" y="449" text-anchor="middle">Z · pressure+curve</text>
+      <rect x="560" y="428" width="112" height="34" rx="6" fill="#221c33" stroke="#4a3f63"/><text x="616" y="449" text-anchor="middle">90 macro knobs</text>
+    </g>
+    <text x="48" y="490" fill="#8b98a9" font-size="10.5">5 combine topologies (sum / VCA-chains) · 2 ancillary math ops (×, ÷, log, mod, quantize, crosses, min/max; operand = const · formula · macro · MIDI clock)</text>
+    <text x="48" y="506" fill="#8b98a9" font-size="10.5">blend = crossfade to a full second value-set (macro-morphable) · persistence = fall-slew · interpolation = lag</text>
+    <path d="M360 370 C 360 350, 340 330, 340 304" stroke="#c792ea" stroke-width="1.8" fill="none" marker-end="url(#aC)" opacity=".9"/>
+    <text x="392" y="345" fill="#c792ea" font-size="10">→ pin values</text>
+
+    <!-- master chain -->
+    <rect x="734" y="14" width="372" height="532" rx="14" fill="#131926" stroke="#2d3646"/>
+    <text x="752" y="38" fill="#5c6879" font-size="11" letter-spacing="2">GLOBAL MASTER — SHARED, FIXED CHAIN</text>
+    <g font-size="11.5">
+      <rect x="790" y="58" width="260" height="40" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="76" text-anchor="middle" fill="#dbe2ea">Σ all voices — SL/SR</text>
+      <text x="920" y="90" text-anchor="middle" fill="#8b98a9" font-size="10">drive &gt;1 to overdrive on purpose</text>
+
+      <rect x="790" y="110" width="260" height="34" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="131" text-anchor="middle" fill="#dbe2ea">Saturation — waveshaper/limiter</text>
+
+      <rect x="790" y="156" width="260" height="40" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="173" text-anchor="middle" fill="#dbe2ea">Convolution 1 — body IRs</text>
+      <text x="920" y="188" text-anchor="middle" fill="#8b98a9" font-size="10">wood·metal·fiber·waterphone… 4-way morph (I) · mix (M)</text>
+
+      <rect x="790" y="208" width="260" height="48" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="226" text-anchor="middle" fill="#dbe2ea">Recirculator — 1 of 7 algos</text>
+      <text x="920" y="240" text-anchor="middle" fill="#8b98a9" font-size="10">short/long verb · mod delay · swept/analog/LPF/HPF echo</text>
+      <text x="920" y="251" text-anchor="middle" fill="#8b98a9" font-size="10">2 assignable CV columns pick which knobs</text>
+
+      <rect x="790" y="268" width="260" height="32" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="288" text-anchor="middle" fill="#dbe2ea">Convolution 2</text>
+
+      <rect x="790" y="312" width="260" height="40" rx="8" fill="#1c2330" stroke="#8ce99a"/>
+      <text x="920" y="329" text-anchor="middle" fill="#a5f0b0">Out M — wet ↔ dry crossfade</text>
+      <text x="920" y="344" text-anchor="middle" fill="#8b98a9" font-size="10">dry L/R bus joins here, unprocessed</text>
+
+      <rect x="790" y="364" width="260" height="34" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="920" y="385" text-anchor="middle" fill="#dbe2ea">EQ tilt · freq — Compressor/tanh</text>
+
+      <rect x="850" y="412" width="140" height="36" rx="18" fill="#20304a" stroke="#5cc8ff"/>
+      <text x="920" y="435" text-anchor="middle" fill="#9fdcff" font-weight="bold">OUT  L / R</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="2" fill="none">
+      <path d="M920 98 V106" marker-end="url(#aA)"/><path d="M920 144 V152" marker-end="url(#aA)"/>
+      <path d="M920 196 V204" marker-end="url(#aA)"/><path d="M920 256 V264" marker-end="url(#aA)"/>
+      <path d="M920 300 V308" marker-end="url(#aA)"/>
+    </g>
+    <path d="M920 352 V360" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#aG)"/>
+    <path d="M920 398 V408" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#aG)"/>
+    <!-- voice to master -->
+    <path d="M690 211 C 740 211, 750 78, 786 78" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#aG)"/>
+    <path d="M690 225 C 748 225, 756 332, 786 332" stroke="#8ce99a" stroke-width="1.6" fill="none" stroke-dasharray="4 3" marker-end="url(#aG)" opacity=".8"/>
+    <!-- sub feedback -->
+    <path d="M790 336 C 700 336, 240 348, 180 232" stroke="#ff7a6e" stroke-width="1.8" fill="none" stroke-dasharray="6 4" marker-end="url(#aF)" opacity=".9"/>
+    <text x="905" y="475" text-anchor="middle" fill="#ff9d94" font-size="10.5">Sub L/R: post-FX submix normalled back into</text>
+    <text x="905" y="489" text-anchor="middle" fill="#ff9d94" font-size="10.5">every voice's patchbay — global feedback return</text>
+  </svg>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--audio)"></i>signal (no audio/CV wall exists)</span>
+    <span><i class="sw" style="background:var(--cv)"></i>control-flavored</span>
+    <span><i class="sw" style="background:var(--mix)"></i>summing bus</span>
+    <span><i class="sw" style="background:var(--fb)"></i>feedback (Z⁻¹ per loop)</span>
+    <span><i class="sw" style="background:var(--mod)"></i>formula/control rack</span>
+  </div>
+  </div>
+</section>
+
+<!-- ============ 2. THE CROSSPOINT ============ -->
+<section>
+  <h2><span class="tag">§2 · ONE CROSSPOINT</span>Every pin is a cord + attenuverter + VCA</h2>
+  <p class="sub">Column math: <code style="font-family:var(--mono);color:var(--mix)">col = ( clip(Σ limiter-cells) + Σ other-cells ) × Direct×</code> — limiter cells soft-clip at ±0.25 first; the Direct× row is a VCA on the whole bus.</p>
+  <div class="card">
+  <svg viewBox="0 0 1060 190">
+    <defs><marker id="a2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker></defs>
+    <g font-size="12">
+      <rect x="20" y="70" width="130" height="44" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="85" y="89" text-anchor="middle" fill="#dbe2ea">row source</text>
+      <text x="85" y="104" text-anchor="middle" fill="#8b98a9" font-size="10">buffered mult — free fan-out</text>
+
+      <circle cx="240" cy="92" r="26" fill="#1a2130" stroke="#e8b64c" stroke-width="1.5"/>
+      <text x="240" y="88" text-anchor="middle" fill="#e8b64c" font-size="11">± gain</text>
+      <text x="240" y="101" text-anchor="middle" fill="#8b98a9" font-size="9">×.001…×1000</text>
+      <text x="240" y="140" text-anchor="middle" fill="#8b98a9" font-size="10">attenuverter</text>
+
+      <rect x="330" y="62" width="150" height="60" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="405" y="84" text-anchor="middle" fill="#c792ea">VCA</text>
+      <text x="405" y="100" text-anchor="middle" fill="#8b98a9" font-size="10">CV = the pin's value:</text>
+      <text x="405" y="113" text-anchor="middle" fill="#8b98a9" font-size="10">const · x²/x³ · W X Y Z · formula</text>
+
+      <rect x="545" y="62" width="120" height="60" rx="10" fill="#152218" stroke="#8ce99a"/>
+      <text x="605" y="86" text-anchor="middle" fill="#a5f0b0">Σ column bus</text>
+      <text x="605" y="102" text-anchor="middle" fill="#8b98a9" font-size="10">± limiter insert</text>
+      <text x="605" y="114" text-anchor="middle" fill="#8b98a9" font-size="10">(clip ±0.25)</text>
+
+      <circle cx="740" cy="92" r="26" fill="#1a2130" stroke="#5cc8ff" stroke-width="1.5"/>
+      <text x="740" y="89" text-anchor="middle" fill="#9fdcff" font-size="10.5">× Direct×</text>
+      <text x="740" y="102" text-anchor="middle" fill="#8b98a9" font-size="9">bus VCA</text>
+
+      <rect x="830" y="70" width="200" height="44" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="930" y="89" text-anchor="middle" fill="#dbe2ea">destination input</text>
+      <text x="930" y="104" text-anchor="middle" fill="#8b98a9" font-size="10">▲ · F · S · SgT · SL … (61 max)</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="2" fill="none">
+      <path d="M150 92 H210" marker-end="url(#a2)"/><path d="M266 92 H326" marker-end="url(#a2)"/>
+      <path d="M480 92 H541" marker-end="url(#a2)"/><path d="M665 92 H710" marker-end="url(#a2)"/>
+      <path d="M766 92 H826" marker-end="url(#a2)"/>
+    </g>
+    <text x="605" y="40" text-anchor="middle" fill="#8b98a9" font-size="10.5">other rows' cells sum into the same bus ↓</text>
+    <path d="M605 46 V58" stroke="#8ce99a" stroke-width="1.6" fill="none" stroke-dasharray="3 3"/>
+  </svg>
+  </div>
+</section>
+
+<!-- ============ 3. ROWS + PIN VALUES ============ -->
+<section class="grid2">
+  <div>
+    <h2><span class="tag">§3 · ROWS (17)</span>Sources — with factory-corpus reality</h2>
+    <div class="card">
+      <table>
+        <tr><th>row</th><th>analog reading</th><th>cords</th></tr>
+        <tr><td class="k c">Direct 1</td><td>+CV rail — offsets, amounts, "knob→param". The workhorse.</td><td>10,750 <span style="color:var(--faint)">(41%)</span></td></tr>
+        <tr><td class="k c">Direct ×</td><td>VCA on each column's bus output — the "amount" master</td><td>4,475</td></tr>
+        <tr><td class="k c">Direct 2</td><td>second +CV rail</td><td>2,118</td></tr>
+        <tr><td class="k">OscFil 1–5</td><td>module outs on the patchbay (incl. self-patch = FM feedback)</td><td>4,524</td></tr>
+        <tr><td class="k">Bank A/B/C</td><td>big-module outs</td><td>1,785</td></tr>
+        <tr><td class="k c">Direct −</td><td>inverting rail</td><td>781</td></tr>
+        <tr><td class="k">Noise</td><td>noise — audio <i>and</i> random CV, same jack</td><td>663</td></tr>
+        <tr><td class="k">Audio In L/R</td><td>external in (2600 mic-pre)</td><td>631</td></tr>
+        <tr><td class="k" style="color:var(--fb)">Sub L/R</td><td>post-FX master return, normalled into every voice — global feedback</td><td>301</td></tr>
+      </table>
+    </div>
+  </div>
+  <div>
+    <h2><span class="tag">§4 · PIN VALUES</span>What a cord can be</h2>
+    <div class="card">
+      <table>
+        <tr><th>pin holds</th><th>analog reading</th></tr>
+        <tr><td class="k m">formula A–V′</td><td>VCA driven by a full CV chain (env × keytrack × pressure × macro…) — 44 available</td></tr>
+        <tr><td class="k m">W X Y Z</td><td>VCA driven raw by gate / pitch / Y-axis / pressure</td></tr>
+        <tr><td class="k">.0001–.9999</td><td>precision attenuator, ×.001…×1000 range switch</td></tr>
+        <tr><td class="k">1–9</td><td>fixed gain — &gt;1 into SL/SR = deliberate overdrive</td></tr>
+        <tr><td class="k">x² · x³</td><td>waveshaper on the cord itself</td></tr>
+        <tr><td class="k g">mute</td><td>cord's on/off switch — patch preserved</td></tr>
+      </table>
+      <p class="sub" style="margin-top:12px">Median factory preset: <b style="color:var(--ink)">49 cords</b> (max 85).
+      Most-wired: <span class="pill">Direct1→SgT1 ·489</span> <span class="pill">Direct1→SgF1 ·488</span>
+      <span class="pill">Direct1→OscF1 ·422</span> <span class="pill">Mult→SL/SR ·380</span> — i.e. the analog default wiring, drawn cord by cord.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5. RACK ============ -->
+<section>
+  <h2><span class="tag">§5 · THE RACK</span>Slot-loaded modules — the rack is part of the preset</h2>
+  <p class="sub">Five osc/filter bays (one 20-type menu each), three bank bays (the DSP-heavy engines), five shape generators. Swapping a module is a parameter.</p>
+  <div class="card">
+    <table>
+      <tr><th>bay</th><th>loadable</th><th>nearest familiar reference</th></tr>
+      <tr><td class="k">Osc/Fil ×5</td><td>OSCn/OSCi summation osc (S = timbre CV, sine→bright) · OSCj Jenny resonant · OSCp phasor · OSCpwm · seeded noise</td><td>harmonic osc w/ built-in wavefolder-ish timbre knob; PWM square; ringing osc. Unpatched F ⇒ the osc <b>is a waveshaper</b> for its ▲ input</td></tr>
+      <tr><td class="k"></td><td>LP/HP/BP/BR/AP/LS/HS ×1–4 cascade · LP1/HP1 · LADDER (transistor/diode)</td><td>SVF menu, 12→48 dB/oct on a knob; <b>Moog / TB-303 ladder by name</b>; LP1's MicroDelay tap = the waveguide door</td></tr>
+      <tr><td class="k"></td><td>MUL · TANH · CRSH · GDEL</td><td>ring mod · saturator · crusher · granular delay — utilities in the same bay</td></tr>
+      <tr><td class="k">Bank A/B</td><td>BiqBank 8/48 biquads · BiqGraph · BiqMouth · SineBank 16 · Additive 96 · SineSpray · WaveBank · HarMan/ModMan · Kinetic</td><td>modal resonator bank (Polymoog/SMR/Rings) · drawable spectrum · vowel filter · additive drawbars · granular · <b>five classic VCOs in a box</b> · spectral resonators · mass-spring physical model</td></tr>
+      <tr><td class="k">Bank C</td><td>VoiceDelay · SummedDelay · MicroDelay · FormulaDelay (+ the above)</td><td>true poly chorus · the one global echo · Karplus-Strong block · <b>analog shift register for CV</b></td></tr>
+      <tr><td class="k m">SG ×5 (+duals)</td><td>contCycle / singleCycle / dual · ramp, pulse, tri, Hann, S-curves, sine, S&amp;H · rate CV (SgF) · trigger in (SgT) · 50 ms × 2ⁿ range</td><td><b>Maths-style function generators</b>: LFO ↔ one-shot envelope, VC rate, patchable trigger — and they can trigger each other in a circle (vendor's own arpeggiator patch)</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ============ 6. FORMULA ============ -->
+<section>
+  <h2><span class="tag">§6 · ONE FORMULA</span>The CV utility chain behind every letter — 79 parameters, ×44 per preset</h2>
+  <div class="card">
+  <svg viewBox="0 0 1080 300">
+    <defs><marker id="a3" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+    <g font-size="11">
+      <rect x="20" y="20" width="190" height="58" rx="8" fill="#221c33" stroke="#4a3f63"/>
+      <text x="115" y="40" text-anchor="middle" fill="#d9b8f5" font-weight="bold">W — window</text>
+      <text x="115" y="55" text-anchor="middle" fill="#8b98a9" font-size="10">DC 1 · GATE · SG1–5(+B) ·</text>
+      <text x="115" y="67" text-anchor="middle" fill="#8b98a9" font-size="10">CV-delay tap · RMS follower</text>
+
+      <rect x="20" y="88" width="190" height="58" rx="8" fill="#221c33" stroke="#4a3f63"/>
+      <text x="115" y="108" text-anchor="middle" fill="#d9b8f5" font-weight="bold">X — pitch axis</text>
+      <text x="115" y="123" text-anchor="middle" fill="#8b98a9" font-size="10">pivot note · below/above slopes</text>
+      <text x="115" y="135" text-anchor="middle" fill="#8b98a9" font-size="10">built-in quantizer · kHz/nn</text>
+
+      <rect x="20" y="156" width="190" height="58" rx="8" fill="#221c33" stroke="#4a3f63"/>
+      <text x="115" y="176" text-anchor="middle" fill="#d9b8f5" font-weight="bold">Y — front/back axis</text>
+      <text x="115" y="191" text-anchor="middle" fill="#8b98a9" font-size="10">min→max map · shelves</text>
+      <text x="115" y="203" text-anchor="middle" fill="#8b98a9" font-size="10">lin/S/x²/√/steps curve</text>
+
+      <rect x="20" y="224" width="190" height="58" rx="8" fill="#221c33" stroke="#4a3f63"/>
+      <text x="115" y="244" text-anchor="middle" fill="#d9b8f5" font-weight="bold">Z — pressure</text>
+      <text x="115" y="259" text-anchor="middle" fill="#8b98a9" font-size="10">curve · cont/initial/relative</text>
+      <text x="115" y="271" text-anchor="middle" fill="#8b98a9" font-size="10">derivative = strike · release modes</text>
+
+      <rect x="280" y="100" width="150" height="90" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="355" y="126" text-anchor="middle" fill="#c792ea" font-weight="bold">COMBINE</text>
+      <text x="355" y="143" text-anchor="middle" fill="#8b98a9" font-size="10">W+X+Y+Z · W×(X+Y+Z)</text>
+      <text x="355" y="156" text-anchor="middle" fill="#8b98a9" font-size="10">(W+X+Y)×Z · (W+X)×(Y×Z)</text>
+      <text x="355" y="169" text-anchor="middle" fill="#8b98a9" font-size="10">(W×X)+(Y×Z)</text>
+      <text x="355" y="183" text-anchor="middle" fill="#8b98a9" font-size="9.5">mixer ↔ VCA-chain topologies</text>
+
+      <rect x="470" y="100" width="170" height="90" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="555" y="124" text-anchor="middle" fill="#c792ea" font-weight="bold">MATH ×2</text>
+      <text x="555" y="141" text-anchor="middle" fill="#8b98a9" font-size="10">× ÷ log mod quantize</text>
+      <text x="555" y="154" text-anchor="middle" fill="#8b98a9" font-size="10">crosses · min · max</text>
+      <text x="555" y="170" text-anchor="middle" fill="#8b98a9" font-size="9.5">operand: const · another formula</text>
+      <text x="555" y="182" text-anchor="middle" fill="#8b98a9" font-size="9.5">· macro · MIDI clock</text>
+
+      <rect x="680" y="100" width="160" height="90" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="760" y="124" text-anchor="middle" fill="#c792ea" font-weight="bold">BLEND</text>
+      <text x="760" y="141" text-anchor="middle" fill="#8b98a9" font-size="10">crossfade to a complete</text>
+      <text x="760" y="154" text-anchor="middle" fill="#8b98a9" font-size="10">second value-set</text>
+      <text x="760" y="170" text-anchor="middle" fill="#8b98a9" font-size="9.5">scene morph, driven by</text>
+      <text x="760" y="182" text-anchor="middle" fill="#8b98a9" font-size="9.5">macro or formula</text>
+
+      <rect x="880" y="100" width="170" height="90" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="965" y="124" text-anchor="middle" fill="#c792ea" font-weight="bold">TIME</text>
+      <text x="965" y="141" text-anchor="middle" fill="#8b98a9" font-size="10">persistence = fall-only slew</text>
+      <text x="965" y="154" text-anchor="middle" fill="#8b98a9" font-size="10">interpolation = lag (def 40)</text>
+      <text x="965" y="170" text-anchor="middle" fill="#8b98a9" font-size="10">reluctance (law unknown)</text>
+
+      <text x="965" y="230" text-anchor="middle" fill="#d9b8f5" font-size="11">→ the pin's VCA CV</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M210 49 C 250 49, 250 120, 276 122" marker-end="url(#a3)"/>
+      <path d="M210 117 C 245 117, 245 135, 276 137" marker-end="url(#a3)"/>
+      <path d="M210 185 C 245 185, 245 155, 276 153" marker-end="url(#a3)"/>
+      <path d="M210 253 C 250 253, 250 170, 276 168" marker-end="url(#a3)"/>
+      <path d="M430 145 H466" marker-end="url(#a3)"/>
+      <path d="M640 145 H676" marker-end="url(#a3)"/>
+      <path d="M840 145 H876" marker-end="url(#a3)"/>
+      <path d="M965 190 V216" marker-end="url(#a3)"/>
+    </g>
+    <text x="115" y="292" fill="#5c6879" font-size="10">every axis: ± sign flags · ×.001–×1000 mult · a macro riding the amount · full duplicate set for BLEND's B-side</text>
+  </svg>
+  </div>
+</section>
+
+<!-- ============ 7. BREAKS ============ -->
+<section>
+  <h2><span class="tag">§7 · WHERE THE ANALOGIES BREAK</span>The machine's actual character — what a new UI must not flatten</h2>
+  <div class="grid2">
+    <div>
+      <div class="break"><b>No dumb cords.</b><p>Every connection multiplies. Plain patch-cord UI under-represents it — each cord is a VCA + attenuverter.</p></div>
+      <div class="break"><b>No audio/CV wall.</b><p>Noise can set reverb time; an SG can be an oscillator. Partitioning "audio" from "mod" invents a wall the engine doesn't have.</p></div>
+      <div class="break"><b>One modular per finger.</b><p>Everything per-note — envelopes, filters, resonator banks. The per-note/global boundary is real and worth drawing.</p></div>
+      <div class="break"><b>The rack is part of the patch.</b><p>Slot types, banks, SG modes are preset data. "What modules do I have" is a setting.</p></div>
+      <div class="break"><b>Formulas are the deep half.</b><p>~50 cells vs 44×79 formula parameters. The grid is the <i>shallow</i> half; the Editor hides the CV rack behind single letters.</p></div>
+    </div>
+    <div>
+      <div class="break"><b>Feedback is uniform and legal.</b><p>One implicit Z⁻¹ everywhere. No special path to draw — but nothing in the grid shows a loop <i>exists</i>.</p></div>
+      <div class="break"><b>Implicit plumbing.</b><p>Direct rails, master chain, pressure-weighted averaging, SL/SR vs L/R — signal paths with no cell to point at. A pure grid can't show the whole flow.</p></div>
+      <div class="break"><b>Mostly-Direct reality.</b><p>41% of factory cords are Direct 1 — <i>values</i>, not connections. The grid is a parameter surface wearing a patchbay costume; true module→module cords are the minority worth foregrounding.</p></div>
+      <div class="break"><b>No samples, no wavetables.</b><p>Everything computed; 38 spectral sets are the closest thing to ROM waveforms.</p></div>
+      <div class="break"><b>Blind writes (Osmose).</b><p>The engine confirms nothing; edits are RAM-only; recall is the undo. The UI must carry edit state itself.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 8. SOURCE CASE STUDIES ============ -->
+<section>
+  <h2><span class="tag">§8 · SOURCE CASE STUDIES</span>One per row type — what each source is <i>for</i>, shown as patches</h2>
+  <p class="sub">Formulas get their own diagram set later; here every pin is a constant or a raw axis so the row's character stands alone.
+     Pin chips show the cell value. <span style="color:var(--fb)">Z⁻¹</span> marks a loop (one sample per pass).</p>
+
+  <!-- 8.1 DIRECT -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 250" role="img" aria-label="Direct rails case study">
+    <defs>
+      <marker id="c1a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+      <marker id="c1b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#8ce99a"/></marker>
+    </defs>
+    <text x="24" y="30" fill="#9fdcff" font-size="13" font-weight="bold">8.1 · DIRECT 1 / 2 / − / × — the CV rails (41% of every patch)</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">No source is multiplied — the pin's own value feeds the bus. This is the machine's "knob": offsets, tunings, amounts, sends.</text>
+    <!-- rail -->
+    <rect x="24" y="70" width="120" height="120" rx="8" fill="#1c2330" stroke="#5cc8ff"/>
+    <text x="84" y="94" text-anchor="middle" fill="#9fdcff" font-size="11.5">Direct 1</text>
+    <text x="84" y="108" text-anchor="middle" fill="#8b98a9" font-size="9.5">the +CV rail</text>
+    <rect x="24" y="200" width="120" height="34" rx="8" fill="#1c2330" stroke="#5cc8ff" stroke-dasharray="4 3"/>
+    <text x="84" y="221" text-anchor="middle" fill="#9fdcff" font-size="10.5">Direct − · inverts</text>
+    <!-- three pins -->
+    <g font-size="10.5">
+      <rect x="250" y="66" width="64" height="22" rx="11" fill="#1a2130" stroke="#e8b64c"/><text x="282" y="81" text-anchor="middle" fill="#e8b64c">pin: 4</text>
+      <rect x="250" y="116" width="64" height="22" rx="11" fill="#1a2130" stroke="#e8b64c"/><text x="282" y="131" text-anchor="middle" fill="#e8b64c">pin: X</text>
+      <rect x="250" y="166" width="64" height="22" rx="11" fill="#1a2130" stroke="#e8b64c"/><text x="282" y="181" text-anchor="middle" fill="#e8b64c">pin: .30</text>
+      <rect x="430" y="60" width="200" height="34" rx="8" fill="#1c2330" stroke="#c792ea"/><text x="530" y="81" text-anchor="middle" fill="#d9b8f5">SgF1 — SG1 rate = "4"</text>
+      <rect x="430" y="110" width="200" height="34" rx="8" fill="#1c2330" stroke="#3a4557"/><text x="530" y="131" text-anchor="middle" fill="#dbe2ea">OscFilF1 — tune osc 1 to pitch</text>
+      <rect x="430" y="160" width="200" height="34" rx="8" fill="#1c2330" stroke="#3a4557"/><text x="530" y="181" text-anchor="middle" fill="#dbe2ea">Recirc M — 30% send</text>
+    </g>
+    <g stroke="#5cc8ff" stroke-width="1.8" fill="none">
+      <path d="M144 90 C 200 90, 200 77, 246 77" marker-end="url(#c1a)"/>
+      <path d="M144 130 C 200 130, 200 127, 246 127" marker-end="url(#c1a)"/>
+      <path d="M144 170 C 200 170, 200 177, 246 177" marker-end="url(#c1a)"/>
+      <path d="M314 77 H426" marker-end="url(#c1a)"/><path d="M314 127 H426" marker-end="url(#c1a)"/><path d="M314 177 H426" marker-end="url(#c1a)"/>
+    </g>
+    <!-- direct x -->
+    <rect x="700" y="60" width="150" height="60" rx="8" fill="#152218" stroke="#8ce99a"/>
+    <text x="775" y="84" text-anchor="middle" fill="#a5f0b0" font-size="11">Σ column SL</text>
+    <text x="775" y="100" text-anchor="middle" fill="#8b98a9" font-size="10">everything else summed</text>
+    <circle cx="920" cy="90" r="26" fill="#1a2130" stroke="#5cc8ff" stroke-width="1.5"/>
+    <text x="920" y="87" text-anchor="middle" fill="#9fdcff" font-size="10">× Direct×</text>
+    <text x="920" y="100" text-anchor="middle" fill="#8b98a9" font-size="9">pin: W</text>
+    <rect x="980" y="72" width="80" height="36" rx="8" fill="#1c2330" stroke="#3a4557"/>
+    <text x="1020" y="94" text-anchor="middle" fill="#dbe2ea" font-size="11">→ out</text>
+    <path d="M850 90 H890" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#c1b)"/>
+    <path d="M946 90 H976" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#c1b)"/>
+    <text x="880" y="150" text-anchor="middle" fill="#8b98a9" font-size="10.5">Direct× with pin W = the output VCA:</text>
+    <text x="880" y="164" text-anchor="middle" fill="#8b98a9" font-size="10.5">whole bus gated by finger-down.</text>
+    <text x="880" y="184" text-anchor="middle" fill="#8b98a9" font-size="10.5">Direct− pins subtract — detune spread,</text>
+    <text x="880" y="198" text-anchor="middle" fill="#8b98a9" font-size="10.5">CV offset pulls, sidechain-style ducks.</text>
+    <text x="330" y="228" fill="#5c6879" font-size="10.5">analog reading: the front panel of a modular — every offset knob and amount knob, drawn as cords from a +V rail. Two + rails exist so two values can hit one bus.</text>
+  </svg>
+  </div>
+
+  <!-- 8.2 OSCFIL -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 240" role="img" aria-label="OscFil out case study">
+    <defs>
+      <marker id="c2a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker>
+      <marker id="c2f" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#ff7a6e"/></marker>
+    </defs>
+    <text x="24" y="30" fill="#e8b64c" font-size="13" font-weight="bold">8.2 · OSC/FIL 1–5 OUTS — module-to-module cords: FM, feedback, chains</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">A slot's output on the patchbay. Into another ▲ = phase mod (0..1 = 0..2π — a DX operator). Into its own ▲ = the feedback operator. Into a filter ▲ = the classic voice.</text>
+    <g font-size="11">
+      <rect x="24" y="80" width="150" height="50" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="99" y="101" text-anchor="middle" fill="#dbe2ea">OscFil 1 — OSCn</text>
+      <text x="99" y="116" text-anchor="middle" fill="#8b98a9" font-size="10">modulator</text>
+      <rect x="340" y="80" width="160" height="50" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="420" y="101" text-anchor="middle" fill="#dbe2ea">OscFil 2 ▲ — carrier</text>
+      <text x="420" y="116" text-anchor="middle" fill="#8b98a9" font-size="10">pin .50 = FM index knob</text>
+      <rect x="660" y="80" width="180" height="50" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="750" y="101" text-anchor="middle" fill="#dbe2ea">OscFil 4 ▲ — LADDER</text>
+      <text x="750" y="116" text-anchor="middle" fill="#8b98a9" font-size="10">transistor/diode · F = cutoff CV</text>
+      <rect x="920" y="80" width="130" height="50" rx="8" fill="#152218" stroke="#8ce99a"/>
+      <text x="985" y="108" text-anchor="middle" fill="#a5f0b0">SL / SR</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="2" fill="none">
+      <path d="M174 105 H336" marker-end="url(#c2a)"/>
+      <path d="M500 105 H656" marker-end="url(#c2a)"/>
+      <path d="M840 105 H916" marker-end="url(#c2a)"/>
+    </g>
+    <path d="M99 130 C 99 185, 260 190, 420 190 C 560 190, 560 145, 435 134" stroke="#ff7a6e" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#c2f)"/>
+    <text x="420" y="210" text-anchor="middle" fill="#ff9d94" font-size="10.5">or back into its own ▲ — feedback operator, Z⁻¹, growl-to-noise as the pin rises</text>
+    <text x="255" y="95" text-anchor="middle" fill="#e8b64c" font-size="10">pin .50</text>
+    <text x="578" y="95" text-anchor="middle" fill="#e8b64c" font-size="10">pin 1</text>
+    <text x="24" y="228" fill="#5c6879" font-size="10.5">analog reading: osc→osc FM at any depth, osc→ladder→out — a 2600/DX hybrid where the same bay is source or processor. Unpatched F turns any osc into a pure waveshaper for its ▲.</text>
+  </svg>
+  </div>
+
+  <!-- 8.3 BANK -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 240" role="img" aria-label="Bank out case study">
+    <defs>
+      <marker id="c3a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker>
+      <marker id="c3c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+    </defs>
+    <text x="24" y="30" fill="#e8b64c" font-size="13" font-weight="bold">8.3 · BANK A/B/C OUTS — exciter → resonator, the physical-model spine</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">Feed anything into a bank's ▲ and it rings. The bank's dozen parameter columns are the "structure" knobs — all patchable.</text>
+    <g font-size="11">
+      <rect x="24" y="80" width="140" height="44" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="94" y="99" text-anchor="middle" fill="#dbe2ea">Noise (burst)</text>
+      <text x="94" y="113" text-anchor="middle" fill="#8b98a9" font-size="10">or OscFil 5 click</text>
+      <rect x="24" y="150" width="140" height="44" rx="8" fill="#1c2330" stroke="#5cc8ff"/>
+      <text x="94" y="169" text-anchor="middle" fill="#9fdcff">Direct 1</text>
+      <text x="94" y="183" text-anchor="middle" fill="#8b98a9" font-size="10">structure values</text>
+      <rect x="330" y="76" width="230" height="120" rx="10" fill="#1c2330" stroke="#e8b64c" stroke-width="1.5"/>
+      <text x="445" y="100" text-anchor="middle" fill="#dbe2ea" font-weight="bold">Bank A — BiqBank ×48</text>
+      <text x="445" y="118" text-anchor="middle" fill="#8b98a9" font-size="10">▲ excite in</text>
+      <text x="445" y="134" text-anchor="middle" fill="#8b98a9" font-size="10">F kHz · sF/qF spread · B bandwidth</text>
+      <text x="445" y="148" text-anchor="middle" fill="#8b98a9" font-size="10">R even/odd · C focus · 1–3F/B/A peaks</text>
+      <text x="445" y="168" text-anchor="middle" fill="#8b98a9" font-size="9.5">= modal resonator bank (Rings' modal half,</text>
+      <text x="445" y="181" text-anchor="middle" fill="#8b98a9" font-size="9.5">Polymoog resonators, 4ms SMR)</text>
+      <circle cx="680" cy="136" r="24" fill="#1a2130" stroke="#5cc8ff" stroke-width="1.5"/>
+      <text x="680" y="133" text-anchor="middle" fill="#9fdcff" font-size="9.5">× Direct×</text>
+      <text x="680" y="146" text-anchor="middle" fill="#8b98a9" font-size="9">pin Z</text>
+      <rect x="780" y="112" width="130" height="48" rx="8" fill="#152218" stroke="#8ce99a"/>
+      <text x="845" y="140" text-anchor="middle" fill="#a5f0b0">SL / SR</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="2" fill="none">
+      <path d="M164 102 C 240 102, 250 110, 326 112" marker-end="url(#c3a)"/>
+      <path d="M704 136 H776" marker-end="url(#c3a)"/>
+    </g>
+    <path d="M164 172 C 240 172, 250 160, 326 156" stroke="#5cc8ff" stroke-width="1.8" fill="none" marker-end="url(#c3c)"/>
+    <path d="M560 136 H656" stroke="#e8b64c" stroke-width="2" fill="none" marker-end="url(#c3a)"/>
+    <text x="24" y="228" fill="#5c6879" font-size="10.5">analog reading: pluck = noise burst through a tuned filter bank, pressure riding the output VCA. Bank C swaps to delays: MicroDelay in this seat = Karplus-Strong string. HarMan/ModMan resonate 38 spectral sets or live delay data.</text>
+  </svg>
+  </div>
+
+  <!-- 8.4 NOISE -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 230" role="img" aria-label="Noise case study">
+    <defs>
+      <marker id="c4a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker>
+      <marker id="c4c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+    </defs>
+    <text x="24" y="30" fill="#e8b64c" font-size="13" font-weight="bold">8.4 · NOISE — one row, three jobs (there is no audio/CV wall)</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">The same white-noise row is an audio source, a random CV, and a seed — the wall other synths build simply isn't there.</text>
+    <rect x="24" y="90" width="130" height="70" rx="8" fill="#1c2330" stroke="#3a4557"/>
+    <text x="89" y="120" text-anchor="middle" fill="#dbe2ea" font-size="11.5">Noise</text>
+    <text x="89" y="136" text-anchor="middle" fill="#8b98a9" font-size="10">buffered mult —</text>
+    <text x="89" y="148" text-anchor="middle" fill="#8b98a9" font-size="10">free fan-out</text>
+    <g font-size="11">
+      <rect x="430" y="60" width="270" height="40" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="565" y="77" text-anchor="middle" fill="#dbe2ea">BP filter ▲ — wind / breath (audio)</text>
+      <text x="565" y="92" text-anchor="middle" fill="#8b98a9" font-size="10">narrow BT = whistling resonance</text>
+      <rect x="430" y="112" width="270" height="40" rx="8" fill="#1c2330" stroke="#c792ea"/>
+      <text x="565" y="129" text-anchor="middle" fill="#d9b8f5">SgF3 — SG rate wander (random CV)</text>
+      <text x="565" y="144" text-anchor="middle" fill="#8b98a9" font-size="10">tiny pin (.02) = drift; big = chaos</text>
+      <rect x="430" y="164" width="270" height="40" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="565" y="181" text-anchor="middle" fill="#dbe2ea">SNois T — reseed trigger (a seed)</text>
+      <text x="565" y="196" text-anchor="middle" fill="#8b98a9" font-size="10">T edge freezes a new random flavor</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="1.8" fill="none">
+      <path d="M154 108 C 280 100, 300 82, 426 80" marker-end="url(#c4a)"/>
+    </g>
+    <g stroke="#5cc8ff" stroke-width="1.8" fill="none">
+      <path d="M154 125 C 280 125, 300 130, 426 132" marker-end="url(#c4c)"/>
+      <path d="M154 142 C 280 150, 300 182, 426 184" marker-end="url(#c4c)"/>
+    </g>
+    <text x="750" y="80" fill="#8b98a9" font-size="10.5">SG shape S&amp;H + noise-driven rate</text>
+    <text x="750" y="94" fill="#8b98a9" font-size="10.5">= a full random-voltage section</text>
+    <text x="750" y="132" fill="#8b98a9" font-size="10.5">analog reading: the 2600's noise jack,</text>
+    <text x="750" y="146" fill="#8b98a9" font-size="10.5">patchable equally into VCF audio in</text>
+    <text x="750" y="160" fill="#8b98a9" font-size="10.5">or S&amp;H clock/level — here that's</text>
+    <text x="750" y="174" fill="#8b98a9" font-size="10.5">one row, three pins.</text>
+  </svg>
+  </div>
+
+  <!-- 8.5 AUDIO IN -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 210" role="img" aria-label="Audio In case study">
+    <defs><marker id="c5a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#e8b64c"/></marker></defs>
+    <text x="24" y="30" fill="#e8b64c" font-size="13" font-weight="bold">8.5 · AUDIO IN L/R — the outside world through the voice racks</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">External audio as a row: every finger becomes a filter/resonator played onto the incoming signal — vocoder-adjacent, per-note.</text>
+    <g font-size="11">
+      <rect x="24" y="80" width="150" height="50" rx="8" fill="#1c2330" stroke="#3a4557"/>
+      <text x="99" y="101" text-anchor="middle" fill="#dbe2ea">Audio In L/R</text>
+      <text x="99" y="116" text-anchor="middle" fill="#8b98a9" font-size="10">level: ccAudIn</text>
+      <rect x="330" y="80" width="220" height="50" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="440" y="101" text-anchor="middle" fill="#dbe2ea">BiqMouth ▲ / BP ▲ (per voice)</text>
+      <text x="440" y="116" text-anchor="middle" fill="#8b98a9" font-size="10">F tracks each finger's X — play the formants</text>
+      <rect x="640" y="80" width="130" height="50" rx="8" fill="#152218" stroke="#8ce99a"/>
+      <text x="705" y="109" text-anchor="middle" fill="#a5f0b0">SL / SR</text>
+    </g>
+    <g stroke="#e8b64c" stroke-width="2" fill="none">
+      <path d="M174 105 H326" marker-end="url(#c5a)"/><path d="M550 105 H636" marker-end="url(#c5a)"/>
+    </g>
+    <text x="24" y="168" fill="#5c6879" font-size="10.5">analog reading: the 2600's mic preamp into the VCF — ×N fingers. Caveat [M]: 17 of 529 factory presets set ccAudIn although the Osmose exposes no</text>
+    <text x="24" y="184" fill="#5c6879" font-size="10.5">audio input jack — Continuum inheritance; an open question in WHAT_IS_ADJUSTABLE.md. The rows exist in the engine either way.</text>
+  </svg>
+  </div>
+
+  <!-- 8.6 SUB -->
+  <div class="card">
+  <svg viewBox="0 0 1080 250" role="img" aria-label="Sub L/R case study">
+    <defs>
+      <marker id="c6a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#8ce99a"/></marker>
+      <marker id="c6f" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#ff7a6e"/></marker>
+    </defs>
+    <text x="24" y="30" fill="#ff9d94" font-size="13" font-weight="bold">8.6 · SUB L/R — the master's post-FX submix, normalled back into every voice</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">The whole processed mix — saturation, convolutions, recirculator — re-enters each voice's patchbay as a source. Dub-echo self-feed, drone build-ups, "the room plays the instrument".</text>
+    <g font-size="11">
+      <rect x="24" y="90" width="150" height="50" rx="8" fill="#1c2330" stroke="#ff7a6e"/>
+      <text x="99" y="111" text-anchor="middle" fill="#ff9d94">Sub L / Sub R</text>
+      <text x="99" y="126" text-anchor="middle" fill="#8b98a9" font-size="10">post-everything tap</text>
+      <rect x="330" y="66" width="200" height="40" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="430" y="83" text-anchor="middle" fill="#dbe2ea">LP filter ▲ — darken each pass</text>
+      <text x="430" y="98" text-anchor="middle" fill="#8b98a9" font-size="10">the "tape" in the tape echo</text>
+      <rect x="330" y="120" width="200" height="40" rx="8" fill="#152218" stroke="#8ce99a"/>
+      <text x="430" y="137" text-anchor="middle" fill="#a5f0b0">SL / SR — pin .35</text>
+      <text x="430" y="152" text-anchor="middle" fill="#8b98a9" font-size="10">regeneration amount</text>
+      <rect x="640" y="86" width="220" height="60" rx="10" fill="#1c2330" stroke="#3a4557"/>
+      <text x="750" y="108" text-anchor="middle" fill="#dbe2ea">MASTER: sat → cnv1 →</text>
+      <text x="750" y="124" text-anchor="middle" fill="#dbe2ea">recirculator → cnv2</text>
+      <text x="750" y="139" text-anchor="middle" fill="#8b98a9" font-size="10">(the echo lives here)</text>
+    </g>
+    <path d="M174 105 C 250 100, 260 86, 326 86" stroke="#e8b64c" stroke-width="1.8" fill="none" marker-end="url(#c6a)"/>
+    <path d="M530 86 C 590 86, 590 100, 636 104" stroke="#e8b64c" stroke-width="1.8" fill="none" marker-end="url(#c6a)"/>
+    <path d="M530 140 C 580 140, 590 130, 636 122" stroke="#8ce99a" stroke-width="1.8" fill="none" marker-end="url(#c6a)"/>
+    <path d="M860 116 C 960 116, 960 210, 500 210 C 240 210, 120 190, 99 144" stroke="#ff7a6e" stroke-width="2" fill="none" stroke-dasharray="6 4" marker-end="url(#c6f)"/>
+    <text x="530" y="228" text-anchor="middle" fill="#ff9d94" font-size="10.5">Z⁻¹ · vendor's own warning applies: "presets can spiral out of control" — the pin value is the regeneration knob; &gt;1 self-oscillates</text>
+    <text x="24" y="170" fill="#5c6879" font-size="10.5">analog reading: mixer aux return patched</text>
+    <text x="24" y="184" fill="#5c6879" font-size="10.5">back into a channel — the dub trick,</text>
+    <text x="24" y="198" fill="#5c6879" font-size="10.5">sanctioned and per-voice-addressable.</text>
+  </svg>
+  </div>
+</section>
+
+<!-- ============ 9. THE INPUT STORY ============ -->
+<section>
+  <h2><span class="tag">§9 · THE INPUT STORY</span>Physical Osmose controls → three rails into the engine</h2>
+  <p class="sub">Every control the player touches lands on one of three rails: the <b style="color:var(--mod)">per-note gesture bus</b> (W/X/Y/Z, one set per finger),
+     the <b style="color:var(--cv)">macro rail</b> (90 slots, global), or the <b style="color:var(--mix)">ch1 master bus</b> (knobs straight onto the output chain, bypassing the matrix).</p>
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1120 640" role="img" aria-label="Physical controls to engine rails">
+    <defs>
+      <marker id="i1m" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker>
+      <marker id="i1c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+      <marker id="i1g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#8ce99a"/></marker>
+    </defs>
+
+    <!-- LEFT: physical -->
+    <text x="30" y="34" fill="#5c6879" font-size="11" letter-spacing="2">WHAT YOU TOUCH</text>
+    <g font-size="11">
+      <rect x="30" y="50" width="215" height="150" rx="10" fill="#161b22" stroke="#4a3f63"/>
+      <text x="46" y="72" fill="#d9b8f5" font-weight="bold">each key (per finger)</text>
+      <text x="46" y="92" fill="#dbe2ea">strike — how fast you hit</text>
+      <text x="46" y="110" fill="#dbe2ea">press — travel into the key</text>
+      <text x="46" y="128" fill="#dbe2ea">aftertouch — lean past bottom</text>
+      <text x="46" y="146" fill="#dbe2ea">left ↔ right — lateral rock</text>
+      <text x="46" y="164" fill="#dbe2ea">release — letting go</text>
+      <text x="46" y="186" fill="#5c6879" font-size="9.5">no note-on velocity on the Haken wire — the</text>
+      <text x="46" y="197" fill="#5c6879" font-size="9.5">strike IS the first pressure samples [M]</text>
+
+      <rect x="30" y="216" width="215" height="88" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="46" y="238" fill="#dbe2ea" font-weight="bold">left of the keys</text>
+      <text x="46" y="258" fill="#dbe2ea">pitch strip — spring bend</text>
+      <text x="46" y="276" fill="#dbe2ea">mod slider — latching fader</text>
+      <text x="46" y="294" fill="#5c6879" font-size="9.5">mod slider = "Pedal 2" inside the engine [M]</text>
+
+      <rect x="30" y="322" width="215" height="70" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="46" y="344" fill="#dbe2ea" font-weight="bold">feet</text>
+      <text x="46" y="364" fill="#dbe2ea">pedal jack — sus / sos / expr</text>
+      <text x="46" y="382" fill="#5c6879" font-size="9.5">expression = "Pedal 1" → a macro [M]</text>
+
+      <rect x="30" y="410" width="215" height="70" rx="10" fill="#161b22" stroke="#5cc8ff"/>
+      <text x="46" y="432" fill="#9fdcff" font-weight="bold">6 encoders</text>
+      <text x="46" y="452" fill="#dbe2ea">macros i–vi · named per preset</text>
+      <text x="46" y="470" fill="#5c6879" font-size="9.5">("depth" = macro i's old name, barrel i [V])</text>
+
+      <rect x="30" y="498" width="215" height="104" rx="10" fill="#161b22" stroke="#8ce99a"/>
+      <text x="46" y="520" fill="#a5f0b0" font-weight="bold">front-panel sound menus</text>
+      <text x="46" y="540" fill="#dbe2ea">drive / comp amt</text>
+      <text x="46" y="558" fill="#dbe2ea">global FX dials · FX mix</text>
+      <text x="46" y="576" fill="#dbe2ea">EQ tilt · freq · mix</text>
+      <text x="46" y="594" fill="#5c6879" font-size="9.5">Expressive E menus writing Haken ch1 CCs [M]</text>
+    </g>
+
+    <!-- MIDDLE: rails -->
+    <text x="330" y="34" fill="#5c6879" font-size="11" letter-spacing="2">THE THREE RAILS</text>
+    <g font-size="11">
+      <rect x="330" y="50" width="330" height="230" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="348" y="74" fill="#c792ea" font-weight="bold">A · PER-NOTE GESTURE BUS (×N fingers)</text>
+      <text x="348" y="98" fill="#dbe2ea">W = gate — finger down</text>
+      <text x="348" y="118" fill="#dbe2ea">Z = pressure (squared 0..1)</text>
+      <text x="360" y="134" fill="#8b98a9" font-size="10">strike → initial Z · press depth → continuous Z</text>
+      <text x="348" y="154" fill="#dbe2ea">Y = second stage (0..1)</text>
+      <text x="360" y="170" fill="#8b98a9" font-size="10">aftertouch lean on Osmose · front-back on Continuum</text>
+      <text x="348" y="190" fill="#dbe2ea">X = pitch — lateral rock, per note</text>
+      <text x="360" y="206" fill="#8b98a9" font-size="10">+ pitch strip bend summed on top (global, ch1)</text>
+      <text x="360" y="222" fill="#8b98a9" font-size="10">range: id40, factory ships 96:12 MPE+ [M]</text>
+      <text x="348" y="246" fill="#8b98a9" font-size="10">release → Z release modes · strike speed →</text>
+      <text x="348" y="260" fill="#8b98a9" font-size="10">derivative mode = the "velocity" a formula sees</text>
+
+      <rect x="330" y="296" width="330" height="150" rx="10" fill="#12202c" stroke="#5cc8ff" stroke-width="1.5"/>
+      <text x="348" y="320" fill="#9fdcff" font-weight="bold">B · MACRO RAIL — 90 slots, global</text>
+      <text x="348" y="342" fill="#dbe2ea">i–vi = the encoders (14-bit, 0–100%)</text>
+      <text x="348" y="362" fill="#dbe2ea">mod slider → its chosen macro (Pedal 2)</text>
+      <text x="348" y="382" fill="#dbe2ea">expr pedal → its chosen macro (Pedal 1)</text>
+      <text x="360" y="399" fill="#8b98a9" font-size="10">each with min/max range attenuators (CC 76–79)</text>
+      <text x="348" y="419" fill="#dbe2ea">m7–m90 — 84 hidden knobs (no factory use)</text>
+      <text x="348" y="436" fill="#8b98a9" font-size="10">three writers, one rail: knob, fader, foot — same slots</text>
+
+      <rect x="330" y="462" width="330" height="140" rx="10" fill="#152218" stroke="#8ce99a" stroke-width="1.5"/>
+      <text x="348" y="486" fill="#a5f0b0" font-weight="bold">C · CH1 MASTER BUS — knobs, no matrix</text>
+      <text x="348" y="508" fill="#dbe2ea">comp amt → thr+atk+ratio together [M]</text>
+      <text x="348" y="528" fill="#dbe2ea">FX dials → recirculator's 6 knobs</text>
+      <text x="348" y="548" fill="#dbe2ea">EQ tilt/freq/mix · pre/post gain</text>
+      <text x="348" y="568" fill="#8b98a9" font-size="10">global &amp; static — the outboard rack's front panel,</text>
+      <text x="348" y="583" fill="#8b98a9" font-size="10">reached by hand, not by patch cord</text>
+    </g>
+
+    <!-- RIGHT: engine -->
+    <text x="750" y="34" fill="#5c6879" font-size="11" letter-spacing="2">WHERE IT LANDS</text>
+    <g font-size="11">
+      <rect x="750" y="50" width="340" height="140" rx="10" fill="#161b22" stroke="#e8b64c"/>
+      <text x="768" y="74" fill="#e8b64c" font-weight="bold">matrix pins — direct axis values</text>
+      <text x="768" y="96" fill="#dbe2ea">a pin can hold W, X, Y, Z raw:</text>
+      <text x="768" y="114" fill="#8b98a9" font-size="10">Direct1→SgT1 pin W — gate arms the envelope (489 presets)</text>
+      <text x="768" y="130" fill="#8b98a9" font-size="10">Direct1→OscFilF pin X — keytrack an oscillator (2,049 pins)</text>
+      <text x="768" y="146" fill="#8b98a9" font-size="10">pin Z on Direct× — pressure as the output VCA</text>
+      <text x="768" y="168" fill="#8b98a9" font-size="10">axes also enter every formula's X/Y/Z blocks —</text>
+      <text x="768" y="182" fill="#8b98a9" font-size="10">curves, pivots, quantize (own diagram set)</text>
+
+      <rect x="750" y="210" width="340" height="120" rx="10" fill="#161b22" stroke="#c792ea"/>
+      <text x="768" y="234" fill="#d9b8f5" font-weight="bold">formulas tap the macro rail (5 points)</text>
+      <text x="768" y="256" fill="#dbe2ea">X/Y/Z amount · W scale · blend morph</text>
+      <text x="768" y="274" fill="#8b98a9" font-size="10">+ as ancillary math operand — "the cutoff knob" is</text>
+      <text x="768" y="290" fill="#8b98a9" font-size="10">macro i riding a formula's Y amount, not a wire</text>
+      <text x="768" y="312" fill="#8b98a9" font-size="10">macros 46 &amp; 88 unaddressable (CC-117 collision) [M]</text>
+
+      <rect x="750" y="350" width="340" height="130" rx="10" fill="#161b22" stroke="#8ce99a"/>
+      <text x="768" y="374" fill="#a5f0b0" font-weight="bold">master section knobs</text>
+      <text x="768" y="396" fill="#dbe2ea">saturation drive · recirc · EQ · comp</text>
+      <text x="768" y="416" fill="#8b98a9" font-size="10">ch1 CCs write these directly — think "outboard rack</text>
+      <text x="768" y="432" fill="#8b98a9" font-size="10">with hands on it". BUT two doors exist per FX param:</text>
+      <text x="768" y="452" fill="#dbe2ea" font-size="10.5">knob (static) + matrix column (patchable) — they ADD</text>
+      <text x="768" y="470" fill="#8b98a9" font-size="10">Cnv I/M · Recirc ×2 (assignable) · Out M — see below</text>
+    </g>
+
+    <!-- flows -->
+    <g stroke="#c792ea" stroke-width="2" fill="none">
+      <path d="M245 125 C 290 125, 290 160, 326 160" marker-end="url(#i1m)"/>
+      <path d="M660 120 C 705 120, 705 110, 746 110" marker-end="url(#i1m)"/>
+      <path d="M660 240 C 705 240, 705 262, 746 262" marker-end="url(#i1m)"/>
+    </g>
+    <g stroke="#5cc8ff" stroke-width="2" fill="none">
+      <path d="M245 262 C 290 262, 290 200, 326 195" marker-end="url(#i1c)" opacity=".85"/>
+      <path d="M245 278 C 290 278, 290 362, 326 362" marker-end="url(#i1c)"/>
+      <path d="M245 357 C 290 357, 290 382, 326 382" marker-end="url(#i1c)"/>
+      <path d="M245 445 C 290 445, 290 342, 326 342" marker-end="url(#i1c)"/>
+    </g>
+    <g stroke="#8ce99a" stroke-width="2" fill="none">
+      <path d="M245 550 C 290 550, 290 532, 326 532" marker-end="url(#i1g)"/>
+      <path d="M660 532 C 705 532, 705 415, 746 415" marker-end="url(#i1g)"/>
+    </g>
+    <text x="287" y="245" fill="#5cc8ff" font-size="9.5" text-anchor="middle">bend→A</text>
+    <text x="287" y="620" fill="#8b98a9" font-size="10">pitch strip is the one strip that lands on rail A (global bend summed into every note's X); the mod slider lands on rail B like a pedal.</text>
+  </svg>
+  </div>
+
+  <!-- two doors -->
+  <div class="grid2">
+    <div class="card">
+    <svg viewBox="0 0 520 240" role="img" aria-label="Two doors into one FX parameter">
+      <defs>
+        <marker id="i2c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#5cc8ff"/></marker>
+        <marker id="i2g" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#8ce99a"/></marker>
+      </defs>
+      <text x="20" y="28" fill="#a5f0b0" font-size="12.5" font-weight="bold">Two doors into one FX parameter</text>
+      <g font-size="10.5">
+        <rect x="20" y="48" width="180" height="52" rx="8" fill="#152218" stroke="#8ce99a"/>
+        <text x="110" y="68" text-anchor="middle" fill="#a5f0b0">door 1 — the knob</text>
+        <text x="110" y="84" text-anchor="middle" fill="#8b98a9" font-size="9.5">ch1 FX dial · global · by hand</text>
+        <rect x="20" y="120" width="180" height="64" rx="8" fill="#12202c" stroke="#5cc8ff"/>
+        <text x="110" y="140" text-anchor="middle" fill="#9fdcff">door 2 — the matrix column</text>
+        <text x="110" y="156" text-anchor="middle" fill="#8b98a9" font-size="9.5">assignable Recirc col (idReciCol1/2)</text>
+        <text x="110" y="170" text-anchor="middle" fill="#8b98a9" font-size="9.5">patchable · pressure-avg of fingers</text>
+        <circle cx="290" cy="116" r="20" fill="#1a2130" stroke="#3a4557"/>
+        <text x="290" y="121" text-anchor="middle" fill="#dbe2ea" font-size="13">+</text>
+        <rect x="350" y="90" width="150" height="52" rx="8" fill="#1c2330" stroke="#3a4557"/>
+        <text x="425" y="110" text-anchor="middle" fill="#dbe2ea">e.g. R4 echo time</text>
+        <text x="425" y="126" text-anchor="middle" fill="#8b98a9" font-size="9.5">or M wet/dry (col adds 0..1)</text>
+      </g>
+      <path d="M200 74 C 250 74, 255 100, 272 106" stroke="#8ce99a" stroke-width="2" fill="none" marker-end="url(#i2g)"/>
+      <path d="M200 152 C 250 152, 255 130, 272 126" stroke="#5cc8ff" stroke-width="2" fill="none" marker-end="url(#i2c)"/>
+      <path d="M310 116 C 330 116, 330 116, 346 116" stroke="#dbe2ea" stroke-width="2" fill="none" marker-end="url(#i2g)"/>
+      <text x="20" y="214" fill="#5c6879" font-size="9.5">the column's 0..1 ADDS to the dial [V] — "lean harder, more reverb" is a patch;</text>
+      <text x="20" y="228" fill="#5c6879" font-size="9.5">the knob sets the floor. idReciCol1/2 choose WHICH two dials get the CV door.</text>
+    </svg>
+    </div>
+    <div class="card">
+      <table>
+        <tr><th>control</th><th>wire [M]</th><th>engine input</th><th>analog reading</th></tr>
+        <tr><td class="k m">strike / velocity</td><td>no NoteOn velocity; first Z samples</td><td>initial Z (+ derivative mode)</td><td>attack transient — env speed, not a VCA level</td></tr>
+        <tr><td class="k m">press / depth</td><td>channel pressure, per note</td><td>Z continuous (squared)</td><td>per-note pressure CV</td></tr>
+        <tr><td class="k m">aftertouch stage</td><td>CC74 per note</td><td>Y</td><td>second mod lane per finger (Continuum: front-back)</td></tr>
+        <tr><td class="k m">left ↔ right</td><td>member-ch bend</td><td>X per note</td><td>per-note pitch CV + vibrato</td></tr>
+        <tr><td class="k m">pitch strip</td><td>ch1 bend</td><td>summed into every X</td><td>global bend wheel</td></tr>
+        <tr><td class="k c">mod slider</td><td>Pedal 2 (poke 53)</td><td>→ chosen macro i–vi</td><td>a fader wired to a macro knob</td></tr>
+        <tr><td class="k c">expr pedal</td><td>Pedal 1 (poke 52), min/max CC 76–79</td><td>→ chosen macro i–vi</td><td>foot-driven macro w/ range attenuator</td></tr>
+        <tr><td class="k c">sustain / sos</td><td>CC 64 · 66/69</td><td>hold gates open</td><td>gate latch after finger-up</td></tr>
+        <tr><td class="k c">6 encoders</td><td>CC 12–17, 14-bit</td><td>macros i–vi ("depth" = old barrel i)</td><td>the 90-knob offset bank's visible six</td></tr>
+        <tr><td class="k g">drive / comp amt</td><td>CC 90+91+92 together</td><td>compressor/tanh stage</td><td>one knob sweeping the output stage</td></tr>
+        <tr><td class="k g">global FX / EQ</td><td>CC 20–24 · 83–85 · 18/26</td><td>recirc dials · EQ · gains</td><td>outboard front panel — plus door 2 via matrix</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 10. FORMULA DIAGRAM SET ============ -->
+<section>
+  <h2><span class="tag">§10 · THE FORMULA DIAGRAM SET</span>Inside the CV rack — 44 formulas × 79 parameters, block by block</h2>
+  <p class="sub">§6 is the overview chain; these are its blocks opened up. The panel's formula editor pages map onto them:
+     <span class="pill">SHAPE = W chain + operator + blend</span> <span class="pill">AXES = the three axis mappers</span> <span class="pill">MACROS = the five macro taps</span></p>
+
+  <!-- 10.1 AXIS MAPPER -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 330" role="img" aria-label="Axis mapper anatomy">
+    <defs><marker id="f1a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+    <text x="24" y="30" fill="#d9b8f5" font-size="13" font-weight="bold">10.1 · THE AXIS MAPPER — one per axis (X, Y, Z), the workhorse of every formula</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">A two-breakpoint CV processor: dead zones at both ends (shelves), a ramp between, a response curve on the ramp, then sign · range · macro.</text>
+
+    <!-- transfer graph -->
+    <g>
+      <rect x="40" y="70" width="360" height="200" rx="8" fill="#10151d" stroke="#2d3646"/>
+      <!-- axes -->
+      <line x1="70" y1="245" x2="380" y2="245" stroke="#3a4557" stroke-width="1"/>
+      <line x1="70" y1="245" x2="70" y2="90" stroke="#3a4557" stroke-width="1"/>
+      <text x="225" y="264" text-anchor="middle" fill="#5c6879" font-size="10">axis input — position 0 … 12 (HBeg/HEnd units)</text>
+      <text x="58" y="170" text-anchor="middle" fill="#5c6879" font-size="10" transform="rotate(-90 58 170)">output 0.00 … 1.00</text>
+      <!-- shelves + ramp -->
+      <path d="M70 225 H150 C 210 225, 240 115, 300 115 H380" stroke="#c792ea" stroke-width="2.5" fill="none"/>
+      <circle cx="150" cy="225" r="4" fill="#c792ea"/><circle cx="300" cy="115" r="4" fill="#c792ea"/>
+      <text x="150" y="212" text-anchor="middle" fill="#d9b8f5" font-size="10">HBeg — left shelf ends</text>
+      <text x="300" y="103" text-anchor="middle" fill="#d9b8f5" font-size="10">HEnd — right shelf starts</text>
+      <text x="105" y="238" text-anchor="middle" fill="#8b98a9" font-size="10">VBeg</text>
+      <text x="345" y="132" text-anchor="middle" fill="#8b98a9" font-size="10">VEnd</text>
+      <text x="225" y="185" text-anchor="middle" fill="#8b98a9" font-size="10">transfer curve here:</text>
+      <text x="225" y="199" text-anchor="middle" fill="#8b98a9" font-size="10">lin · S · x² · √ · 2-step · 3-step</text>
+    </g>
+
+    <!-- post chain -->
+    <g font-size="10.5">
+      <rect x="440" y="96" width="96" height="44" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="488" y="114" text-anchor="middle" fill="#dbe2ea">± sign</text>
+      <text x="488" y="129" text-anchor="middle" fill="#8b98a9" font-size="9.5">NegBeg/NegEnd</text>
+      <rect x="556" y="96" width="96" height="44" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="604" y="114" text-anchor="middle" fill="#dbe2ea">× mult</text>
+      <text x="604" y="129" text-anchor="middle" fill="#8b98a9" font-size="9.5">.001 … 1000</text>
+      <rect x="672" y="96" width="110" height="44" rx="8" fill="#12202c" stroke="#5cc8ff"/>
+      <text x="727" y="114" text-anchor="middle" fill="#9fdcff">× macro</text>
+      <text x="727" y="129" text-anchor="middle" fill="#8b98a9" font-size="9.5">idX/Y/ZMacr — the knob</text>
+      <rect x="802" y="96" width="120" height="44" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="862" y="114" text-anchor="middle" fill="#dbe2ea">input mode</text>
+      <text x="862" y="129" text-anchor="middle" fill="#8b98a9" font-size="9.5">cont · initial · relative</text>
+      <text x="960" y="122" fill="#d9b8f5" font-size="11">→ to combine</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M400 118 H436" marker-end="url(#f1a)"/><path d="M536 118 H552" marker-end="url(#f1a)"/>
+      <path d="M652 118 H668" marker-end="url(#f1a)"/><path d="M782 118 H798" marker-end="url(#f1a)"/><path d="M922 118 H946" marker-end="url(#f1a)"/>
+    </g>
+
+    <!-- X specials -->
+    <g font-size="10.5">
+      <rect x="440" y="170" width="482" height="100" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="458" y="192" fill="#dbe2ea" font-weight="bold">X-only extras</text>
+      <text x="458" y="212" fill="#8b98a9">ZeroX — the pivot note (60 = middle C): keytrack hinges here, below/above slopes independent</text>
+      <text x="458" y="230" fill="#8b98a9">QuantX — a built-in quantizer carving regular regions (pitch quant, or step-sequencer zones)</text>
+      <text x="458" y="248" fill="#8b98a9">TransX — output in kHz or note-number (the engine's two pitch-CV formats)</text>
+      <text x="458" y="264" fill="#5c6879" font-size="9.5">Z-only extra: release modes (release velocity territory) · derivative mode on any axis = rate-of-change (strike detector)</text>
+    </g>
+    <text x="40" y="300" fill="#5c6879" font-size="10.5">analog reading: an attenuverter + dual-window comparator + response curve — the "CV Tools" channel strip every modulation passes through.</text>
+    <text x="40" y="316" fill="#5c6879" font-size="10.5">Nothing analog gives you shelves + curve + quantize per cord; this is why one formula replaces three or four utility modules.</text>
+  </svg>
+  </div>
+
+  <!-- 10.2 W SELECTOR -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 320" role="img" aria-label="W source selector">
+    <defs><marker id="f2a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+    <text x="24" y="30" fill="#d9b8f5" font-size="13" font-weight="bold">10.2 · THE W CHAIN — the mod-source switch (idSgW), then the amount chain</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">W is the formula's internal source — everything that isn't a finger axis. One 14-position switch, then attenuverter → range → macro → keyboard zone.</text>
+
+    <!-- switch positions -->
+    <g font-size="10.5">
+      <rect x="24" y="70" width="230" height="220" rx="10" fill="#191527" stroke="#c792ea" stroke-width="1.5"/>
+      <text x="42" y="94" fill="#c792ea" font-weight="bold">source switch</text>
+      <text x="42" y="116" fill="#dbe2ea">0 · DC — constant 1</text>
+      <text x="150" y="116" fill="#5c6879" font-size="9.5">(offset rail)</text>
+      <text x="42" y="136" fill="#dbe2ea">1 · GATE — finger down</text>
+      <text x="42" y="156" fill="#dbe2ea">2–11 · SG 1–5 (+ dual B twins)</text>
+      <text x="56" y="172" fill="#8b98a9" font-size="9.5">shape per use: ramp · pulse · tri · Hann</text>
+      <text x="56" y="185" fill="#8b98a9" font-size="9.5">S-curves ×4 · square · sine · S&amp;H</text>
+      <text x="56" y="198" fill="#8b98a9" font-size="9.5">+ phase offset / phase-mod (idSgM)</text>
+      <text x="42" y="218" fill="#dbe2ea">12 · DELAY — FormulaDelay tap 0–3</text>
+      <text x="56" y="232" fill="#8b98a9" font-size="9.5">CV delayed — analog shift register</text>
+      <text x="42" y="252" fill="#dbe2ea">13 · RMS — level follower</text>
+      <text x="56" y="266" fill="#8b98a9" font-size="9.5">envelope follower on the patch</text>
+    </g>
+
+    <!-- amount chain -->
+    <g font-size="10.5">
+      <rect x="310" y="96" width="110" height="48" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="365" y="115" text-anchor="middle" fill="#dbe2ea">height ±1.27</text>
+      <text x="365" y="131" text-anchor="middle" fill="#8b98a9" font-size="9.5">attenuverter (NegW)</text>
+      <rect x="440" y="96" width="100" height="48" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="490" y="115" text-anchor="middle" fill="#dbe2ea">× mult</text>
+      <text x="490" y="131" text-anchor="middle" fill="#8b98a9" font-size="9.5">.001 … 1000</text>
+      <rect x="560" y="96" width="120" height="48" rx="8" fill="#12202c" stroke="#5cc8ff"/>
+      <text x="620" y="115" text-anchor="middle" fill="#9fdcff">× macro scale</text>
+      <text x="620" y="131" text-anchor="middle" fill="#8b98a9" font-size="9.5">idScaleW + idSWMacr</text>
+      <text x="790" y="124" fill="#d9b8f5" font-size="11">→ the W term</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M254 120 H306" marker-end="url(#f2a)"/><path d="M420 120 H436" marker-end="url(#f2a)"/>
+      <path d="M540 120 H556" marker-end="url(#f2a)"/><path d="M680 120 H776" marker-end="url(#f2a)"/>
+    </g>
+
+    <!-- zone -->
+    <g font-size="10.5">
+      <rect x="310" y="180" width="612" height="80" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="328" y="202" fill="#dbe2ea" font-weight="bold">keyboard zone — LoW … HiW</text>
+      <!-- mini keyboard -->
+      <g transform="translate(328,214)">
+        <rect x="0" y="0" width="280" height="26" rx="3" fill="#10151d" stroke="#2d3646"/>
+        <rect x="70" y="0" width="110" height="26" rx="3" fill="#221c33" stroke="#c792ea"/>
+        <line x1="35" y1="0" x2="35" y2="26" stroke="#2d3646"/><line x1="70" y1="0" x2="70" y2="26" stroke="#2d3646"/>
+        <line x1="105" y1="0" x2="105" y2="26" stroke="#3a2d55"/><line x1="140" y1="0" x2="140" y2="26" stroke="#3a2d55"/>
+        <line x1="180" y1="0" x2="180" y2="26" stroke="#2d3646"/><line x1="215" y1="0" x2="215" y2="26" stroke="#2d3646"/><line x1="245" y1="0" x2="245" y2="26" stroke="#2d3646"/>
+      </g>
+      <text x="640" y="222" fill="#8b98a9" font-size="9.5">W only contributes inside the zone — a split/layer for the mod source,</text>
+      <text x="640" y="236" fill="#8b98a9" font-size="9.5">AllW repeats it every octave; InitW pins it to the initial pitch</text>
+      <text x="328" y="254" fill="#5c6879" font-size="9.5">nothing analog zones an LFO by key range — this is a free "mod keyboard split"</text>
+    </g>
+    <text x="24" y="308" fill="#5c6879" font-size="10.5">analog reading: source switch on a mod router (Matriarch's LFO/EG select), into an attenuverter with a range switch and a macro riding the amount. Positions 12–13 have no common analog: a CV shift register and a built-in envelope follower.</text>
+  </svg>
+  </div>
+
+  <!-- 10.3 TOPOLOGIES -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 260" role="img" aria-label="Five combine topologies">
+    <text x="24" y="30" fill="#d9b8f5" font-size="13" font-weight="bold">10.3 · FIVE COMBINE TOPOLOGIES (idFormOp) — a CV mixer whose wiring is switchable</text>
+    <text x="24" y="48" fill="#8b98a9" font-size="11">Sum = mixer input · product = VCA. The operator chooses which of W/X/Y/Z mix and which gate each other.</text>
+    <g font-size="10">
+      <!-- fAdd -->
+      <rect x="24" y="70" width="192" height="150" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="120" y="92" text-anchor="middle" fill="#dbe2ea" font-weight="bold">fAdd</text>
+      <text x="120" y="108" text-anchor="middle" fill="#c792ea" font-family="var(--mono)">W + X + Y + Z</text>
+      <text x="120" y="132" text-anchor="middle" fill="#8b98a9">four-input mixer</text>
+      <text x="120" y="150" text-anchor="middle" fill="#8b98a9">every term free-standing</text>
+      <text x="120" y="174" text-anchor="middle" fill="#5c6879" font-size="9">the default — offsets stack:</text>
+      <text x="120" y="188" text-anchor="middle" fill="#5c6879" font-size="9">env + keytrack + pressure</text>
+      <!-- fWMul -->
+      <rect x="236" y="70" width="192" height="150" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="332" y="92" text-anchor="middle" fill="#dbe2ea" font-weight="bold">fWMul</text>
+      <text x="332" y="108" text-anchor="middle" fill="#c792ea" font-family="var(--mono)">W × (X+Y+Z)</text>
+      <text x="332" y="132" text-anchor="middle" fill="#8b98a9">mixer into ONE VCA</text>
+      <text x="332" y="150" text-anchor="middle" fill="#8b98a9">W is the VCA's CV</text>
+      <text x="332" y="174" text-anchor="middle" fill="#5c6879" font-size="9">"the envelope gates the</text>
+      <text x="332" y="188" text-anchor="middle" fill="#5c6879" font-size="9">whole modulation sum"</text>
+      <!-- fZMul -->
+      <rect x="448" y="70" width="192" height="150" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="544" y="92" text-anchor="middle" fill="#dbe2ea" font-weight="bold">fZMul</text>
+      <text x="544" y="108" text-anchor="middle" fill="#c792ea" font-family="var(--mono)">(W+X+Y) × Z</text>
+      <text x="544" y="132" text-anchor="middle" fill="#8b98a9">pressure is the VCA</text>
+      <text x="544" y="150" text-anchor="middle" fill="#8b98a9">nothing moves till you press</text>
+      <text x="544" y="174" text-anchor="middle" fill="#5c6879" font-size="9">touch-gated modulation —</text>
+      <text x="544" y="188" text-anchor="middle" fill="#5c6879" font-size="9">the Continuum feel</text>
+      <!-- fPairMul -->
+      <rect x="660" y="70" width="192" height="150" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="756" y="92" text-anchor="middle" fill="#dbe2ea" font-weight="bold">fPairMul</text>
+      <text x="756" y="108" text-anchor="middle" fill="#c792ea" font-family="var(--mono)">(W+X) × (Y×Z)</text>
+      <text x="756" y="132" text-anchor="middle" fill="#8b98a9">two-stage VCA chain</text>
+      <text x="756" y="150" text-anchor="middle" fill="#8b98a9">Y and Z must BOTH be up</text>
+      <text x="756" y="174" text-anchor="middle" fill="#5c6879" font-size="9">AND-gate feel: aftertouch</text>
+      <text x="756" y="188" text-anchor="middle" fill="#5c6879" font-size="9">AND pressure open it</text>
+      <!-- fPairAdd -->
+      <rect x="872" y="70" width="192" height="150" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="968" y="92" text-anchor="middle" fill="#dbe2ea" font-weight="bold">fPairAdd</text>
+      <text x="968" y="108" text-anchor="middle" fill="#c792ea" font-family="var(--mono)">(W×X) + (Y×Z)</text>
+      <text x="968" y="132" text-anchor="middle" fill="#8b98a9">two VCA pairs, mixed</text>
+      <text x="968" y="150" text-anchor="middle" fill="#8b98a9">two independent products</text>
+      <text x="968" y="174" text-anchor="middle" fill="#5c6879" font-size="9">e.g. env×keytrack plus</text>
+      <text x="968" y="188" text-anchor="middle" fill="#5c6879" font-size="9">aftertouch×pressure</text>
+    </g>
+    <text x="24" y="244" fill="#5c6879" font-size="10.5">only fAdd's expression is spelled out in the header comments we hold; the other four come from the vendor guide's precedence list [V] — expressions transcribed in patch_points.FORMULA_OPERATOR_EXPRESSIONS [M].</text>
+  </svg>
+  </div>
+
+  <!-- 10.4 ANCILLARY + 10.5 BLEND -->
+  <div class="grid2" style="margin-bottom:16px">
+    <div class="card">
+    <svg viewBox="0 0 520 300" role="img" aria-label="Ancillary math">
+      <defs><marker id="f4a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+      <text x="20" y="28" fill="#d9b8f5" font-size="12.5" font-weight="bold">10.4 · ANCILLARY MATH ×2 — the utility module</text>
+      <g font-size="10">
+        <rect x="20" y="46" width="200" height="110" rx="10" fill="#191527" stroke="#4a3f63"/>
+        <text x="38" y="66" fill="#dbe2ea" font-weight="bold">op 1 → op 2 (chained)</text>
+        <text x="38" y="84" fill="#8b98a9">A×B · |A|×B · (1/A)×B</text>
+        <text x="38" y="99" fill="#8b98a9">A+B · A−B · log_B A</text>
+        <text x="38" y="114" fill="#8b98a9">A mod B · A quant B</text>
+        <text x="38" y="129" fill="#8b98a9">A crosses B · min · max</text>
+        <text x="38" y="147" fill="#5c6879" font-size="9">quant = quantizer · crosses = comparator</text>
+        <rect x="250" y="46" width="250" height="110" rx="10" fill="#12202c" stroke="#5cc8ff"/>
+        <text x="268" y="66" fill="#9fdcff" font-weight="bold">operand B, per op (idAncVal)</text>
+        <text x="268" y="84" fill="#dbe2ea">constants 0 … 10</text>
+        <text x="268" y="100" fill="#dbe2ea">another FORMULA (A–V′)</text>
+        <text x="268" y="116" fill="#dbe2ea">a MACRO (i … m72)</text>
+        <text x="268" y="132" fill="#dbe2ea">the MIDI CLOCK</text>
+        <text x="268" y="148" fill="#5c6879" font-size="9">formula-on-formula = CV math on CV math</text>
+        <rect x="20" y="176" width="480" height="86" rx="10" fill="#161b22" stroke="#3a4557"/>
+        <text x="38" y="196" fill="#dbe2ea" font-weight="bold">mode flags</text>
+        <text x="38" y="214" fill="#8b98a9">AncNN — convert kHz→note-number (pitch-CV format converter)</text>
+        <text x="38" y="230" fill="#8b98a9">AncLimit — engage the column limiter from here</text>
+        <text x="38" y="246" fill="#8b98a9">TAorAll — evaluate for Touch Area vs ALL fingers (poly→global collapse)</text>
+      </g>
+      <text x="20" y="288" fill="#5c6879" font-size="9.5">analog: a Maths-and-a-quantizer strapped to every formula — with MIDI-clock as a patchable operand (clock-synced mod, no analog peer).</text>
+    </svg>
+    </div>
+    <div class="card">
+    <svg viewBox="0 0 520 300" role="img" aria-label="Blend scene morph">
+      <defs><marker id="f5a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+      <text x="20" y="28" fill="#d9b8f5" font-size="12.5" font-weight="bold">10.5 · BLEND — a crossfade between two whole value-sets</text>
+      <g font-size="10">
+        <rect x="20" y="50" width="150" height="120" rx="10" fill="#191527" stroke="#4a3f63"/>
+        <text x="95" y="72" text-anchor="middle" fill="#dbe2ea" font-weight="bold">scene A (primary)</text>
+        <text x="95" y="92" text-anchor="middle" fill="#8b98a9">heightW · VBeg/VEnd</text>
+        <text x="95" y="107" text-anchor="middle" fill="#8b98a9">per axis · persist</text>
+        <text x="95" y="122" text-anchor="middle" fill="#8b98a9">interp · reluct …</text>
+        <rect x="20" y="180" width="150" height="90" rx="10" fill="#191527" stroke="#4a3f63" stroke-dasharray="5 3"/>
+        <text x="95" y="202" text-anchor="middle" fill="#dbe2ea" font-weight="bold">scene B (*2 twins)</text>
+        <text x="95" y="222" text-anchor="middle" fill="#8b98a9">the same fields,</text>
+        <text x="95" y="237" text-anchor="middle" fill="#8b98a9">second values</text>
+        <circle cx="290" cy="160" r="34" fill="#1a2130" stroke="#c792ea" stroke-width="1.5"/>
+        <text x="290" y="156" text-anchor="middle" fill="#c792ea">xfade</text>
+        <text x="290" y="171" text-anchor="middle" fill="#8b98a9" font-size="9">own span + curve</text>
+        <rect x="370" y="120" width="130" height="52" rx="8" fill="#12202c" stroke="#5cc8ff"/>
+        <text x="435" y="140" text-anchor="middle" fill="#9fdcff">driven by</text>
+        <text x="435" y="156" text-anchor="middle" fill="#dbe2ea">macro — or a formula</text>
+        <text x="435" y="196" text-anchor="middle" fill="#d9b8f5" font-size="10.5">→ morphed values</text>
+      </g>
+      <path d="M170 110 C 220 110, 230 140, 258 148" stroke="#c792ea" stroke-width="1.8" fill="none" marker-end="url(#f5a)"/>
+      <path d="M170 225 C 220 225, 230 185, 260 172" stroke="#c792ea" stroke-width="1.8" fill="none" marker-end="url(#f5a)"/>
+      <path d="M370 146 C 340 146, 335 152, 326 156" stroke="#5cc8ff" stroke-width="1.8" fill="none" marker-end="url(#f5a)"/>
+      <path d="M324 172 C 360 185, 390 190, 420 190" stroke="#c792ea" stroke-width="1.8" fill="none" marker-end="url(#f5a)"/>
+      <text x="20" y="288" fill="#5c6879" font-size="9.5">measured case [M]: "the analog" blends only VEndY (0.98↔1.00) and Persist (0↔90) on macro v — the blend used as a release-character knob.</text>
+    </svg>
+    </div>
+  </div>
+
+  <!-- 10.6 TIME -->
+  <div class="card" style="margin-bottom:16px">
+  <svg viewBox="0 0 1080 210" role="img" aria-label="Time block">
+    <text x="24" y="30" fill="#d9b8f5" font-size="13" font-weight="bold">10.6 · THE TIME BLOCK — what happens to the value after it's computed</text>
+    <g font-size="10.5">
+      <!-- persistence -->
+      <rect x="24" y="50" width="330" height="130" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="42" y="72" fill="#dbe2ea" font-weight="bold">persistence (0–127)</text>
+      <g transform="translate(42,84)">
+        <rect x="0" y="0" width="290" height="70" rx="6" fill="#10151d" stroke="#2d3646"/>
+        <path d="M10 60 L50 12 L70 12 C 100 12, 150 55, 280 58" stroke="#c792ea" stroke-width="2" fill="none"/>
+        <path d="M10 60 L50 12 L70 12 L 90 60" stroke="#5c6879" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+      </g>
+      <text x="42" y="172" fill="#8b98a9" font-size="9.5">rises instantly, falls slowly — peak-hold / fall-only slew ("slows down decreases" [V])</text>
+      <!-- interp -->
+      <rect x="374" y="50" width="330" height="130" rx="10" fill="#161b22" stroke="#3a4557"/>
+      <text x="392" y="72" fill="#dbe2ea" font-weight="bold">interpolation (0–127, default 40)</text>
+      <g transform="translate(392,84)">
+        <rect x="0" y="0" width="290" height="70" rx="6" fill="#10151d" stroke="#2d3646"/>
+        <path d="M10 55 H80 V15 H160 V55 H240" stroke="#5c6879" stroke-width="1.2" fill="none" stroke-dasharray="3 3"/>
+        <path d="M10 55 H80 C 105 55, 105 15, 130 15 H160 C 185 15, 185 55, 210 55 H280" stroke="#c792ea" stroke-width="2" fill="none"/>
+      </g>
+      <text x="392" y="172" fill="#8b98a9" font-size="9.5">symmetric lag / slew both ways — smooths steps ("most commonly ~40" [V])</text>
+      <!-- reluct -->
+      <rect x="724" y="50" width="330" height="130" rx="10" fill="#161b22" stroke="#3a4557" stroke-dasharray="6 4"/>
+      <text x="742" y="72" fill="#dbe2ea" font-weight="bold">reluctance (0–127)</text>
+      <g transform="translate(742,84)">
+        <rect x="0" y="0" width="290" height="70" rx="6" fill="#10151d" stroke="#2d3646"/>
+        <text x="145" y="40" text-anchor="middle" fill="#5c6879" font-size="11">law unknown — name-level only [?]</text>
+      </g>
+      <text x="742" y="172" fill="#8b98a9" font-size="9.5">slew-family by name; needs the instrument to characterize</text>
+    </g>
+    <text x="24" y="200" fill="#5c6879" font-size="10.5">analog: a lag processor and a peak-hold on every mod path — portamento for CV, envelope tails without an envelope.</text>
+  </svg>
+  </div>
+
+  <!-- 10.7 CASE STUDIES -->
+  <div class="card">
+  <svg viewBox="0 0 1080 460" role="img" aria-label="Formula case studies">
+    <defs><marker id="f7a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#c792ea"/></marker></defs>
+    <text x="24" y="30" fill="#d9b8f5" font-size="13" font-weight="bold">10.7 · THREE FORMULAS, READ AS PATCHES</text>
+
+    <!-- CS1 envelope -->
+    <rect x="24" y="50" width="1032" height="120" rx="10" fill="#161b22" stroke="#3a4557"/>
+    <text x="42" y="74" fill="#dbe2ea" font-size="11.5" font-weight="bold">A — "the loudness envelope"</text>
+    <g font-size="10.5">
+      <rect x="42" y="88" width="170" height="40" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="127" y="105" text-anchor="middle" fill="#dbe2ea">Direct1 → SgT1, pin W</text>
+      <text x="127" y="120" text-anchor="middle" fill="#8b98a9" font-size="9.5">gate arms the SG (matrix side)</text>
+      <rect x="252" y="88" width="200" height="40" rx="8" fill="#191527" stroke="#c792ea"/>
+      <text x="352" y="105" text-anchor="middle" fill="#d9b8f5">W = SG1, single-cycle, S-curve</text>
+      <text x="352" y="120" text-anchor="middle" fill="#8b98a9" font-size="9.5">one-shot function = the envelope</text>
+      <rect x="492" y="88" width="170" height="40" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="577" y="105" text-anchor="middle" fill="#dbe2ea">× height · persist 60</text>
+      <text x="577" y="120" text-anchor="middle" fill="#8b98a9" font-size="9.5">amount + release tail</text>
+      <rect x="702" y="88" width="180" height="40" rx="8" fill="#152218" stroke="#8ce99a"/>
+      <text x="792" y="105" text-anchor="middle" fill="#a5f0b0">pin on Direct× of SL</text>
+      <text x="792" y="120" text-anchor="middle" fill="#8b98a9" font-size="9.5">the output VCA's CV</text>
+      <text x="950" y="105" fill="#5c6879" font-size="9.5">= gate → ADSR-ish →</text>
+      <text x="950" y="119" fill="#5c6879" font-size="9.5">VCA, three modules</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M212 108 H248" marker-end="url(#f7a)"/><path d="M452 108 H488" marker-end="url(#f7a)"/><path d="M662 108 H698" marker-end="url(#f7a)"/>
+    </g>
+
+    <!-- CS2 the analog -->
+    <rect x="24" y="186" width="1032" height="120" rx="10" fill="#161b22" stroke="#3a4557"/>
+    <text x="42" y="210" fill="#dbe2ea" font-size="11.5" font-weight="bold">B — "the analog"'s formula A, as measured [M] — the cutoff knob touch plays through</text>
+    <g font-size="10.5">
+      <rect x="42" y="224" width="230" height="40" rx="8" fill="#191527" stroke="#c792ea"/>
+      <text x="157" y="241" text-anchor="middle" fill="#d9b8f5">Y: 0→0.98 ×10 linear · macro i</text>
+      <text x="157" y="256" text-anchor="middle" fill="#8b98a9" font-size="9.5">aftertouch lane, knob-scaled</text>
+      <rect x="312" y="224" width="230" height="40" rx="8" fill="#191527" stroke="#c792ea"/>
+      <text x="427" y="241" text-anchor="middle" fill="#d9b8f5">Z: 0→0.50 ×10 squared · macro i</text>
+      <text x="427" y="256" text-anchor="middle" fill="#8b98a9" font-size="9.5">pressure lane, same knob</text>
+      <rect x="582" y="224" width="120" height="40" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="642" y="241" text-anchor="middle" fill="#dbe2ea">fAdd — Σ</text>
+      <text x="642" y="256" text-anchor="middle" fill="#8b98a9" font-size="9.5">W idle, X flat</text>
+      <rect x="742" y="224" width="210" height="40" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="847" y="241" text-anchor="middle" fill="#dbe2ea">→ cell (13,16): OscFilF2</text>
+      <text x="847" y="256" text-anchor="middle" fill="#8b98a9" font-size="9.5">filter-2 cutoff · control text: "i=cutoff"</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M272 244 H308" marker-end="url(#f7a)"/><path d="M542 244 H578" marker-end="url(#f7a)"/><path d="M702 244 H738" marker-end="url(#f7a)"/>
+    </g>
+    <text x="42" y="292" fill="#5c6879" font-size="9.5">one formula = a cutoff knob (macro i sets the range) + aftertouch opening it linearly + pressure opening it squared — in analog: two cords, two attenuators, a mixer channel, and the knob. Blend on macro v then morphs its release character (10.5).</text>
+
+    <!-- CS3 keytrack -->
+    <rect x="24" y="322" width="1032" height="120" rx="10" fill="#161b22" stroke="#3a4557"/>
+    <text x="42" y="346" fill="#dbe2ea" font-size="11.5" font-weight="bold">C — "keytrack fade with a hinge" — X's geometry doing a synth's KYBD-TRACK switch, continuously</text>
+    <g font-size="10.5">
+      <rect x="42" y="360" width="220" height="40" rx="8" fill="#191527" stroke="#c792ea"/>
+      <text x="152" y="377" text-anchor="middle" fill="#d9b8f5">X · ZeroX = 60 (the hinge)</text>
+      <text x="152" y="392" text-anchor="middle" fill="#8b98a9" font-size="9.5">below slope ≠ above slope</text>
+      <rect x="302" y="360" width="220" height="40" rx="8" fill="#191527" stroke="#c792ea"/>
+      <text x="412" y="377" text-anchor="middle" fill="#d9b8f5">shelves: flat below C2, ramp to C6</text>
+      <text x="412" y="392" text-anchor="middle" fill="#8b98a9" font-size="9.5">HBeg/HEnd — dead zones at the ends</text>
+      <rect x="562" y="360" width="180" height="40" rx="8" fill="#191527" stroke="#4a3f63"/>
+      <text x="652" y="377" text-anchor="middle" fill="#dbe2ea">QuantX optional</text>
+      <text x="652" y="392" text-anchor="middle" fill="#8b98a9" font-size="9.5">stepped regions instead</text>
+      <rect x="782" y="360" width="200" height="40" rx="8" fill="#1c2330" stroke="#e8b64c"/>
+      <text x="882" y="377" text-anchor="middle" fill="#dbe2ea">→ e.g. filter B, or bank spread</text>
+      <text x="882" y="392" text-anchor="middle" fill="#8b98a9" font-size="9.5">brightness follows register</text>
+    </g>
+    <g stroke="#c792ea" stroke-width="1.8" fill="none">
+      <path d="M262 380 H298" marker-end="url(#f7a)"/><path d="M522 380 H558" marker-end="url(#f7a)"/><path d="M742 380 H778" marker-end="url(#f7a)"/>
+    </g>
+    <text x="42" y="428" fill="#5c6879" font-size="9.5">analog: the 2600's KBD CV through an attenuator into the VCF — but with a movable pivot, independent slopes each side, end shelves, and an optional quantizer. No analog keytrack does half of this.</text>
+  </svg>
+  </div>
+  <p class="sub" style="margin-top:14px">Write mechanics `[M]`: one formula = 79 (id,value) pairs on stream 19; the selector (`ccFormSel`) is a cursor; header "must precede" rules make the device's own transmission order the only known-valid write order; a recall is the undo. Only stream 19 states which macros a preset uses — `ccMacrUses` inverts the question per macro.</p>
+</section>
+
+<!-- ============ 11. RECIPE CARDS ============ -->
+<section>
+  <h2><span class="tag">§11 · RECIPE CARDS</span>Example matrix settings by sound type — in HakenMidi.h vocabulary</h2>
+  <p class="sub"><b style="color:var(--fb)">Illustrative sketches [?]</b> — composed from the documented vocabulary to show how the pieces combine;
+     NOT decoded factory presets. Rows/values use header names (`Direct1`, `matX`, `matDec`); config uses stream-20 id names with the editor's
+     type vocabulary; formulas use stream-19 id names. Column names marked ≈ where the exact header name isn't in our extracts.</p>
+
+  <div class="card recipe" id="r1">
+    <div class="rhead"><b>R1 · Ladder bass</b><span>≈ Minimoog / TB-303 voice</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idOscFilTyp1 = <b>OSCn</b>
+idOscFilTyp4 = <b>LADDER</b>
+idOscFilOpt4 = <b>l_Trans</b>
+idSgTyp1     = <b>singleCycle</b></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre>Direct1  → OscFilF1  : <em>matX</em>   <i>keytrack pitch</i>
+OscFil1  → OscFilIn4 : <b>1</b>      <i>osc into ladder</i>
+Direct1  → OscFilF4  : <em>matA</em>   <i>env → cutoff</i>
+Direct1  → SgT1      : <em>matW</em>   <i>gate arms SG1</i>
+Multiply → SL, SR    : <em>matB</em>   <i>output VCA</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>A</em>: idSgW=<b>wSg1</b> idShapeW=<b>wRampDown</b>
+   idHeightW=<b>.80</b> idPersist=<b>50</b>
+   <i>the filter envelope + release tail</i>
+<em>B</em>: idFormOp=<b>fZMul</b>  <i>(W+X+Y)×Z</i>
+   idTransZ=<b>yzSquared</b>
+   <i>pressure is the loudness VCA</i></pre></div>
+    </div>
+    <p class="rnote">The §3 default wiring plus one audio cord. Cutoff opens on a one-shot ramp, loudness rides Z squared — a 303 where the accent knob is your finger.</p>
+  </div>
+
+  <div class="card recipe" id="r2">
+    <div class="rhead"><b>R2 · Two-operator FM e-piano</b><span>≈ DX7, 2-op patch</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idOscFilTyp1 = <b>OSCn</b>  <i>modulator</i>
+idOscFilTyp2 = <b>OSCn</b>  <i>carrier</i>
+idSgTyp1     = <b>singleCycle</b></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre>Direct1  → OscFilF1  : <em>matA</em>   <i>pitch × 2 (ratio)</i>
+Direct1  → OscFilF2  : <em>matX</em>   <i>carrier at pitch</i>
+OscFil1  → OscFilIn2 : <em>matB</em>   <i>FM index env</i>
+Direct1  → SgT1      : <em>matW</em>
+Multiply → SL, SR    : <em>matC</em>   <i>fast amp env</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>A</em>: X + ancillary idAncOp=<b>aMul</b>
+   idAncVal=<b>a2p0</b>  <i>2:1 ratio via math op</i>
+<em>B</em>: idFormOp=<b>fWMul</b> <i>W×(X+Y+Z)</i>, W=<b>wSg1</b>
+   <b>wRampDown</b> × Z — <i>index falls, strike-hard</i>
+   <i>= bright; ▲ is 0..1 = 0..2π phase mod</i>
+<em>C</em>: W=<b>wSg1</b> shorter, idPersist=<b>35</b></pre></div>
+    </div>
+    <p class="rnote">The ▲ input is a phase-mod input, so this is textbook 2-op FM: the pin on OscFilIn2 is the index, and formula B makes it velocity-shaped (Z via derivative feel) and decaying — tine piano.</p>
+  </div>
+
+  <div class="card recipe" id="r3">
+    <div class="rhead"><b>R3 · Plucked string</b><span>≈ Karplus–Strong / waveguide</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idBankC      = <b>MDelay</b>  <i>MicroDelay ×4</i>
+idOscFilTyp5 = <b>LP1</b>    <i>has the μdelay
+             tap column [V]</i>
+idSgTyp1     = <b>singleCycle</b></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre>Noise    → BankIn C≈  : <em>matA</em>  <i>excite burst</i>
+BankC    → OscFilIn5  : <b>1</b>     <i>loop → damping</i>
+OscFil5  → BankIn C≈  : <em>matDec</em> <b>.95</b> <i>regen =
+                        string decay</i>
+Direct1  → BankF C≈   : <em>matX</em>  <i>pitch → delay time</i>
+Multiply → SL, SR     : <em>matZ</em>  <i>pressure out</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>A</em>: W=<b>wSg1</b> idShapeW=<b>wPulse</b>
+   <i>a few ms of noise = the pluck</i>
+   idScaleW=<b>wMacro</b> idSWMacr=<b>i</b>
+   <i>macro i = pluck hardness</i>
+
+<i>loop: delay → LP1 → delay is the
+string; .95 pin is the decay knob;
+LP1 cutoff = brightness/damping</i></pre></div>
+    </div>
+    <p class="rnote">The documented FDN hook (LP1's MicroDelay tap) as a playable string [?]: burst excites the loop, regeneration pin sets sustain, the 1-pole darkens each pass exactly like real string damping. Z⁻¹ makes the loop legal.</p>
+  </div>
+
+  <div class="card recipe" id="r4">
+    <div class="rhead"><b>R4 · Modal bells</b><span>≈ Rings (modal) / struck metal</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idBankA  = <b>BiqBank</b>  <i>48 biquads</i>
+idSSetA  = <b>ss_Bell</b>  <i>spectral set</i>
+idBqExtA = <b>2</b>
+idSgTyp1 = <b>singleCycle</b></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre>Noise    → BankIn A≈ : <em>matB</em>   <i>strike</i>
+Direct1  → BankF A   : <em>matX</em>   <i>tune the modes</i>
+Direct1  → sF A      : <em>matDec</em> <b>.12</b> <i>spread =
+                       inharmonicity</i>
+Direct1  → B A       : <em>matC</em>   <i>bandwidth = ring</i>
+Multiply → SL, SR    : <em>matW</em>   <i>gate out</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>B</em>: idFormOp=<b>fZMul</b>, W=<b>wSg1</b>
+   idShapeW=<b>wPulse</b> — <i>strike × how
+   hard you pressed</i>
+<em>C</em>: Y axis → narrow B when leaning
+   <i>aftertouch sustains the ring —
+   damping you play, per note</i></pre></div>
+    </div>
+    <p class="rnote">Exciter→resonator with the resonator's "structure" knobs on the patchbay: spread pin = inharmonicity, bandwidth formula = playable damping. The 529-preset corpus is full of this shape (BankA = 1,091 cords).</p>
+  </div>
+
+  <div class="card recipe" id="r5">
+    <div class="rhead"><b>R5 · PWM strings</b><span>≈ Juno pad: PWM + chorus</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idOscFilTyp3 = <b>OSCpwm</b>
+idOscFilOpt3 = <b>m_lin</b>
+idBankC      = <b>VDelay</b> <i>per-voice
+             delay = true poly chorus</i>
+idSgTyp2     = <b>contCycle</b> <i>LFO mode</i></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre>Direct1  → OscFilF3  : <em>matX</em>
+Direct1  → OscFilIn3≈: <em>matD</em>   <i>width wobble</i>
+Direct1  → SgF2      : <em>matDec</em> <b>.30</b> <i>LFO rate</i>
+OscFil3  → BankIn C≈ : <b>1</b>      <i>into chorus</i>
+BankC    → SL, SR    : <em>matDec</em> <b>.50</b> <i>wet</i>
+OscFil3  → SL, SR    : <em>matDec</em> <b>.50</b> <i>dry</i>
+Multiply → SL, SR    : <em>matA</em>   <i>slow swell</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>D</em>: W=<b>wSg2</b> idShapeW=<b>wSine</b>
+   idMultW=<b>m0p1</b> — <i>slow, shallow
+   sine on the pulse width</i>
+<em>A</em>: W=<b>wSg1</b>, slow attack shape,
+   idPersist=<b>70</b> — <i>pad envelope
+   with a long tail</i></pre></div>
+    </div>
+    <p class="rnote">The minilogue-xd half of the vocabulary: a PWM square, an LFO on width, chorus from the per-voice delay bank, wet/dry mixed by two pins on the same buses. [?] on which input column carries width.</p>
+  </div>
+
+  <div class="card recipe" id="r6">
+    <div class="rhead"><b>R6 · Dub space</b><span>≈ mixer aux self-feed + tape echo</span></div>
+    <div class="rcols">
+      <div><h4>config — stream 20</h4><pre>idReciType = <b>R_</b>analog-echo <i>algo</i>
+idReciCol1 = <b>3</b> <i>col drives dial 3
+           = feedback [M names
+           are per-algorithm]</i></pre></div>
+      <div><h4>matrix — row → col : value</h4><pre><i>…any voice above into SL/SR…</i>
+SubL     → OscFilIn5 : <em>matDec</em> <b>.35</b> <i>regen</i>
+OscFil5  → SL        : <b>1</b>      <i>darkened
+                       return (LP1)</i>
+Direct1  → Recirc-M  : <em>matE</em>   <i>lean = wet</i>
+Direct1  → Recirc-1  : <em>matDec</em> <b>.40</b> <i>echo fb</i></pre></div>
+      <div><h4>formulas — stream 19</h4><pre><em>E</em>: Z with idAncTAorAll=<b>all</b>
+   <i>pressure-weighted ALL-fingers
+   collapse — the global gesture:
+   the whole hand's lean opens
+   the wet mix</i></pre></div>
+    </div>
+    <p class="rnote">Both feedback doors at once: Sub L is the post-FX master return re-entering the patchbay (§8.6), and the assignable Recirc column adds patchable echo-feedback on top of the dial. Vendor's warning applies — pins &gt;1 here self-oscillate.</p>
+  </div>
+</section>
+
+<p class="foot">
+  Companion to <b>docs/EAGANMATRIX_AS_MODULAR.md</b> (full tables, provenance marks, sources).
+  Evidence: EaganMatrix User Guide (2013 &amp; 2022) · hakenaudio.com · SOS Osmose review ·
+  this repo's wire captures, 529-preset factory corpus, and Haken Editor Max-source reading (fw 10.52).
+  Corpus counts are measured; "next sample interval" feedback timing rests on one vendor sentence — treat as model, not spec.
+</p>
+</main>
+</body>
+</html>

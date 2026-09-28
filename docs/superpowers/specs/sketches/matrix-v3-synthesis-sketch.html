@@ -1,0 +1,1294 @@
+<title>One rack, three wires, one ring — the v3 direction, consolidated</title>
+<style>
+/* ────────────────────────────────────────────────────────────────────────
+   TOKENS — every value below re-verified against
+   osmose/qt/qml/Osmose/Theme.qml on 2026-08-06, not copied forward on
+   trust from the three sketches this document consolidates:
+
+     · neutrals: chassis/well/wellEdge/ink/inkDim/inkFaint (Theme.qml:30-40)
+     · coral #FF7F66 (Theme.coral, :43) — what the USER did, nothing else
+     · edited #F99014 (Theme.edited = hueHeld.character, :209)
+     · alert/busy/live — statusHue (:185-188)
+     · category hues — hueRest/hueHeld (:66-97), the generated tables
+     · formula ramp — formulaHeld[ccMatVal-1] (:129+): A=#47B3FF,
+       D=#55B1FF, G=#61AFFF, K=#6FABFF — all eleven letters below match
+     · pageHue.points #B6737D (:380)
+     · Theme.radius = 4 (:497)
+
+   SINGLE THEME, DELIBERATELY — the Osmose panel this designs for is a
+   hardware instrument surface with no light mode; all three source
+   sketches committed to the same world and this document continues it. */
+:root{
+  color-scheme: dark;
+  --chassis:#090705; --well:#191512; --well-edge:#2D2824;
+  --ink:#EEE6E0; --ink-dim:#99908A; --ink-faint:#5A5450; --ink-bright:#FFFFFF;
+  --coral:#FF7F66; --edited:#F99014; --alert:#F54842; --busy:#F8CD00; --live:#00AE2A;
+
+  --level:#9E874A;    --level-h:#D9A600;    /* Master                 */
+  --filter:#66976B;   --filter-h:#57CA6A;   /* Osc/Filter             */
+  --tone:#6D89BD;     --tone-h:#71ABFF;     /* Banks                  */
+  --time:#5092B4;     --time-h:#00BDFF;     /* Shape generators       */
+  --depth:#499A87;    --depth-h:#00CFAA;    /* macro_meaning: depth   */
+  --envelope:#3F98A1; --envelope-h:#00CBDF; /* macro_meaning: env     */
+  --shaping:#B6737D;  --shaping-h:#FF7A95;  /* macro_meaning: shaping */
+  --points:#B6737D;                         /* pageHue.points — MATRIX's
+                                               own tab hue, same hex as
+                                               shaping rest by generation,
+                                               different job */
+
+  --f-a:#47B3FF; --f-d:#55B1FF;  /* formulaHeld[0], [3] — the two letters
+                                    the prose below names directly */
+
+  --doc-bg:#0B0908; --doc-paper:#100D0B;
+
+  --serif: 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+  --sans: -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --face:  'Arial Narrow','Helvetica Neue Condensed','Liberation Sans Narrow',Arial,sans-serif;
+  --mono:  ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--doc-bg);color:var(--ink-dim);font-family:var(--sans);}
+::selection{background:rgba(255,127,102,.30);color:var(--ink);}
+a{color:var(--tone-h);}
+.doc{max-width:1380px;margin:0 auto;padding:52px 26px 90px;}
+
+/* ── prose scaffolding — the siblings' own rhythm, unchanged ─────────── */
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--coral);margin:0 0 14px;}
+h1{font-family:var(--serif);font-weight:600;font-size:34px;line-height:1.18;color:var(--ink);
+  margin:0 0 16px;max-width:24ch;text-wrap:balance;}
+.lede{font-size:15px;line-height:1.65;color:var(--ink-dim);max-width:70ch;margin:0 0 8px;}
+.lede b{color:var(--ink);font-weight:600;}
+.bar{margin:26px 0 46px;padding:16px 20px;background:var(--doc-paper);
+  border-left:3px solid var(--coral);border-radius:0 6px 6px 0;max-width:68ch;}
+.bar p{margin:0 0 10px;font-family:var(--serif);font-style:italic;font-size:15px;line-height:1.6;color:var(--ink);}
+.bar p:last-of-type{margin-bottom:0;}
+.bar cite{display:block;margin-top:8px;font-family:var(--mono);font-style:normal;font-size:10.5px;
+  letter-spacing:.5px;color:var(--ink-faint);}
+
+h2{font-family:var(--serif);font-weight:600;font-size:22px;color:var(--ink);margin:58px 0 6px;
+  padding-top:22px;border-top:1px solid var(--well-edge);text-wrap:balance;}
+h2 .n{font-family:var(--mono);font-size:12px;color:var(--ink-faint);letter-spacing:1px;
+  margin-right:10px;font-weight:400;}
+.dek{font-size:13.5px;line-height:1.68;color:var(--ink-dim);max-width:76ch;margin:0 0 22px;}
+.dek b{color:var(--ink);font-weight:600;}
+.dek i{color:var(--ink-dim);}
+.dek code, .gest .body code, .cost code, td code, li code{font-family:var(--mono);font-size:12px;
+  background:var(--well);color:#B9D6C4;padding:1px 5px;border-radius:3px;}
+h3{font-family:var(--sans);font-weight:700;font-size:12.5px;letter-spacing:.8px;
+  text-transform:uppercase;color:var(--ink-dim);margin:30px 0 10px;}
+
+/* ── the literal panel scaffold, 1280×400 ───────────────────────────── */
+.scroller{overflow-x:auto;margin:0 0 8px;padding-bottom:8px;}
+.panel{width:1280px;height:400px;background:var(--chassis);border:1px solid var(--well-edge);
+  border-radius:8px;position:relative;overflow:hidden;box-shadow:0 26px 64px rgba(0,0,0,.55);
+  font-family:var(--face);flex:none;}
+
+/* the 40px docked MODE-BAR — the relationships sketch's own correction,
+   adopted here over the 44px wordmark header the cable and margins
+   mockups still drew (that header was scaffolding: its height never even
+   matched Theme.headerHeight's 52). Left: the priority badge slot
+   (FAULT > SCAN > REMOTE > READING, Header.qml's own order — REMOTE
+   shown, the one of the four that stays true indefinitely). Right: the
+   mode pill, radius 4 (Theme.radius), ≥34px hit box. */
+.mode-bar{height:40px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 12px;gap:12px;border-bottom:1px solid var(--well-edge);}
+.mode-badges{display:flex;align-items:center;gap:8px;min-height:24px;}
+.mode-badge{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;
+  border-radius:3px;font-size:12px;font-weight:700;letter-spacing:.05em;
+  border:1px solid var(--well-edge);color:var(--ink-dim);}
+.mode-badge .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-dim);}
+.modepill{height:40px;padding:0 14px;border-radius:4px;
+  background:rgba(25,21,18,.92);border:1px solid var(--well-edge);
+  display:flex;align-items:center;gap:10px;}
+.modepill .mode-name{font-size:13px;font-weight:700;letter-spacing:.09em;color:var(--ink-dim);}
+.modepill .x{width:30px;height:30px;border-radius:4px;border:1px solid var(--well-edge);
+  display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--ink);line-height:1;}
+
+.pbody{position:relative;width:1280px;height:360px;}
+/* CLEAR opens the hint lane, in flow, on the LEFT — the relationships
+   sketch's relocation, kept: the top-right corner is the mode pill's, and
+   "close this mode" and "deselect the source" must never share a corner. */
+.hintrow{position:absolute;top:5px;left:14px;right:120px;display:flex;align-items:center;gap:10px;}
+.clearbtn{font-size:11px;font-weight:700;letter-spacing:1px;
+  color:var(--coral);border:1px solid var(--coral);border-radius:4px;padding:0 10px;
+  height:24px;display:flex;align-items:center;flex:none;background:none;
+  font-family:var(--face);cursor:pointer;}
+.clearbtn:focus-visible{outline:2px solid var(--coral);outline-offset:2px;}
+.hint{font-size:11px;letter-spacing:1.1px;text-transform:uppercase;color:var(--ink-faint);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.status{position:absolute;bottom:6px;left:228px;right:112px;font-size:11px;
+  color:var(--ink-faint);font-family:var(--sans);line-height:1.4;}
+.status b{color:var(--ink-dim);}
+
+/* ── LEFT: the return bus gutter (margins sketch, kept verbatim) ─────── */
+.gutter{position:absolute;left:12px;top:34px;bottom:26px;width:18px;
+  border-right:1px dashed rgba(90,84,80,.55);}
+.gutter .glabel{position:absolute;left:-2px;bottom:-16px;font-size:8px;letter-spacing:1px;
+  color:var(--ink-faint);text-transform:uppercase;white-space:nowrap;}
+
+/* ── the source column — 184px, the settled width (see §03) ──────────── */
+.srccol{position:absolute;left:36px;top:34px;bottom:26px;width:184px;overflow:hidden;}
+.srcrow{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border-radius:4px;
+  border:1px solid var(--well-edge);margin-bottom:2px;font-size:13px;color:var(--ink-dim);
+  width:100%;background:none;font-family:var(--face);cursor:pointer;text-align:left;}
+.srcrow:focus-visible{outline:2px solid var(--coral);outline-offset:1px;}
+.srcrow .ic{width:14px;height:14px;border-radius:50%;border:1.5px solid #8FA6B8;flex:none;}
+.srcrow .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.srcrow .ct{font-size:10px;color:var(--ink-faint);}
+
+/* the drilled source module — radius 4 (Theme.radius), 30px jack rows
+   (they are real touch targets: hold = read), the whole head the close
+   target. All three of those are the relationships sketch's corrections;
+   the scroll-and-bundle behaviour is the margins sketch's. */
+.srcmodule{width:184px;border-radius:4px;border:2px solid var(--coral);
+  background:var(--well);padding:5px 8px 7px;margin-bottom:2px;}
+.srcmodule .head{display:flex;align-items:center;gap:6px;margin-bottom:3px;cursor:pointer;}
+.srcmodule .ic{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--coral);flex:none;}
+.srcmodule .nm{font-size:13px;font-weight:700;color:var(--ink);flex:1;}
+.jacklist{overflow-y:auto;scrollbar-width:thin;}
+.jack{display:flex;align-items:center;gap:6px;height:30px;font-size:12px;margin-bottom:1px;
+  width:100%;background:none;border:none;padding:0;font-family:var(--face);cursor:pointer;
+  color:var(--ink-dim);text-align:left;position:relative;}
+.jack:focus-visible{outline:1.5px solid var(--coral);outline-offset:1px;}
+.jack .plug{width:8px;height:8px;border-radius:50%;flex:none;}
+.jack .dest{flex:1;color:var(--ink-dim);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;}
+.jack .val{font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:3px;
+  border:1px solid transparent;white-space:nowrap;}
+.jack .val.unreadf{border-style:dashed;}
+.jack .edot{width:6px;height:6px;border-radius:50%;background:var(--edited);flex:none;}
+
+/* ── the RACK — fixed grid tracks (the cable mockup's whole mechanism),
+   ports at the shipped floor: MatrixModuleBox.qml's portMin = 30 ──────── */
+.rack{position:absolute;left:228px;top:34px;right:112px;bottom:26px;
+  display:grid;grid-template-columns:repeat(5,1fr);gap:8px;align-content:start;
+  align-items:start;}
+.rackmod{border-radius:4px;padding:5px 6px;position:relative;}
+.rackmod .t{font-size:9.5px;letter-spacing:.5px;font-weight:700;margin-bottom:4px;
+  text-align:center;}
+.rackmod.dim{opacity:.28;}
+.rackmod .ret{position:absolute;top:2px;left:5px;font-size:11px;line-height:1;cursor:default;}
+.dotgrid{display:grid;gap:4px;justify-content:center;}
+.rport{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-size:10px;background:none;font-family:var(--face);
+  padding:0;cursor:default;position:relative;}
+.rport .edot{position:absolute;top:-1px;right:-1px;width:7px;height:7px;border-radius:50%;
+  background:var(--edited);border:1px solid var(--chassis);}
+
+/* ── RIGHT: the macro rail (margins sketch, kept verbatim) ───────────── */
+.rail{position:absolute;right:12px;top:34px;bottom:26px;width:92px;}
+.rail .rlabel{font-size:8px;letter-spacing:1px;color:var(--ink-faint);
+  text-transform:uppercase;text-align:center;margin-bottom:5px;}
+.chip{width:100%;height:36px;border-radius:4px;margin-bottom:5px;display:flex;
+  flex-direction:column;align-items:flex-start;justify-content:center;padding:0 8px;
+  background:var(--well);font-family:var(--face);cursor:pointer;gap:1px;border:1px solid var(--well-edge);}
+.chip:focus-visible{outline:2px solid var(--coral);outline-offset:1px;}
+.chip .r{font-family:var(--mono);font-size:9px;letter-spacing:.5px;}
+.chip .m{font-size:11px;font-weight:700;letter-spacing:.3px;}
+
+.cables{position:absolute;inset:0;pointer-events:none;overflow:visible;}
+.cables path{fill:none;stroke-linecap:round;}
+
+/* ── grammar tables ──────────────────────────────────────────────────── */
+.key{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;background:var(--doc-paper);
+  border:1px solid var(--well-edge);border-radius:8px;padding:16px 18px;margin:10px 0 12px;}
+@media(max-width:1000px){.key{grid-template-columns:1fr;}}
+.keyitem{display:grid;grid-template-columns:44px 1fr;gap:10px;align-items:start;
+  font-size:12px;color:var(--ink-dim);line-height:1.55;}
+.keyitem svg{margin-top:4px;}
+.keyitem b{color:var(--ink);}
+.keyitem .free{color:var(--live);font-weight:700;}
+.keyitem .gated{color:var(--busy);font-weight:700;}
+
+.channels{display:flex;align-items:flex-start;gap:26px;margin:14px 0 8px;flex-wrap:wrap;}
+.channel{display:flex;align-items:center;gap:10px;min-width:200px;}
+.channel .body{font-size:12.5px;line-height:1.5;}
+.channel b{color:var(--ink);font-size:13px;}
+
+.ledger{width:100%;border-collapse:collapse;font-size:12.5px;margin:10px 0 22px;
+  max-width:1000px;}
+.ledger th{text-align:left;font-family:var(--sans);font-size:10.5px;letter-spacing:.8px;
+  text-transform:uppercase;color:var(--ink-faint);font-weight:600;padding:0 14px 8px 0;
+  border-bottom:1px solid var(--well-edge);}
+.ledger td{padding:9px 14px 9px 0;border-bottom:1px solid var(--well-edge);
+  color:var(--ink-dim);vertical-align:top;line-height:1.5;}
+.ledger td.what{color:var(--ink);font-weight:600;white-space:nowrap;}
+.ledger .free{color:var(--live);font-weight:700;white-space:nowrap;}
+.ledger .gated{color:var(--busy);font-weight:700;white-space:nowrap;}
+.ledger .was{color:var(--ink-faint);}
+.ledger tr:last-child td{border-bottom:none;}
+.ledger td .fix{color:var(--ink);font-weight:600;}
+
+/* ── gesture rows / costs / verdicts — the siblings' own classes ─────── */
+.gest{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:start;
+  padding:14px 0;border-top:1px solid var(--well-edge);}
+.gest:last-of-type{border-bottom:1px solid var(--well-edge);}
+.gest .verb{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--coral);
+  letter-spacing:.3px;}
+.gest .verb span{color:var(--ink-faint);font-weight:400;}
+.gest .body{font-size:13px;line-height:1.62;color:var(--ink-dim);}
+.gest .body b{color:var(--ink);font-weight:600;}
+.costs{display:grid;gap:10px;max-width:80ch;}
+.cost{display:grid;grid-template-columns:20px 1fr;gap:10px;font-size:13px;line-height:1.6;
+  color:var(--ink-dim);}
+.cost .mk{color:var(--ink-faint);font-family:var(--mono);}
+.cost b{color:var(--ink);font-weight:600;}
+
+.verdict{margin:18px 0 10px;padding:16px 20px;background:rgba(245,72,66,.07);
+  border:1px solid rgba(245,72,66,.35);border-left:4px solid var(--alert);border-radius:0 8px 8px 0;
+  max-width:78ch;}
+.verdict .tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:1.5px;
+  color:var(--alert);margin-bottom:8px;}
+.verdict p{margin:0;font-size:13.5px;line-height:1.62;color:var(--ink);}
+.verdict b{color:var(--ink-bright);}
+
+/* small tab-strip diagram for the chrome settlement */
+.ministrip{width:640px;max-width:100%;border:1px solid var(--well-edge);
+  border-radius:6px;overflow:hidden;background:var(--chassis);margin:8px 0;}
+.phdr{height:44px;display:flex;align-items:center;padding:0 14px;gap:12px;font-family:var(--face);}
+.wordmark{font-size:14px;font-weight:700;letter-spacing:1.4px;color:var(--ink);}
+.pinfo{font-size:11px;color:var(--ink-faint);white-space:nowrap;}
+.ptabs{display:flex;gap:4px;margin-left:14px;}
+.ptab{padding:5px 11px;font-size:11px;letter-spacing:.5px;border-radius:4px;color:var(--ink-dim);
+  border:1px solid transparent;}
+.ptab.on{background:color-mix(in srgb, var(--points) 34%, transparent);color:var(--ink);
+  border:2px solid var(--points);}
+
+footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--well-edge);
+  font-size:11px;color:var(--ink-faint);line-height:1.7;}
+footer code{font-family:var(--mono);color:var(--ink-dim);}
+@media (prefers-reduced-motion: reduce){ *{transition:none !important;animation:none !important;} }
+.pulse{animation:pulse 1.4s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.45;}}
+</style>
+
+<div class="doc">
+
+  <p class="kicker">v3 direction · consolidated — rack + cables + margins + rings</p>
+  <h1>One rack, three wires, one ring — the v3 direction, consolidated</h1>
+  <p class="lede">Three sketches were built in sequence this session — <b>rows as
+    modules with formula-relationship rings</b>, <b>cables on a fixed rack</b> (and
+    the case against 3D), and <b>the return bus and macro rail in the margins</b> —
+    each extending the last, none ever seen as one screen. This document is that
+    one screen: not a fourth extension, a <b>consolidation</b>, resolving what the
+    three disagree on now that they sit together. Everything below is "the analog"
+    (bank 33), decoded from the committed capture — 25 points, 15 chains, eleven
+    formulas A–K, exactly one of them read.</p>
+
+  <div class="bar">
+    <p>"i really like the matrix-margins-chains-macros-sketch visually."</p>
+    <p>"that looks like a v3 task to keep on designing."</p>
+    <cite>the owner, 2026-08-06 — the first unqualified visual approval of the
+      session, and its scope: a later major version, still designing, not
+      building</cite>
+  </div>
+
+  <h2><span class="n">01</span>The one screen</h2>
+  <p class="dek">Everything the three sketches proposed, coexisting: the <b>40px
+    mode-bar</b> and drilled <b>source module</b> from the relationships sketch,
+    the <b>fixed-track rack</b> and live-geometry <b>cables</b> from the cable
+    mockup, the <b>return bus</b>, <b>macro rail</b>, chains and threads from the
+    margins sketch — and the relationships sketch's <b>identity rings</b>, which
+    no later sketch carried, drawn here on the rack for the first time.
+    <b>Direct1</b> starts selected: fourteen cables, formula A's two threads on
+    the rail, and one edited port (the orange corner dot). Tap <b>OscFil2</b> for
+    its returns off the left bus; tap a <b>formula jack</b> to ring that letter's
+    holders patch-wide (formula D rings four, across two sources — no line
+    between them, deliberately, §02); tap a <b>macro chip</b> for the reverse
+    query with its honest denominator. CLEAR deselects — the rest state is the
+    rack with only the ⟲ marks standing.</p>
+
+  <div class="scroller"><div class="panel" id="panelS"></div></div>
+
+  <p class="dek" style="margin-top:4px;">Every endpoint is read off the live
+    layout at draw time, never a hand-placed pixel table — the cable mockup's own
+    rule, kept, for the same reason <code>AuroraField.qml</code>'s
+    <code>widthAt(i)</code> became a formula: a hand-computed geometry cannot
+    survive a varied input. A real build does the identical thing through
+    <code>mapToItem</code> against a <code>Shape</code> overlay sibling to the
+    rack. What makes that safe is the rack itself: <b>fixed column tracks and
+    <code>align-items: start</code></b>, so a module drilling in grows inside its
+    own track and a cable to any <i>ungrown</i> module never moves — the cable
+    mockup's blast-radius argument, unchanged, and the reason the shipped
+    <code>Flow</code> had to go before any line could be drawn at all.</p>
+
+  <h2><span class="n">02</span>The grammar, stated once</h2>
+  <p class="dek">Each sketch restated its own slice of the visual language; this
+    section replaces all three restatements. The whole system reduces to one
+    sentence: <b>a line states a relation between two endpoints that exists in
+    the instrument; a ring states a fact about one node.</b> Cables, chains and
+    threads are lines because signal or control genuinely flows along them.
+    Formula-sharing is the deliberate exception — two cells holding G share an
+    <i>identity</i>, but nothing flows between them, so drawing a line there
+    would counterfeit a route the instrument does not have. <b>Identity is never
+    a line.</b> That single rule is what lets the relationships sketch's rings
+    and the cable mockup's wires coexist on one screen without the overload the
+    three-sketches-apart view threatened: the two systems never compete for the
+    same fact.</p>
+
+  <h3>Three kinds of line — told apart on three redundant axes</h3>
+  <div class="key">
+    <div class="keyitem">
+      <svg width="44" height="26" aria-hidden="true"><path d="M2,6 Q22,24 42,8" fill="none" stroke="#55B1FF" stroke-width="3" stroke-linecap="round"/><circle cx="2" cy="6" r="3" fill="#55B1FF"/><circle cx="42" cy="8" r="3" fill="#55B1FF"/></svg>
+      <span><b>CABLE — a patch point.</b> The author's choice. Solid, sags under
+        its span, filled plugs both ends, leaves the source row's RIGHT edge.
+        Colour is the value it carries: the formula ramp
+        (<code style="font-family:var(--mono);font-size:11px;">Theme.formulaColour(value, true)</code>)
+        for a formula, the destination's category hue for an axis or constant.
+        Formula cables draw thicker. <span class="free">free</span>.</span>
+    </div>
+    <div class="keyitem">
+      <svg width="44" height="26" aria-hidden="true"><path d="M42,6 Q22,2 12,10 T4,20" fill="none" stroke="#66976B" stroke-width="2" stroke-dasharray="6 4"/><circle cx="4" cy="20" r="3.4" fill="none" stroke="#66976B" stroke-width="1.6"/></svg>
+      <span><b>CHAIN — the instrument's return.</b> Dashed, rest-band colour,
+        routed back down the LEFT margin's return bus, arriving at the source
+        row's LEFT edge with an open-ring terminal and a ⟲ mark. The only
+        leftward line in the rack — approach direction alone disambiguates.
+        Full path draws only when its return ROW is selected; at rest the ⟲
+        mark stands alone. <span class="free">free</span>.</span>
+    </div>
+    <div class="keyitem">
+      <svg width="44" height="26" aria-hidden="true"><path d="M2,20 Q22,4 40,10" fill="none" stroke="#57CA6A" stroke-width="1.8" stroke-dasharray="2 4"/><circle cx="2" cy="20" r="2" fill="#57CA6A"/><circle cx="40" cy="10" r="3.4" fill="none" stroke="#57CA6A" stroke-width="1.6"/></svg>
+      <span><b>MACRO THREAD — a formula's reference.</b> A control tap, not
+        signal: dotted, thin, pulled taut, landing on the RIGHT margin's macro
+        rail with an open ring. Colour is the macro's own meaning category
+        (<code style="font-family:var(--mono);font-size:11px;">macro_meaning.py</code>).
+        <span class="gated">read-gated</span> — drawn only for formulas whose
+        content this session has read.</span>
+    </div>
+  </div>
+  <p class="dek">Pattern, route and terminal each carry the distinction alone, so
+    no single cue has to survive a 400px panel at arm's length — and <b>hue is
+    never the axis that separates line kinds</b>, because hue is spent on what
+    the line carries. No cable is dashed; no cable arrives at a row's left edge;
+    no cable ends in an open ring.</p>
+
+  <h3>Four channels on a node — the precedence, extended</h3>
+  <p class="dek">The relationships sketch stated fill/border/corner-dot for cells
+    that are true on several axes at once; the consolidation extends that table
+    to a screen that also has wires. A node's channels are orthogonal to its
+    lines — the maximal case is on the hero: Direct1's formula-A port carries a
+    cable arriving at its left, two threads leaving for the rail, a coral fill,
+    a solid A-hue border, and the edited dot, and each fact still has its own
+    channel.</p>
+  <div class="channels">
+    <div class="channel">
+      <div style="width:34px;height:34px;border-radius:4px;flex:none;background:color-mix(in srgb, var(--coral) 26%, transparent);border:1px solid var(--well-edge);"></div>
+      <div class="body"><b>Fill</b> = selection<br>fed by the selected source — coral, what the player's tap means</div>
+    </div>
+    <div class="channel">
+      <div style="width:34px;height:34px;border-radius:4px;flex:none;background:var(--well);border:2px solid var(--f-a);"></div>
+      <div class="body"><b>Border, solid</b> = formula identity, content READ<br>the letter's own ramp hue</div>
+    </div>
+    <div class="channel">
+      <div style="width:34px;height:34px;border-radius:4px;flex:none;background:var(--well);border:2px dashed var(--f-d);"></div>
+      <div class="body"><b>Border, dashed</b> = identity known, content UNREAD<br>same hue, the honesty state</div>
+    </div>
+    <div class="channel">
+      <div style="width:34px;height:34px;border-radius:4px;flex:none;background:var(--well);border:1px solid var(--well-edge);position:relative;">
+        <div style="position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--edited);"></div>
+      </div>
+      <div class="body"><b>Corner dot</b> = edited, unsaved<br><code style="font-family:var(--mono);font-size:11px;">Theme.edited</code>, never a border</div>
+    </div>
+  </div>
+  <p class="dek">A read in flight sits between the two border states —
+    <span class="pulse" style="color:var(--busy);font-weight:700;">reading…</span>
+    — Theme's own busy colour, exactly as <code>FormulaFace.qml</code> renders
+    it. This collapses what were <b>four separately-drawn ring styles across the
+    three sketches</b> (the relationships sketch's solid and dashed relcells,
+    the margins sketch's ghost outline, the cable mockup's coral-only port ring)
+    into <b>one border channel with two dash states</b> — the consolidation's
+    single biggest simplification, and it fell out of putting the sketches side
+    by side rather than reading them apart.</p>
+
+  <h3>What wears which hue — the colour ownership table</h3>
+  <table class="ledger">
+    <tr><th>hue</th><th>owns</th><th>never</th></tr>
+    <tr><td class="what">coral</td>
+      <td>what the USER did — selection fill, the drilled module's frame, CLEAR,
+        a focused field</td>
+      <td>a page tab's wash, a line's colour, anything the instrument did</td></tr>
+    <tr><td class="what">formula ramp</td>
+      <td>a letter's identity, wherever it appears: cable, border ring, value
+        chip, FORMULAS view swatch</td>
+      <td>anything that is not that letter</td></tr>
+    <tr><td class="what">category hues</td>
+      <td>a module's box and title (rest/held), a non-formula cable (the
+        destination it lands on), a chain (rest band), a macro chip and its
+        thread (the macro's <i>meaning</i>, per <code>macro_meaning.py</code>)</td>
+      <td>a value chip naming an axis or constant — the chip names what the value
+        IS, not where it goes, so it draws neutral ink-on-well (the relationships
+        sketch's correction, kept; the margins sketch had regressed it)</td></tr>
+    <tr><td class="what">edited orange</td>
+      <td>the corner dot, and nothing else on this screen</td>
+      <td>—</td></tr>
+    <tr><td class="what">pageHue.points</td>
+      <td>the MATRIX tab's wash when chrome is visible (§03)</td>
+      <td>anything inside the working view</td></tr>
+  </table>
+  <p class="dek">The chip-versus-cable split deserves stating because two sketches
+    genuinely disagreed: the relationships sketch made axis/constant chips
+    neutral (they claim no category), the margins sketch coloured them with the
+    cable's category hue. Both survive, because they were answering different
+    questions — <b>the chip says what the value is; the cable says where it
+    goes.</b> An "axis 2" chip is neutral ink; the cable it rides wears filter
+    green because it lands on a filter port. The plug dot, as the cable's own
+    endpoint, takes the cable's colour.</p>
+
+  <h2><span class="n">03</span>Where the three disagreed — the settlements</h2>
+  <p class="dek">Read one at a time, the sketches looked consistent. Side by
+    side, they had drifted — the relationships sketch predates the rack entirely
+    (its destinations still sit in a <code>Flow</code>), and the two rack
+    sketches regressed several of its corrections. Each settlement below names
+    the winner and why; the hero above draws every one of them.</p>
+
+  <table class="ledger">
+    <tr><th>question</th><th>sketch #1 (rings)</th><th>#2 (cables)</th><th>#3 (margins)</th><th>settled</th></tr>
+    <tr><td class="what">destination layout</td>
+      <td class="was">Flow (pre-rack)</td><td>fixed grid tracks</td><td>fixed grid tracks, 5</td>
+      <td><span class="fix">the rack</span> — cables need endpoints that hold
+        still; #1's module drill-in re-homes onto it unchanged (same
+        compact/drilled duality, same <code>Behavior on height</code>)</td></tr>
+    <tr><td class="what">port diameter</td>
+      <td class="was">30px</td><td class="was">27px</td><td class="was">24px</td>
+      <td><span class="fix">30px</span> — not a preference:
+        <code>MatrixModuleBox.qml</code>'s own <code>portMin: 30</code>. Both
+        rack sketches drew below the shipped component's floor. Verified to fit:
+        Master's five ports need 166px of a ~181px track.</td></tr>
+    <tr><td class="what">jack row height</td>
+      <td class="was">30px (its own fix, up from 22)</td><td class="was">22px</td><td class="was">16px</td>
+      <td><span class="fix">30px</span> — a jack is a real touch target (hold =
+        read). The cost #3 was dodging is real: Direct1's fourteen jacks
+        overrun the band — answered by #3's own scroll-and-bundle (off-screen
+        jacks anchor their cables to the module edge at reduced opacity), kept.</td></tr>
+    <tr><td class="what">corner radius</td>
+      <td class="was">4</td><td class="was">6</td><td class="was">6</td>
+      <td><span class="fix">4</span> — <code>Theme.radius</code>. #1 had already
+        made this correction with the reason stated; the others never picked it
+        up.</td></tr>
+    <tr><td class="what">chrome</td>
+      <td class="was">40px docked mode-bar</td><td class="was">44px wordmark header</td><td class="was">44px wordmark header</td>
+      <td><span class="fix">the mode-bar</span> — the 44px header was
+        scaffolding (never even matched <code>Theme.headerHeight</code>'s 52);
+        the mode-bar carries the FAULT &gt; SCAN &gt; REMOTE &gt; READING
+        priority slot, which does not stop existing when chrome hides.</td></tr>
+    <tr><td class="what">CLEAR's position</td>
+      <td class="was">hint lane, left</td><td class="was">floating top-right</td><td class="was">absent</td>
+      <td><span class="fix">hint lane, left</span> — the top-right corner is the
+        mode pill's ×; "close this mode" and "deselect the source" must never
+        share a corner.</td></tr>
+    <tr><td class="what">MATRIX tab wash</td>
+      <td class="was">pageHue.points</td><td class="was">coral</td><td class="was">coral</td>
+      <td><span class="fix">pageHue.points</span> (#B6737D) — coral states what
+        the USER did; "which page is this" is a different question every other
+        tab answers with its own hue. Shown below at natural size.</td></tr>
+    <tr><td class="what">source column width</td>
+      <td class="was">200px proposed</td><td class="was">200px</td><td class="was">184px + 18px bus</td>
+      <td><span class="fix">184px</span> — the return bus's 18px has to come from
+        somewhere, and it buys a whole connection kind where 16px of extra label
+        room bought comfort. The tradeoff #1 flagged (jack labels tight below
+        200px) is real and carried as an open cost, not silently dropped.</td></tr>
+    <tr><td class="what">axis/const value chips</td>
+      <td class="was">neutral ink</td><td class="was">category-hued</td><td class="was">category-hued</td>
+      <td><span class="fix">neutral</span> — the chip names the value, not the
+        destination (§02's ownership table). The cable keeps the category hue;
+        the two were answering different questions.</td></tr>
+    <tr><td class="what">macro chip colour</td>
+      <td class="was">hueRest/hueHeld.macro family</td><td class="was">—</td><td class="was">meaning categories</td>
+      <td><span class="fix">meaning categories</span> — #1's correction was
+        "never borrow level gold," and <code>macro_meaning.py</code> satisfies
+        its principle better: hue states an identity the data actually claims
+        (a macro named <i>cutoff</i> IS a filter control), and an unrecognised
+        name falls back to the macro family coral — which is #1's rule, as the
+        fallback it always was.</td></tr>
+    <tr><td class="what">"fed" port dressing</td>
+      <td class="was">fill coral + formula border</td><td class="was">coral ring only</td><td class="was">ring + fill in cable colour</td>
+      <td><span class="fix">#1's precedence</span> — fill = coral selection,
+        border = formula identity (solid/dashed by read state), label in the
+        cable's held colour. #3's cable-coloured fill collapsed two facts into
+        one channel; #2's coral-only ring stated just one of them.</td></tr>
+  </table>
+
+  <div class="ministrip">
+    <div class="phdr">
+      <span class="wordmark">OSMOSE</span>
+      <span class="pinfo">bank 33 · "the analog"</span>
+      <div class="ptabs">
+        <span class="ptab">PRESETS</span>
+        <span class="ptab on">MATRIX</span>
+        <span class="ptab">FX</span><span class="ptab">EQ</span><span class="ptab">…</span>
+      </div>
+    </div>
+  </div>
+  <p class="dek" style="margin-top:10px;">What × restores — the global tab strip
+    and the page header, staying on MATRIX throughout, MATRIX washed in its own
+    page hue. Unchanged from the relationships sketch's diagram; drawn once here
+    so the two rack sketches' coral-washed version stops being the majority
+    report.</p>
+
+  <h3>The width budget, stated once</h3>
+  <p class="dek">Every prior sketch implied a budget; none stated it. One rack,
+    1280px: <b>12</b> edge · <b>18</b> return bus · <b>6</b> · <b>184</b> source
+    column · <b>8</b> · <b>940</b> rack (five ~181px tracks, 8px gaps) ·
+    <b>8</b> · <b>92</b> macro rail · <b>12</b> edge. Height, 400px: <b>40</b>
+    mode-bar · <b>~28</b> hint lane · <b>~272</b> working band · <b>~20</b>
+    status line. The band holds five compact source rows plus a drilled module
+    showing three 30px jacks before scrolling — the touch floor is what the
+    scroll pays for.</p>
+
+  <h2><span class="n">04</span>What is free and what a read buys — one ledger</h2>
+  <p class="dek">The honesty vocabulary is unchanged from the sketches that
+    established it — stated here once, in place of three per-sketch
+    restatements. Solid means known now; dashed means the identity is known and
+    the content is not; a denominator is always stated, because "no thread" must
+    never read as "no reference."</p>
+  <table class="ledger">
+    <tr><th>fact</th><th>costs</th><th>why — checked in source</th></tr>
+    <tr><td class="what">cable (patch point)</td><td class="free">free</td>
+      <td><code>Matrix.points</code> — in every substantive dump; the value's
+        letter and colour decode locally from the cell's stored value.</td></tr>
+    <tr><td class="what">which cells share a formula</td><td class="free">free</td>
+      <td><code>patch_points.formula_selector(p.value)</code> — pure local
+        decode, the same computation <code>usedBy</code> already runs. Topology
+        is free; this is the relationships sketch's founding observation and it
+        still holds.</td></tr>
+    <tr><td class="what">chain (return)</td><td class="free">free</td>
+      <td><code>patch_points.chains(cells)</code> — <code>fed</code> and
+        <code>heard</code> joined through <code>_chain_source()</code>, both
+        ends from data on hand, zero reads.</td></tr>
+    <tr><td class="what">macro names + rail</td><td class="free">free</td>
+      <td><code>Dump.macro_names</code> off the preset's control text;
+        categories from <code>macro_meaning.py</code>'s name rules. The rail
+        always draws, fully labelled.</td></tr>
+    <tr><td class="what">formula content — operator, blend, macro refs</td><td class="gated">read-gated</td>
+      <td>The stream-19 block, present per formula per session
+        (<code>Dump.formulas</code>; this capture holds exactly
+        <code>{A}</code>). Until read: dashed border, letter shown, threads
+        withheld. The read is <code>Matrix.readFormula()</code>, the same one
+        the FORMULA button sends.</td></tr>
+    <tr><td class="what">"which formulas use macro <i>m</i>"</td><td class="gated">session-scoped</td>
+      <td>Answerable only over formulas already read — the chip query states its
+        denominator ("of 1 read this session") and never claims the negative
+        for the unread rest.</td></tr>
+  </table>
+
+  <h3>Gesture grammar — consolidated, one meaning per gesture</h3>
+  <div class="gest" style="border-top:1px solid var(--well-edge);">
+    <div class="verb">tap<br/><span>a source row</span></div>
+    <div class="body">The existing selection gesture, enriched three ways at
+      once: cables draw, chain returns draw for the selected row, threads draw
+      for any read formula among its cables — one tap, three questions: what
+      does this feed, where does it come from, what steers it. Fed formula
+      ports ring with their identity colour in whichever read-state they hold.</div>
+  </div>
+  <div class="gest">
+    <div class="verb">hold<br/><span>a filled cell or port</span></div>
+    <div class="body">Peeks that formula's siblings across the whole graph and,
+      if unread, fires <code>Matrix.readFormula()</code>. One meaning
+      everywhere in this app: <b>hold = learn more, never commit, never
+      navigate away</b> — the same contract the picker's swatch-peek and the
+      grid's three-tap FORMULA button already honour. (The hero's jack-tap
+      stands in for hold, this being a mouse document.)</div>
+  </div>
+  <div class="gest">
+    <div class="verb">tap<br/><span>a macro chip</span></div>
+    <div class="body">The reverse query: every read formula referencing that
+      macro, patch-wide, cables dimmed underneath, denominator in the status
+      line. A chip with no read referrers answers in words, not absence.</div>
+  </div>
+  <div class="gest">
+    <div class="verb">tap<br/><span>a module</span></div>
+    <div class="body">Drills it in place — the shipped
+      <code>MatrixModuleBox</code> mechanism, unchanged; the rack's fixed
+      tracks are what keep every other module's cables still while it grows.</div>
+  </div>
+
+  <h2><span class="n">05</span>Verdicts that stand</h2>
+  <p class="dek">Consolidation does not reopen what the session already
+    settled. Four decisions carry forward intact:</p>
+  <div class="verdict">
+    <div class="tag">3D — do not build. unchanged</div>
+    <p>"Depth has no genuine job here. The matrix is bipartite — a source feeds
+      a destination, two axes, fully answered by the rack… None of that is a
+      'not yet.' It is a <b>does not pay for itself</b>." Seventeen modules sit
+      inside the naive 60Hz ceiling before one cable; instancing needs GLES;
+      offscreen draws nothing for every test in the suite; orbit reopens the
+      rotated-panel <code>DragHandler</code> trap. The full ledger is the cable
+      mockup's §02.</p>
+  </div>
+  <div class="costs" style="margin-top:14px;">
+    <div class="cost"><span class="mk">—</span>
+      <span><b>No drag-to-connect.</b> A cable states a connection that exists;
+      tap-source-then-tap-destination stays the write path.
+      <code>DragHandler.translation</code> is scene-space on a panel turned
+      270° — ruled out once, still ruled out.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>No write moves outside FORMULAS.</b> A chip or ring offers "open
+      in FORMULAS →" at most; the standalone view stays the one writable door,
+      exactly as <code>FormulaFace.qml</code>'s own header insists. Chains are
+      facts about the instrument and are not editable at all.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>The bottom macro rail stays declined</b> — height is this panel's
+      scarce axis; a bottom rail costs a module row and crosses the rack
+      vertically. Right, on geometry, for this panel; not claimed right in
+      principle.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>The radial stays stashed</b> — a separate direction with its own
+      unresolved zoom/focus question, explicitly not weighed here.</span></div>
+  </div>
+
+  <h2><span class="n">06</span>What consolidation itself surfaced</h2>
+  <div class="costs">
+    <div class="cost"><span class="mk">1</span>
+      <span><b>"Identity is never a line"</b> — the rule in §02. No single
+      sketch needed it, because no single sketch had both rings and wires on
+      one screen. It is the answer to the overload question the three-apart
+      view raised, and it costs nothing: every fact the sketches drew keeps
+      its channel.</span></div>
+    <div class="cost"><span class="mk">2</span>
+      <span><b>Four ring styles were one channel.</b> The solid relcell, the
+      dashed relcell, the ghost outline and the coral port ring collapse into
+      fill-plus-one-border-with-two-dash-states. Fewer drawn things, same
+      facts.</span></div>
+    <div class="cost"><span class="mk">3</span>
+      <span><b>The port-size question was already answered in the tree.</b>
+      Three sketches drew three diameters while
+      <code>MatrixModuleBox.qml</code>'s <code>portMin: 30</code> sat shipped
+      the whole time — the settlement was a lookup, not a judgement call, and
+      it is the reason this document re-verified every token against
+      <code>Theme.qml</code> rather than trusting its siblings.</span></div>
+    <div class="cost"><span class="mk">4</span>
+      <span><b>The width budget forced the source-column decision</b> that #1
+      and #3 had quietly made differently (200 vs 184+bus). Stating the whole
+      1280px once is what made the conflict visible at all.</span></div>
+  </div>
+
+  <h2><span class="n">07</span>What this does not solve</h2>
+  <div class="costs">
+    <div class="cost"><span class="mk">—</span>
+      <span><b>The rack redesign itself still belongs to
+      <code>modular-matrix-editor</code></b> — column count, U-sizing, the
+      module drawer. This document settles the visual grammar those layouts
+      will draw with, not the layouts.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>Three line kinds are one frame-cost pass, not three.</b> Nothing
+      here is measured on the board; the pass the cable mockup flagged now
+      covers cables, chains and threads together, plus the ring states.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>184px jack labels are tight</b> — the cost #1's 200px proposal
+      was paying for, now carried openly. If real fingers find the labels
+      unreadable, the 16px comes back out of the rack's tracks, and the Master
+      module's 166px port row is the first thing to re-measure.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>Threads still cross the rack</b> — any fixed rail means lines
+      over module bodies; dotted, thin, on-demand mitigates, does not
+      eliminate.</span></div>
+    <div class="cost"><span class="mk">—</span>
+      <span><b>A real finger has not touched any of this.</b> Every prior
+      sketch said so; it stays true of their consolidation.</span></div>
+  </div>
+
+  <footer>
+    Consolidates, and supersedes as the statement of direction (each remains
+    the record of its own reasoning):
+    <code>docs/superpowers/specs/sketches/matrix-modules-relationships-sketch.html</code>,
+    the "Cables, and the case against a third dimension" artifact, and
+    <code>docs/superpowers/specs/sketches/matrix-margins-chains-macros-sketch.html</code>.
+    Every connection drawn above is real: decoded from
+    <code>tests/fixtures/config-dump-with-formulas-the-analog.json</code> via
+    <code>osmose/wire/dump.py</code> and <code>osmose/core/patch_points.py</code>
+    (<code>points</code>, <code>chains</code>, <code>formula_readout</code>);
+    colours re-verified 2026-08-06 against
+    <code>osmose/qt/qml/Osmose/Theme.qml</code> (<code>formulaHeld</code>,
+    <code>hueRest</code>/<code>hueHeld</code>, <code>pageHue</code>,
+    <code>edited</code>, <code>radius</code>) and
+    <code>MatrixModuleBox.qml</code> (<code>portMin</code>); macro categories
+    from <code>osmose/core/macro_meaning.py</code>. The edited dot on
+    Direct1's formula-A port is an illustrative state, the one fact here not
+    in the capture. No code, QML, or branch touched — analysis and mockup
+    only.
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ── REAL DATA — "the analog", decoded from the committed capture ────────
+   Identical tables to the margins sketch (see its footer for the decode
+   path), plus ONE illustrative flag: `edited` on Direct1 → OscFilF2, so
+   the corner-dot channel has an example on screen. */
+
+var CAT = { level:["#9E874A","#D9A600"], filter:["#66976B","#57CA6A"],
+            tone:["#6D89BD","#71ABFF"], time:["#5092B4","#00BDFF"],
+            depth:["#499A87","#00CFAA"], envelope:["#3F98A1","#00CBDF"],
+            shaping:["#B6737D","#FF7A95"] };
+
+/* Theme.formulaHeld[value-1] for the eleven letters this preset uses. */
+var FHELD = { A:"#47B3FF", B:"#4CB3FF", C:"#50B2FF", D:"#55B1FF", E:"#59B0FF",
+              F:"#5DAFFF", G:"#61AFFF", H:"#64AEFF", I:"#68ADFF", J:"#6CACFF",
+              K:"#6FABFF" };
+
+var RACK = [
+  {key:"Master",  title:"MASTER",       cat:"level",  grid:5,
+   ports:[["SL","SL"],["SR","SR"],["SM","SM"],["L","L"],["R","R"]]},
+  {key:"OscFil1", title:"OSC/FILTER 1", cat:"filter", grid:3, ret:"OscFil1",
+   ports:[["In","OscFilIn1"],["F","OscFilF1"],["B","OscFilB1"]]},
+  {key:"OscFil2", title:"OSC/FILTER 2", cat:"filter", grid:3, ret:"OscFil2",
+   ports:[["In","OscFilIn2"],["F","OscFilF2"],["B","OscFilB2"]]},
+  {key:"OscFil3", title:"OSC/FILTER 3", cat:"filter", grid:3, ret:"OscFil3",
+   ports:[["In","OscFilIn3"],["F","OscFilF3"],["B","OscFilB3"]]},
+  {key:"OscFil4", title:"OSC/FILTER 4", cat:"filter", grid:3, ret:"OscFil4",
+   ports:[["In","OscFilIn4"],["F","OscFilF4"],["B","OscFilB4"]]},
+  {key:"OscFil5", title:"OSC/FILTER 5", cat:"filter", grid:3, dim:true,
+   ports:[["In","OscFilIn5"],["F","OscFilF5"],["B","OscFilB5"]]},
+  {key:"BankC",   title:"BANK C",       cat:"tone",   grid:4,
+   ports:[["1","C1"],["2","C2"],["3","C3"],["4","C4"],
+          ["5","C5"],["6","C6"],["7","C7"],["8","C8"]]},
+  {key:"Sg1",     title:"SHAPE GEN 1",  cat:"time",   grid:2, ret:"OscFil1",
+   ports:[["F","SgF1"],["T","SgT1"]]},
+  {key:"Sg2",     title:"SHAPE GEN 2",  cat:"time",   grid:2, ret:"OscFil2",
+   ports:[["F","SgF2"],["T","SgT2"]]},
+  {key:"Sg3",     title:"SHAPE GEN 3",  cat:"time",   grid:2, ret:"OscFil3",
+   ports:[["F","SgF3"],["T","SgT3"]]}
+];
+
+var MODULE_OF_COL = {};
+RACK.forEach(function(m){ m.ports.forEach(function(p){ MODULE_OF_COL[p[1]] = m; }); });
+
+/* All 25 patch points. kind: formula | axis | constant | decimal. */
+var POINTS = [
+  {src:"OscFil1", col:"OscFilIn2", kind:"constant", brief:"1"},
+  {src:"OscFil2", col:"SL",        kind:"formula",  brief:"D"},
+  {src:"OscFil2", col:"SR",        kind:"formula",  brief:"D"},
+  {src:"OscFil2", col:"C1",        kind:"constant", brief:"1"},
+  {src:"OscFil3", col:"OscFilIn2", kind:"formula",  brief:"I"},
+  {src:"OscFil4", col:"SL",        kind:"formula",  brief:"D"},
+  {src:"OscFil4", col:"SR",        kind:"formula",  brief:"D"},
+  {src:"Direct1", col:"OscFilF1",  kind:"axis",     brief:"X"},
+  {src:"Direct1", col:"OscFilB1",  kind:"formula",  brief:"C"},
+  {src:"Direct1", col:"OscFilF2",  kind:"formula",  brief:"A", edited:true},
+  {src:"Direct1", col:"OscFilB2",  kind:"formula",  brief:"B"},
+  {src:"Direct1", col:"OscFilF3",  kind:"axis",     brief:"X"},
+  {src:"Direct1", col:"OscFilB3",  kind:"formula",  brief:"J"},
+  {src:"Direct1", col:"OscFilIn4", kind:"formula",  brief:"H"},
+  {src:"Direct1", col:"OscFilF4",  kind:"axis",     brief:"X"},
+  {src:"Direct1", col:"SgF1",      kind:"constant", brief:"4"},
+  {src:"Direct1", col:"SgT1",      kind:"axis",     brief:"W"},
+  {src:"Direct1", col:"SgF2",      kind:"formula",  brief:"F"},
+  {src:"Direct1", col:"SgT2",      kind:"axis",     brief:"W"},
+  {src:"Direct1", col:"SgF3",      kind:"decimal",  brief:".75"},
+  {src:"Direct1", col:"SgT3",      kind:"axis",     brief:"W"},
+  {src:"Multiply", col:"OscFilF1", kind:"formula",  brief:"E"},
+  {src:"Multiply", col:"OscFilIn2",kind:"formula",  brief:"K"},
+  {src:"Multiply", col:"OscFilF3", kind:"formula",  brief:"G"},
+  {src:"Multiply", col:"OscFilF4", kind:"decimal",  brief:".25"}
+];
+
+var SOURCES = ["OscFil1","OscFil2","OscFil3","OscFil4","Direct1","Multiply"];
+
+/* patch_points.chains() — 15 (col,row) pairs, grouped by owning module. */
+var RETURNS = [
+  {module:"OscFil1", row:"OscFil1", n:2},
+  {module:"Sg1",     row:"OscFil1", n:2},
+  {module:"OscFil2", row:"OscFil2", n:3},
+  {module:"Sg2",     row:"OscFil2", n:2},
+  {module:"OscFil3", row:"OscFil3", n:2},
+  {module:"Sg3",     row:"OscFil3", n:2},
+  {module:"OscFil4", row:"OscFil4", n:2}
+];
+
+/* The six preset macros off the seed, categorised by macro_meaning.py. */
+var MACROS = [
+  {roman:"i",   name:"cutoff",     cat:"filter"},
+  {roman:"ii",  name:"resonance",  cat:"filter"},
+  {roman:"iii", name:"modulation", cat:"depth"},
+  {roman:"iv",  name:"vibrato",    cat:"depth"},
+  {roman:"v",   name:"release",    cat:"envelope"},
+  {roman:"vi",  name:"sub",        cat:"shaping"}
+];
+
+/* Formula content read this session: {A} — the capture's one stream-19
+   block. fAdd (W+X+Y+Z), Y·Z ← macro i, blend psMacro ← macro v. */
+var READ = {
+  A: { refs:[ {macro:"i", tag:"Y·Z"}, {macro:"v", tag:"blend"} ],
+       words:"fAdd — W+X+Y+Z · Y,Z ← i × m10p0 · blend psMacro ← v · W idle" }
+};
+
+var DESTLABEL = {
+  SL:"Master · SL", SR:"Master · SR", C1:"Bank C · 1",
+  OscFilIn2:"Osc/Filt 2 · In", OscFilF1:"Osc/Filt 1 · F",
+  OscFilB1:"Osc/Filt 1 · B", OscFilF2:"Osc/Filt 2 · F",
+  OscFilB2:"Osc/Filt 2 · B", OscFilF3:"Osc/Filt 3 · F",
+  OscFilB3:"Osc/Filt 3 · B", OscFilIn4:"Osc/Filt 4 · In",
+  OscFilF4:"Osc/Filt 4 · F", SgF1:"Shape 1 · F", SgT1:"Shape 1 · T",
+  SgF2:"Shape 2 · F", SgT2:"Shape 2 · T", SgF3:"Shape 3 · F",
+  SgT3:"Shape 3 · T"
+};
+
+var CORAL = "#FF7F66";
+
+function cableColour(pt){
+  if (pt.kind === "formula") return FHELD[pt.brief];
+  return CAT[MODULE_OF_COL[pt.col].cat][1];
+}
+function valLabel(pt){
+  if (pt.kind === "formula") return "formula " + pt.brief;
+  if (pt.kind === "axis") return "axis " + pt.brief;
+  return pt.brief;
+}
+function hexA(hex, a){
+  var r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16),
+      b = parseInt(hex.slice(5,7),16);
+  return "rgba(" + r + "," + g + "," + b + "," + a + ")";
+}
+function svgEl(name, attrs){
+  var el = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (var k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function initPanel(rootId){
+  var root = document.getElementById(rootId);
+  /* source: selected row or null; macroQuery: roman or null;
+     shareLetter: a formula letter whose holders ring patch-wide, or null
+     (the mockup's stand-in for the HOLD gesture on a jack). */
+  var state = { source: "Direct1", macroQuery: null, shareLetter: null };
+
+  root.innerHTML =
+    '<div class="mode-bar">' +
+      '<div class="mode-badges">' +
+        '<div class="mode-badge"><span class="dot"></span>REMOTE</div>' +
+      '</div>' +
+      '<div class="modepill"><span class="mode-name">MODULES</span>' +
+      '<span class="x">&times;</span></div>' +
+    '</div>' +
+    '<div class="pbody">' +
+      '<div class="hintrow">' +
+        '<button class="clearbtn" type="button">CLEAR</button>' +
+        '<div class="hint">tap a row · a formula jack rings its siblings · a macro chip asks the reverse</div>' +
+      '</div>' +
+      '<div class="gutter"><span class="glabel">return bus</span></div>' +
+      '<div class="srccol"></div>' +
+      '<div class="rack"></div>' +
+      '<div class="rail"><div class="rlabel">macros</div></div>' +
+      '<svg class="cables"></svg>' +
+      '<div class="status"></div>' +
+    '</div>';
+
+  var pbody  = root.querySelector(".pbody");
+  var srccol = root.querySelector(".srccol");
+  var rack   = root.querySelector(".rack");
+  var rail   = root.querySelector(".rail");
+  var svg    = root.querySelector(".cables");
+  var status = root.querySelector(".status");
+
+  root.querySelector(".clearbtn").addEventListener("click", function(){
+    state.source = null; state.macroQuery = null; state.shareLetter = null;
+    render();
+  });
+
+  var portEl = {}, moduleEl = {}, retEl = {}, rowEl = {}, jackEl = {},
+      chipEl = {}, jacklist = null;
+
+  /* ── the rack, built once — fixed tracks, 30px ports (portMin) ──────── */
+  RACK.forEach(function(m){
+    var box = document.createElement("div");
+    box.className = "rackmod" + (m.dim ? " dim" : "");
+    var rest = CAT[m.cat][0], held = CAT[m.cat][1];
+    box.style.background = hexA(rest, 0.14);
+    box.style.border = "1px solid " + rest;
+    var t = document.createElement("div");
+    t.className = "t"; t.style.color = held; t.textContent = m.title;
+    box.appendChild(t);
+    if (m.ret){
+      var mark = document.createElement("span");
+      mark.className = "ret"; mark.textContent = "⟲";
+      mark.style.color = rest;
+      mark.title = "returns as " + m.ret + " — tap that row for the full path";
+      box.appendChild(mark);
+      retEl[m.key] = mark;
+    }
+    var grid = document.createElement("div");
+    grid.className = "dotgrid";
+    grid.style.gridTemplateColumns = "repeat(" + m.grid + ",1fr)";
+    m.ports.forEach(function(p){
+      var d = document.createElement("div");
+      d.className = "rport";
+      d.textContent = p[0];
+      grid.appendChild(d);
+      portEl[p[1]] = d;
+    });
+    box.appendChild(grid);
+    rack.appendChild(box);
+    moduleEl[m.key] = box;
+  });
+
+  /* ── the macro rail, built once ─────────────────────────────────────── */
+  MACROS.forEach(function(mc){
+    var c = document.createElement("button");
+    c.className = "chip"; c.type = "button";
+    var rest = CAT[mc.cat][0], held = CAT[mc.cat][1];
+    c.style.border = "1px solid " + rest;
+    c.innerHTML = '<span class="r" style="color:' + held + ';">' + mc.roman +
+      '</span><span class="m" style="color:' + held + ';">' +
+      mc.name.toUpperCase() + '</span>';
+    c.addEventListener("click", function(){
+      state.macroQuery = (state.macroQuery === mc.roman) ? null : mc.roman;
+      state.shareLetter = null;
+      render();
+    });
+    rail.appendChild(c);
+    chipEl[mc.roman] = c;
+  });
+
+  function feedsOf(src){ return POINTS.filter(function(p){ return p.src === src; }); }
+  function holdersOf(letter){
+    return POINTS.filter(function(p){
+      return p.kind === "formula" && p.brief === letter; });
+  }
+
+  /* ── the source column, rebuilt per selection — 30px rows and jacks ── */
+  function buildSources(){
+    srccol.innerHTML = "";
+    rowEl = {}; jackEl = {}; jacklist = null;
+    SOURCES.forEach(function(s){
+      var feeds = feedsOf(s);
+      if (s === state.source){
+        var mod = document.createElement("div");
+        mod.className = "srcmodule";
+        mod.innerHTML = '<div class="head"><span class="ic"></span>' +
+          '<span class="nm">' + s + '</span></div>';
+        /* the whole head row is the close target — never a lone × glyph */
+        mod.querySelector(".head").addEventListener("click", function(){
+          state.source = null; state.shareLetter = null; render();
+        });
+        var list = document.createElement("div");
+        list.className = "jacklist";
+        feeds.forEach(function(pt){
+          var col = cableColour(pt);
+          var j = document.createElement("button");
+          j.className = "jack"; j.type = "button";
+          var isF = pt.kind === "formula";
+          var unread = isF && !READ[pt.brief];
+          /* chip colour rule (§02): formula chips wear the letter ramp;
+             axis/constant chips are NEUTRAL — the chip names the value,
+             the cable names the destination. */
+          var chipStyle = isF
+            ? 'color:' + col + ';border-color:' + col +
+              ';background:' + hexA(col, 0.16) + ';'
+            : 'color:var(--ink-dim);background:rgba(238,230,224,.08);';
+          j.innerHTML =
+            '<span class="plug" style="background:' + col + ';"></span>' +
+            '<span class="dest">' + DESTLABEL[pt.col] + '</span>' +
+            (pt.edited ? '<span class="edot" title="edited, unsaved"></span>' : '') +
+            '<span class="val' + (unread ? ' unreadf' : '') + '" style="' +
+              chipStyle + '">' + valLabel(pt) + '</span>';
+          j.addEventListener("click", function(){
+            if (isF){
+              /* stand-in for HOLD: ring this letter's holders patch-wide */
+              state.shareLetter =
+                (state.shareLetter === pt.brief) ? null : pt.brief;
+              state.macroQuery = null;
+              render();
+            } else {
+              setStatus("<b>" + valLabel(pt) + "</b> into " +
+                DESTLABEL[pt.col] +
+                " — a plain patch point; nothing further to read.");
+            }
+          });
+          list.appendChild(j);
+          jackEl[pt.col] = j;
+        });
+        /* three 30px jacks visible before scrolling; off-screen jacks'
+           cables bundle to the module edge (the margins sketch's answer) */
+        list.style.maxHeight =
+          (feeds.length > 3 ? 3 * 31 + 2 : feeds.length * 31 + 2) + "px";
+        mod.appendChild(list);
+        list.addEventListener("scroll", draw);
+        srccol.appendChild(mod);
+        rowEl[s] = mod;
+        jacklist = list;
+      } else {
+        var r = document.createElement("button");
+        r.className = "srcrow"; r.type = "button";
+        r.innerHTML = '<span class="ic"></span><span class="nm">' + s +
+          '</span><span class="ct">' + feeds.length + '</span>';
+        if (state.source) r.style.opacity = "0.35";
+        r.addEventListener("click", function(){
+          state.source = s; state.macroQuery = null; state.shareLetter = null;
+          render();
+        });
+        srccol.appendChild(r);
+        rowEl[s] = r;
+      }
+    });
+  }
+
+  /* ── node dressing — §02's precedence, applied literally ────────────── */
+  function dressRack(){
+    RACK.forEach(function(m){
+      var rest = CAT[m.cat][0];
+      m.ports.forEach(function(p){
+        var d = portEl[p[1]];
+        d.style.border = "1px solid " + (m.dim ? "var(--well-edge)" : rest);
+        d.style.background = "transparent";
+        d.style.color = "var(--ink-faint)";
+        d.style.fontWeight = "400";
+        var old = d.querySelector(".edot");
+        if (old) old.remove();
+      });
+      if (retEl[m.key]){
+        retEl[m.key].style.color = CAT[m.cat][0];
+        retEl[m.key].style.opacity = "0.75";
+      }
+    });
+
+    /* FILL = selection (coral). BORDER = formula identity, solid if read,
+       dashed if unread. Label takes the cable's held colour. */
+    if (state.source) feedsOf(state.source).forEach(function(pt){
+      var d = portEl[pt.col], col = cableColour(pt);
+      d.style.background = hexA(CORAL, 0.24);
+      d.style.color = col;
+      d.style.fontWeight = "700";
+      if (pt.kind === "formula"){
+        d.style.border = "2px " + (READ[pt.brief] ? "solid" : "dashed") +
+          " " + col;
+      }
+      if (pt.edited){
+        var e = document.createElement("span");
+        e.className = "edot"; e.title = "edited, unsaved";
+        d.appendChild(e);
+      }
+    });
+
+    /* IDENTITY RINGS, patch-wide — border only, no fill: these holders are
+       not fed by the selection; they merely share the letter. */
+    if (state.shareLetter){
+      var col = FHELD[state.shareLetter];
+      var read = !!READ[state.shareLetter];
+      holdersOf(state.shareLetter).forEach(function(pt){
+        var d = portEl[pt.col];
+        d.style.border = "2px " + (read ? "solid" : "dashed") + " " + col;
+        d.style.color = col;
+        d.style.fontWeight = "700";
+      });
+    }
+
+    /* modules whose return row is selected: the ⟲ goes held */
+    RETURNS.forEach(function(rt){
+      if (rt.row === state.source && retEl[rt.module]){
+        var m = RACK.find(function(x){ return x.key === rt.module; });
+        retEl[rt.module].style.color = CAT[m.cat][1];
+        retEl[rt.module].style.opacity = "1";
+      }
+    });
+  }
+
+  function setStatus(html){ status.innerHTML = html; }
+
+  function defaultStatus(){
+    if (!state.source){
+      setStatus("no source selected — the rack at rest: category boxes, " +
+        "⟲ marks where a block returns, nothing drawn that was not asked for.");
+      return;
+    }
+    var feeds = feedsOf(state.source);
+    var rets = RETURNS.filter(function(r){ return r.row === state.source; });
+    var readFs = feeds.filter(function(p){
+      return p.kind === "formula" && READ[p.brief]; });
+    var unreadFs = feeds.filter(function(p){
+      return p.kind === "formula" && !READ[p.brief]; });
+    var parts = ["<b>" + state.source + "</b> — " + feeds.length +
+      (feeds.length === 1 ? " cable" : " cables")];
+    if (rets.length){
+      var n = rets.reduce(function(a,r){ return a + r.n; }, 0);
+      parts.push(rets.length + " returns off the bus (" + n +
+        " chained columns — free, derived, zero reads)");
+    } else {
+      parts.push("no return — " + state.source +
+        " is not a block’s output row, so no chain can name it");
+    }
+    if (readFs.length) parts.push("threads from formula " +
+      readFs.map(function(p){ return p.brief; }).join(", ") + " (read)");
+    if (unreadFs.length) parts.push(unreadFs.length +
+      " formula values with content unread — dashed rings, no threads");
+    setStatus(parts.join(" · "));
+  }
+
+  /* ── geometry off the LIVE layout, never a pixel table ──────────────── */
+  function pt(el, side, vshift){
+    var box = pbody.getBoundingClientRect();
+    var r = el.getBoundingClientRect();
+    var x = side === "left" ? r.left : side === "right" ? r.right
+          : (r.left + r.right) / 2;
+    var y = r.top + r.height / 2 + (vshift || 0);
+    return { x: x - box.left, y: y - box.top };
+  }
+  function jackAnchor(col){
+    var j = jackEl[col];
+    if (!j || !jacklist) return null;
+    var lr = jacklist.getBoundingClientRect();
+    var jr = j.getBoundingClientRect();
+    var box = pbody.getBoundingClientRect();
+    if (jr.top < lr.top - 2)
+      return { x: lr.right - box.left, y: lr.top - box.top + 3, bundled: true };
+    if (jr.bottom > lr.bottom + 2)
+      return { x: lr.right - box.left, y: lr.bottom - box.top - 3, bundled: true };
+    var plug = j.querySelector(".plug");
+    var p = pt(plug, "right");
+    return { x: p.x, y: p.y, bundled: false };
+  }
+
+  var GX = 21;   /* the bus centreline, inside the 18px gutter */
+
+  function drawCable(a, b, colour, weight, opacity){
+    var sag = Math.min(70, Math.abs(b.x - a.x) * 0.16 + 14);
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2 + sag;
+    svg.appendChild(svgEl("path", {
+      d: "M " + a.x + "," + a.y + " Q " + mx + "," + my + " " + b.x + "," + b.y,
+      stroke: colour, "stroke-width": weight, opacity: opacity }));
+    [a, b].forEach(function(p){
+      svg.appendChild(svgEl("circle",
+        { cx: p.x, cy: p.y, r: 3.2, fill: colour, opacity: opacity }));
+    });
+  }
+
+  function drawChain(moduleKey, n, colour){
+    var m = moduleEl[moduleKey], row = rowEl[state.source];
+    var a = pt(m, "left");
+    var b = pt(row, "left");
+    var midY = (a.y + b.y) / 2;
+    var d = "M " + a.x + "," + a.y +
+      " C " + (a.x - 150) + "," + (a.y + 14) + " " + GX + "," + (a.y - 6) +
+      " " + GX + "," + midY +
+      " L " + GX + "," + b.y +
+      " C " + (GX + 2) + "," + b.y + " " + (b.x - 6) + "," + b.y +
+      " " + b.x + "," + b.y;
+    svg.appendChild(svgEl("path", { d: d, stroke: colour, "stroke-width": 2,
+      "stroke-dasharray": "7 5", opacity: 0.85 }));
+    svg.appendChild(svgEl("circle", { cx: b.x, cy: b.y, r: 3.6, fill: "none",
+      stroke: colour, "stroke-width": 1.6 }));
+    var t = svgEl("text", { x: GX + 5, y: midY + 3, fill: colour,
+      "font-size": "9", "font-family": "ui-monospace,Menlo,monospace" });
+    t.textContent = "×" + n;
+    svg.appendChild(t);
+  }
+
+  function drawThread(fromEl, roman, tag, dimmed){
+    var mc = MACROS.find(function(m){ return m.roman === roman; });
+    var held = CAT[mc.cat][1];
+    var a = pt(fromEl, "right", -4);
+    var b = pt(chipEl[roman], "left");
+    var mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - 34;
+    svg.appendChild(svgEl("path", {
+      d: "M " + a.x + "," + a.y + " Q " + mx + "," + my + " " + b.x + "," + b.y,
+      stroke: held, "stroke-width": 1.8, "stroke-dasharray": "2 4",
+      opacity: dimmed ? 0.35 : 0.95 }));
+    svg.appendChild(svgEl("circle", { cx: a.x, cy: a.y, r: 2, fill: held }));
+    svg.appendChild(svgEl("circle", { cx: b.x, cy: b.y, r: 3.6, fill: "none",
+      stroke: held, "stroke-width": 1.6 }));
+    var t = svgEl("text", { x: mx - 8, y: my + 16, fill: held,
+      "font-size": "9", "font-family": "ui-monospace,Menlo,monospace",
+      opacity: dimmed ? 0.5 : 1 });
+    t.textContent = tag;
+    svg.appendChild(t);
+  }
+
+  function draw(){
+    svg.innerHTML = "";
+    var q = state.macroQuery;
+    var cableOpacity = q ? 0.15 : 0.92;
+
+    /* cables — the selected source's, always. Formula cables thicker. */
+    if (state.source) feedsOf(state.source).forEach(function(cb){
+      var a = jackAnchor(cb.col);
+      var b = pt(portEl[cb.col], "left");
+      if (!a) return;
+      var w = cb.kind === "formula" ? 3.4 : 2.2;
+      drawCable(a, b, cableColour(cb), w,
+        a.bundled ? cableOpacity * 0.45 : cableOpacity);
+    });
+
+    /* chains — full path only when the RETURN ROW is the selection */
+    if (state.source) RETURNS.forEach(function(rt){
+      if (rt.row !== state.source) return;
+      var m = RACK.find(function(x){ return x.key === rt.module; });
+      drawChain(rt.module, rt.n, q ? hexA(CAT[m.cat][0], 0.3) : CAT[m.cat][0]);
+    });
+
+    /* threads */
+    if (q){
+      var hits = [];
+      Object.keys(READ).forEach(function(letter){
+        READ[letter].refs.forEach(function(ref){
+          if (ref.macro !== q) return;
+          var owner = holdersOf(letter)[0];
+          if (owner){
+            drawThread(portEl[owner.col], q, letter + " " + ref.tag, false);
+            hits.push(letter + " (" + ref.tag + ")");
+          }
+        });
+      });
+      var mc = MACROS.find(function(m){ return m.roman === q; });
+      setStatus(hits.length
+        ? "<b>macro " + q + " “" + mc.name + "”</b> — referenced by formula " +
+          hits.join(", ") + " · of <b>1 formula read this session</b>; not a " +
+          "claim about the other 10 letters in this patch. Tap again to clear."
+        : "<b>macro " + q + " “" + mc.name + "”</b> — no reference among " +
+          "formulas read this session (1 of 11). Unread formulas may still " +
+          "use it; only a read can say.");
+    } else if (state.shareLetter){
+      var L = state.shareLetter, holders = holdersOf(L);
+      var srcs = {};
+      holders.forEach(function(p){ srcs[p.src] = true; });
+      setStatus("<b>" + holders.length + " cell" +
+        (holders.length === 1 ? "" : "s") + " share formula " + L + "</b>" +
+        " (across " + Object.keys(srcs).join(", ") + ") — identity rings, " +
+        (READ[L] ? "solid: content read — " + READ[L].words
+                 : "dashed: content unread — hold fires Matrix.readFormula()") +
+        ". <b>No line joins them</b>: nothing flows between two holders of " +
+        "one letter, so identity is never a line. Tap the jack again to clear.");
+      /* a read formula's threads still volunteer, per the tap grammar */
+      if (state.source) feedsOf(state.source).forEach(function(cb){
+        if (cb.kind !== "formula" || !READ[cb.brief]) return;
+        READ[cb.brief].refs.forEach(function(ref){
+          drawThread(portEl[cb.col], ref.macro, cb.brief + " " + ref.tag, false);
+        });
+      });
+    } else {
+      /* selected source's READ formulas volunteer their threads */
+      if (state.source) feedsOf(state.source).forEach(function(cb){
+        if (cb.kind !== "formula" || !READ[cb.brief]) return;
+        READ[cb.brief].refs.forEach(function(ref){
+          drawThread(portEl[cb.col], ref.macro, cb.brief + " " + ref.tag, false);
+        });
+      });
+    }
+
+    /* chip dressing */
+    MACROS.forEach(function(mc){
+      var held = CAT[mc.cat][1], rest = CAT[mc.cat][0];
+      var active = q === mc.roman;
+      chipEl[mc.roman].style.border =
+        (active ? "2px solid " + held : "1px solid " + rest);
+      chipEl[mc.roman].style.background =
+        active ? hexA(held, 0.16) : "var(--well)";
+    });
+  }
+
+  function render(){
+    buildSources();
+    dressRack();
+    if (!state.macroQuery && !state.shareLetter) defaultStatus();
+    requestAnimationFrame(draw);
+  }
+
+  render();
+  addEventListener("resize", draw);
+  setTimeout(draw, 60); /* fonts settle */
+}
+
+initPanel("panelS");
+})();
+</script>

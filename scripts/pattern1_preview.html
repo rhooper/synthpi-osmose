@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pattern 1 preview — fast taps</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px; background: #0a0a0c; color: #e8e8ec;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  h1 { font-size: 19px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 36px 0 4px; color: #f0f0f3; }
+  p.sub { font-size: 12px; color: #8a8a92; margin: 0 0 4px; max-width: 720px; line-height: 1.5; }
+  .assumption {
+    background: #241a10; border: 1px solid #4a3418; border-radius: 6px;
+    padding: 10px 14px; margin: 12px 0 20px; font-size: 12px; color: #e8c99a;
+    max-width: 720px; line-height: 1.6;
+  }
+  .assumption b { color: #f5d9a8; }
+  .roll { margin: 18px 0 6px; position: relative; height: 90px; }
+  .beat-grid {
+    position: absolute; inset: 0; display: flex;
+  }
+  .beat-cell {
+    flex: 1; border-left: 1px solid #232328; position: relative;
+  }
+  .beat-cell:first-child { border-left: none; }
+  .beat-label {
+    position: absolute; top: -18px; left: 2px; font-size: 10px; color: #55555c;
+    font-variant-numeric: tabular-nums;
+  }
+  .note {
+    position: absolute; top: 20px; height: 44px; border-radius: 4px;
+    background: linear-gradient(to right, #1a3a2e, #2f7a5a);
+    border: 1px solid #3fae7f;
+  }
+  .note .vlabel {
+    position: absolute; bottom: -20px; left: 0; right: 0; text-align: center;
+    font-size: 10px; color: #9fd9bd; font-variant-numeric: tabular-nums;
+  }
+  .note .tlabel {
+    position: absolute; top: 4px; left: 4px; font-size: 10px; color: #d5f5e5; font-weight: 600;
+  }
+  .rest {
+    position: absolute; top: 20px; height: 44px;
+    border: 1px dashed #333338; border-radius: 4px; background: #131316;
+  }
+  .ramp-note .vlabel { color: #f0d090; }
+  .ramp-note { background: linear-gradient(to right, #3a2a10, #8a6a20); border-color: #c99a3f; }
+  table.spec { border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  table.spec td, table.spec th { padding: 4px 12px 4px 0; text-align: left; color: #c8c8ce; }
+  table.spec th { color: #8a8a92; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Pattern 1: fast taps — preview before capture</h1>
+<p class="sub">Tempo 60 BPM (1 beat = 1.0s). C4 (note 60). 1/8 note on, 1/8 note rest, ×6 repeats.
+Two variants: velocity-only, then aftertouch-only. Green = note-on span, dashed = rest.
+Confirm this matches what you meant before I build the capture script.</p>
+
+<div class="assumption">
+  <b>Assumptions I made, flagged for correction:</b><br>
+  1. "Pressure 0&ndash;100% (not aftertouch) pressed over 1/16th note" &mdash; MIDI note-on velocity is a single
+  value at the trigger instant, it cannot literally ramp within one note-on. I read "pressed over 1/16th note"
+  as describing the physical gesture's SPEED (a fast attack), not a multi-message ramp &mdash; so each tap sends
+  ONE velocity value, chosen from a base of <b>80%</b> varying <b>&plusmn;20%</b> tap to tap (i.e. roughly
+  64&ndash;127 in MIDI terms). If you actually want a literal ramp of something ELSE (e.g. a fast series of
+  velocity-bearing re-triggers within the 1/16th note), tell me and I'll redo this.<br>
+  2. Variant 2 ("repeat with aftertouch 60&ndash;80%") — since aftertouch CAN be sent continuously, I built this
+  as a real ramp: each note's aftertouch rises from 60% to 80% smoothly across its 1/8-note-on span, velocity
+  held at a fixed neutral value (100) since the ask only mentioned varying aftertouch here.<br>
+  3. "Pressing deeper should slow down by 35% tempo" &mdash; read as: each tap's OWN depth (velocity in
+  Variant A, aftertouch peak in Variant B) scales that tap's note+rest duration, linearly from &times;1.0 at
+  the shallowest value in this test's own range up to &times;1.35 at the deepest. Applied to BOTH variants for
+  consistency, since "pressing deeper" isn't specific to one. Durations below are no longer uniform — each
+  tap is now its own length, timeline shown to scale.
+</div>
+
+<h2>Variant A — velocity taps (0&ndash;100%, base 80% &plusmn;20%, no aftertouch)</h2>
+<div class="roll" id="rollA"></div>
+
+<h2>Variant B — aftertouch ramp (60%&rarr;80% within each note, fixed velocity)</h2>
+<div class="roll" id="rollB"></div>
+
+<h2>Event list — Variant A</h2>
+<table class="spec" id="specA"><tr><th>t (s)</th><th>event</th><th>value</th></tr></table>
+
+<h2>Event list — Variant B</h2>
+<table class="spec" id="specB"><tr><th>t (s)</th><th>event</th><th>value</th></tr></table>
+
+<script>
+const BEAT_S = 1.0;       // 60 BPM
+const EIGHTH_S = BEAT_S / 2;
+const REPS = 6;
+const PX_PER_S = 90;
+const SLOWDOWN_MAX = 0.35;   // deepest press in this test's own range -> x1.35 duration
+
+function pxRange(t0, t1) { return [t0 * PX_PER_S, (t1 - t0) * PX_PER_S]; }
+
+function buildGrid(el, totalS) {
+  el.style.width = (totalS * PX_PER_S) + "px";
+  const grid = document.createElement("div");
+  grid.className = "beat-grid";
+  for (let b = 0; b < Math.ceil(totalS / BEAT_S); b++) {
+    const cell = document.createElement("div");
+    cell.className = "beat-cell";
+    cell.style.flex = "0 0 " + (BEAT_S * PX_PER_S) + "px";
+    const label = document.createElement("div");
+    label.className = "beat-label";
+    label.textContent = "beat " + (b + 1);
+    cell.appendChild(label);
+    grid.appendChild(cell);
+  }
+  el.appendChild(grid);
+}
+
+// Variant A: velocity varies +-20% around 80% base, alternating up/down for visibility.
+// depth = how far into this test's own [min,max] velocity range this tap sits (0=shallowest, 1=deepest).
+const velBase = 0.80, velVary = 0.20;
+const velMin = velBase - velVary, velMax = velBase + velVary;
+const velSeq = [0, 1, -1, 1, -1, 1].map((d, i) => i === 0 ? velBase : velBase + d * velVary);
+
+const rollA = document.getElementById("rollA");
+const specA = document.getElementById("specA");
+let tA = 0;
+const rowsA = [];
+for (let i = 0; i < REPS; i++) {
+  const vel = velSeq[i];
+  const depth = (vel - velMin) / (velMax - velMin);
+  const scale = 1 + depth * SLOWDOWN_MAX;
+  const noteDur = EIGHTH_S * scale, restDur = EIGHTH_S * scale;
+  const t0 = tA, t1 = t0 + noteDur;
+  rowsA.push({t0, t1, vel, scale});
+  tA = t1 + restDur;
+}
+buildGrid(rollA, tA);
+for (const r of rowsA) {
+  const [x, w] = pxRange(r.t0, r.t1);
+  const div = document.createElement("div");
+  div.className = "note";
+  div.style.left = x + "px"; div.style.width = w + "px";
+  div.innerHTML = `<span class="tlabel">C4</span><span class="vlabel">vel ${Math.round(r.vel*100)}% &middot; &times;${r.scale.toFixed(2)}</span>`;
+  rollA.appendChild(div);
+  specA.innerHTML += `<tr><td>${r.t0.toFixed(3)}</td><td>note_on C4</td><td>velocity ${Math.round(r.vel*127)} (${Math.round(r.vel*100)}%) &mdash; duration &times;${r.scale.toFixed(2)}</td></tr>`;
+  specA.innerHTML += `<tr><td>${r.t1.toFixed(3)}</td><td>note_off</td><td>&mdash;</td></tr>`;
+}
+
+// Variant B: aftertouch ramps 60->80% within each note-on span, fixed velocity.
+// depth = aftertouch PEAK (80%) position within this test's own [60%,80%] range — every
+// tap uses the same ramp, so depth (and thus scale) is the same tap to tap here.
+const atMin = 0.60, atMax = 0.80;
+const atDepth = (atMax - atMin) / (atMax - atMin); // peak always reaches atMax -> depth 1
+const atScale = 1 + atDepth * SLOWDOWN_MAX;
+
+const rollB = document.getElementById("rollB");
+const specB = document.getElementById("specB");
+let tB = 0;
+const rowsB = [];
+for (let i = 0; i < REPS; i++) {
+  const noteDur = EIGHTH_S * atScale, restDur = EIGHTH_S * atScale;
+  const t0 = tB, t1 = t0 + noteDur;
+  rowsB.push({t0, t1});
+  tB = t1 + restDur;
+}
+buildGrid(rollB, tB);
+for (const r of rowsB) {
+  const [x, w] = pxRange(r.t0, r.t1);
+  const div = document.createElement("div");
+  div.className = "note ramp-note";
+  div.style.left = x + "px"; div.style.width = w + "px";
+  div.innerHTML = `<span class="tlabel">C4</span><span class="vlabel">AT 60%&rarr;80% &middot; &times;${atScale.toFixed(2)}</span>`;
+  rollB.appendChild(div);
+  specB.innerHTML += `<tr><td>${r.t0.toFixed(3)}</td><td>note_on C4</td><td>velocity 100 (fixed, ~79%)</td></tr>`;
+  specB.innerHTML += `<tr><td>${r.t0.toFixed(3)}&ndash;${r.t1.toFixed(3)}</td><td>aftertouch ramp</td><td>60% &rarr; 80% (~76&rarr;102) &mdash; duration &times;${atScale.toFixed(2)}</td></tr>`;
+  specB.innerHTML += `<tr><td>${r.t1.toFixed(3)}</td><td>note_off</td><td>&mdash;</td></tr>`;
+}
+</script>
+</body>
+</html>

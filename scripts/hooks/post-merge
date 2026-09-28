@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# post-merge — the same bump as post-commit, for the one commit that hook
+# never sees.
+#
+#   scripts/install_hooks.sh      # links this beside post-commit
+#
+# `git merge` makes a merge commit WITHOUT running post-commit: git runs that
+# hook from `git commit` alone, and a clean merge runs THIS one instead. (A
+# conflicted merge is finished by `git commit`, which does run post-commit —
+# and post-commit's exact-match guard is what stops the pair tagging twice.)
+#
+# Found 2026-09-24, merging blocks-polish into main: the merge commit landed
+# untagged, while `version.py`'s `commit_changes` had judged a merge by its
+# FIRST PARENT since 2026-08-05 — the deciding was built and the trigger never
+# was. v2.19.0 was cut by hand that day; this is what makes the next one
+# automatic.
+#
+# ONE ACCOUNT, NOT TWO. This execs the TRACKED post-commit rather than
+# restating its guards, so "main only", "already tagged is not a failure" and
+# "every exit is 0" hold here by construction. git passes one argument —
+# whether the merge was a squash — which post-commit ignores. A fast-forward
+# runs this too, and tags the commit main moved to: the branch's own commits
+# were never tagged (the guard is main-only), so the landing is what gets the
+# number, as it would with a merge commit.
+
+set -u
+
+root=$(git rev-parse --show-toplevel)
+exec "$root/scripts/hooks/post-commit"

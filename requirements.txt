@@ -1,0 +1,48 @@
+# The Qt binding. aarch64 and x86_64 only — there has never been an armhf
+# wheel — so on 32-bit Raspberry Pi OS this line simply cannot be satisfied and
+# deploy/pi/install.sh falls back to Debian's PySide2 (Qt 5) instead.
+#
+# READ OFF THE INSTALLED WHEEL, 2026-08-05: `manylinux_2_39_aarch64`. The note
+# that stood here claimed 2.31 and called the 2.39 before it wrong; it was the
+# correction that was wrong. `pyside6_essentials-6.11.1.dist-info/WHEEL` on the
+# Pi is the source, and a platform tag is a thing to read rather than argue
+# about. Trixie is glibc 2.41, so this is satisfied with room.
+PySide6-Essentials
+# PySide6-Addons (Qt Quick 3D) was here 2026-08-05 to 2026-09-25, for the two
+# 3D screensaver pieces; both went together. `scripts/probe_quick3d.py`
+# is the one thing left that imports it, and says so.
+mido
+python-rtmidi
+pyserial
+pyyaml
+sqlalchemy>=2.0
+# Pure Python, as are Mako and MarkupSafe beneath it. Verified on the Pi:
+# alembic 1.16.5 comes off piwheels as py3-none-any, so this is nothing like
+# PySide6's position of having no armhf build at all.
+alembic>=1.13
+# scripts/osmosectl.py's CLI, since 2026-08-05 — pure Python,
+# py3-none-any, no armhf problem. THIS IS A DELIBERATE BREAK from the
+# property CLAUDE.md and docs/superpowers/specs/archive/2026-08-05-control-socket-
+# design.md both stated: "one script, stdlib only, so it runs on a Mac with
+# no virtualenv." The owner's own words when asked, given the trade-off
+# explicitly: "a virtualenv is always desirable for running things." Traded
+# zsh completion (click ships it) and correct no-args/usage behaviour for
+# the zero-setup property. osmosectl.py now needs this project's own .venv
+# active, same as everything else here — it is no longer the one exception.
+click>=8.1
+# ...and the `tools` extra in pyproject.toml: tests/test_packaging.py keeps
+# this file equal to `dependencies` plus `tools`.
+numpy
+sounddevice
+# Back the Pi-side audio-capture scripts (scripts/
+# capture_pressure_recovery.py and its sweep): mido drives the MIDI side,
+# sounddevice/PortAudio reads from the Focusrite Scarlett 2i4 USB interface.
+# sounddevice ALSO needs the SYSTEM PortAudio library, which this file
+# cannot supply — `libportaudio2` via apt on the Pi (see
+# docs/superpowers/specs/2026-08-12-audio-capture-probe-design.md §2). The
+# import succeeds without it; the first actual use raises `OSError:
+# PortAudio library not found`. That's a deploy/pi/install.sh line, not a
+# pip one, and is not added here.
+Pillow
+# Mac-side spectrogram/waveform image generation off the audio-capture
+# corpus (scripts/gen_spectrograms.py).

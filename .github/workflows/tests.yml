@@ -1,0 +1,87 @@
+# The suite, on every push to main and every pull request.
+#
+# Everything the gate needs is inside pytest already — ruff via
+# tests/test_lint.py, the trap join via tests/test_traps.py, the doc paths via
+# tests/test_doc_paths.py, the wheel via tests/test_packaging.py — so the job
+# is: a host that can run PySide6 offscreen with the fonts the fixture pins,
+# then `pytest`. What the runner has to supply, and why, is read off
+# tests/conftest.py and tests/surface.py:
+#
+#   Python 3.14          pyproject.toml's floor is load-bearing (PEP 649).
+#   fetch-depth: 0       osmose/version.py runs `git describe --tags`; a
+#                        shallow checkout has no tags and reports a bare hash.
+#   libegl1 & friends    PySide6's QPA plugin links them even for `offscreen`;
+#                        ubuntu-latest ships none of them.
+#   fonts-dejavu-*       tests/surface.py pins DejaVu Sans, Sans Mono and Sans
+#                        Condensed by name; Condensed is in `-extra`. A missing
+#                        face is substituted silently and every width test
+#                        moves, so `fc-list` is checked before the suite runs.
+#   nodejs               tests/test_elk_bridge.py shells out to `node` with no
+#                        skip; the block diagrams are laid out by elkjs.
+#   XDG_RUNTIME_DIR      unset on runners; Qt's warning about it is a loud
+#                        message, and tests/surface.py fails a test on any loud
+#                        Qt message it does not know.
+#   .[dev,tools]         dev is pytest, xdist, randomly, ruff, build; tools is
+#                        click, which tests/test_osmosectl.py loads by path.
+#                        Without `dev`, tests/test_lint.py SKIPS ruff silently —
+#                        the explicit `ruff check` step is what makes the lint
+#                        visible regardless.
+#   -m "not slow"        the `slow` mark is the opt-in 609-preset sweep and
+#                        `addopts` does not deselect it.
+#
+# The first run on a new runner image is where a host Qt warning shows up as
+# an innocent-looking test failure: the assertion prints every message it
+# counted, and the fix is to install what silences it or, for pure host
+# noise, to extend BENIGN in tests/surface.py with the substring and a comment
+# naming the host.
+
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      QT_QPA_PLATFORM: offscreen
+      XDG_RUNTIME_DIR: /tmp/xdg-runtime
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Host libraries, the pinned fonts, node
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon-x11-0 \
+              libdbus-1-3 fonts-dejavu-core fonts-dejavu-extra nodejs
+          mkdir -m 700 -p "$XDG_RUNTIME_DIR"
+          fc-list : family | grep -i "dejavu sans condensed"
+          node --version
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev,tools]'
+
+      - name: Lint
+        run: ruff check osmose/ scripts/ tests/
+
+      - name: Test
+        run: pytest -q -m "not slow"

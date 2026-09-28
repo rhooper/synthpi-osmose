@@ -1,0 +1,817 @@
+<title>Modular matrix editor — visual sketch</title>
+<style>
+  :root{
+    --chassis:#090705; --well:#191512; --welledge:#2D2824;
+    --ink:#EEE6E0; --inkdim:#99908A; --inkfaint:#5A5450; --inkbright:#FFFFFF;
+    --coral:#FF7F66; --edited:#F99014;
+    --level:#9E874A; --level-h:#D9A600;
+    --mix:#8980B9; --mix-h:#B097FF;
+    --filter:#66976B; --filter-h:#57CA6A;
+    --tone:#6D89BD; --tone-h:#71ABFF;
+    --time:#5092B4; --time-h:#00BDFF;
+    --glass:#8FA6B8;
+    --formula-g:#678BBC; --formula-g-h:#61AFFF;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#050403;color:var(--inkdim);
+    font-family:'Arial Narrow','Helvetica Neue Condensed','Liberation Sans Narrow',Arial,sans-serif;}
+  .doc{max-width:1360px;margin:0 auto;padding:36px 20px 80px;}
+  h1{color:var(--ink);font-size:26px;font-weight:700;letter-spacing:.5px;margin:0 0 6px;}
+  .sub{color:var(--inkdim);font-size:14px;margin:0 0 28px;max-width:900px;line-height:1.5;}
+  .sub b{color:var(--ink);}
+  h2{color:var(--ink);font-size:15px;letter-spacing:1.5px;text-transform:uppercase;
+     margin:44px 0 4px;border-left:3px solid var(--coral);padding-left:10px;}
+  p.lede{color:var(--inkdim);font-size:13px;line-height:1.6;max-width:960px;margin:0 0 16px 13px;}
+  p.lede b{color:var(--ink);}
+  code{background:var(--well);color:#B9D6C4;padding:1px 5px;border-radius:3px;font-size:12px;}
+
+  /* ── the legend strip ─────────────────────────────────────────── */
+  .legend{display:flex;flex-wrap:wrap;gap:18px;background:var(--well);
+    border:1px solid var(--welledge);border-radius:8px;padding:14px 18px;margin:0 0 30px 13px;
+    max-width:1280px;}
+  .legend .item{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--inkdim);}
+  .legend .sw{width:13px;height:13px;border-radius:3px;flex:none;}
+  .legend .ln{width:20px;height:0;border-top:3px solid;flex:none;}
+  .legend .dot{width:13px;height:13px;border-radius:50%;flex:none;}
+
+  /* ── panel scaffold: the literal 1280x400 the app draws ──────────── */
+  .scroller{overflow-x:auto;margin:0 0 6px 0;padding-bottom:6px;}
+  .panel{width:1280px;height:400px;background:var(--chassis);
+    border:1px solid var(--welledge);border-radius:8px;position:relative;overflow:hidden;
+    box-shadow:0 24px 60px rgba(0,0,0,.55);flex:none;}
+  .hdr{height:52px;display:flex;align-items:center;padding:0 16px;gap:14px;
+    border-bottom:1px solid var(--welledge);}
+  .wordmark{font-size:19px;font-weight:700;letter-spacing:1.5px;color:var(--ink);}
+  .presetinfo{font-size:11px;color:var(--inkfaint);white-space:nowrap;}
+  .tabs{display:flex;gap:5px;margin-left:16px;}
+  .tab{padding:6px 13px;font-size:12px;letter-spacing:.6px;border-radius:4px;
+    color:var(--inkdim);border:1px solid transparent;}
+  .tab.active{background:rgba(255,127,102,.13);color:var(--ink);
+    border-color:rgba(255,127,102,.45);}
+  .hdr .btns{margin-left:auto;display:flex;gap:7px;}
+  .hbtn{padding:6px 12px;font-size:11px;letter-spacing:.4px;border:1px solid var(--welledge);
+    border-radius:4px;color:var(--inkdim);white-space:nowrap;}
+  .hbtn.x{color:var(--ink);padding:6px 11px;}
+  .body-area{position:relative;width:1280px;height:348px;}
+  .graph{position:absolute;inset:0;width:1280px;height:348px;
+    font-family:'Arial Narrow','Helvetica Neue Condensed',Arial,sans-serif;}
+  .modlabel{font-size:11px;fill:var(--ink);letter-spacing:.3px;font-weight:700;}
+  .portlabel{font-size:9px;fill:var(--inkdim);}
+  .portnum{font-size:8px;fill:var(--ink);font-weight:700;}
+  .srclabel{font-size:12px;fill:var(--ink);}
+  .collabel{font-size:10px;fill:var(--inkfaint);letter-spacing:1.5px;}
+
+  .colcap{position:absolute;font-size:10px;letter-spacing:2px;color:var(--inkfaint);
+    text-transform:uppercase;}
+
+  /* the tap-target ripple mark used in states 2/3 */
+  .tapmark{position:absolute;pointer-events:none;}
+  .tapmark .ring{position:absolute;border:2px solid var(--coral);border-radius:50%;
+    opacity:.8;}
+  .tapmark .lbl{position:absolute;font-size:10px;letter-spacing:1px;color:var(--coral);
+    font-weight:700;white-space:nowrap;background:rgba(9,7,5,.85);padding:1px 5px;
+    border-radius:3px;}
+
+  /* the module-attached value picker (state 3) */
+  .portface{position:absolute;background:var(--well);border:1px solid var(--edited);
+    border-radius:6px;padding:8px 10px;width:250px;box-shadow:0 8px 22px rgba(0,0,0,.5);}
+  .pf-head{font-size:11px;color:var(--ink);font-weight:700;margin-bottom:6px;}
+  .pf-head .sub{display:inline;font-size:10px;color:var(--inkfaint);margin:0;}
+  .pf-row{display:flex;align-items:center;gap:4px;margin-bottom:4px;}
+  .pf-cat{font-size:8px;color:var(--inkfaint);letter-spacing:.5px;width:52px;flex:none;}
+  .chip{display:inline-flex;align-items:center;justify-content:center;min-width:20px;
+    height:18px;border-radius:3px;font-size:9px;font-weight:700;padding:0 4px;}
+  .chip.clear{background:var(--well);border:1px solid var(--inkfaint);color:var(--inkfaint);}
+  .chip.axis{background:rgba(80,146,180,.28);color:var(--time-h);}
+  .chip.constant{background:rgba(158,135,74,.30);color:var(--level-h);}
+  .chip.constant.sel{outline:2px solid var(--edited);outline-offset:1px;}
+  .chip.fraction{background:rgba(137,128,185,.30);color:var(--mix-h);}
+  .chip.formula{background:rgba(103,139,188,.32);color:var(--formula-g-h);}
+  .pf-foot{display:flex;gap:6px;margin-top:6px;justify-content:flex-end;}
+  .pf-btn{font-size:9px;padding:4px 9px;border:1px solid var(--welledge);border-radius:3px;
+    color:var(--inkdim);}
+
+  /* between-panel gesture captions */
+  .gesture{display:flex;align-items:center;gap:14px;max-width:1280px;margin:14px 0 22px 13px;}
+  .gesture .arrow{font-size:22px;color:var(--coral);flex:none;}
+  .gesture .txt{font-size:12.5px;line-height:1.55;color:var(--inkdim);}
+  .gesture .txt b{color:var(--ink);}
+  .gesture .txt code{font-size:11px;}
+
+  /* the formula-face comparison panel */
+  .split{display:flex;height:100%;}
+  .half{width:640px;height:348px;position:relative;padding:22px 26px;}
+  .half + .half{border-left:1px solid var(--welledge);}
+  .half h3{margin:0 0 4px;font-size:12px;letter-spacing:1.5px;color:var(--inkdim);
+    text-transform:uppercase;}
+  .half .cellname{font-size:16px;color:var(--ink);font-weight:700;margin-bottom:14px;}
+  .half .cellname .from{color:var(--inkfaint);font-weight:400;font-size:12px;}
+
+  /* ordinary picker, left half */
+  .ordrow{display:flex;align-items:center;gap:6px;margin-bottom:10px;}
+  .ordcat{width:70px;font-size:10px;color:var(--inkfaint);letter-spacing:.5px;flex:none;}
+  .ordchip{display:inline-flex;align-items:center;justify-content:center;width:34px;
+    height:30px;border-radius:4px;font-size:12px;font-weight:700;}
+  .ordfoot{position:absolute;bottom:22px;left:26px;right:26px;display:flex;
+    justify-content:flex-end;gap:8px;}
+  .ordbtn{font-size:11px;padding:8px 16px;border:1px solid var(--welledge);border-radius:4px;
+    color:var(--inkdim);}
+
+  /* formula face, right half */
+  .fbadge{width:52px;height:52px;border-radius:10px;display:flex;align-items:center;
+    justify-content:center;font-size:28px;font-weight:700;color:#0a0a08;
+    background:var(--formula-g-h);float:left;margin-right:16px;}
+  .fop{font-size:14px;color:var(--ink);margin:2px 0 2px;}
+  .fop .sm{color:var(--inkfaint);font-size:11px;}
+  .fbank{font-size:10px;color:var(--inkfaint);letter-spacing:.5px;}
+  .faxes{clear:both;margin-top:18px;border-top:1px solid var(--welledge);padding-top:12px;}
+  .faxis{display:flex;align-items:baseline;gap:10px;font-size:12px;margin-bottom:7px;}
+  .faxis .ax{width:26px;color:var(--formula-g-h);font-weight:700;flex:none;}
+  .faxis .macro{color:var(--ink);}
+  .faxis .off{color:var(--inkfaint);font-style:italic;}
+  .fblend{font-size:11px;color:var(--inkdim);margin-top:8px;}
+  .readonly-badge{position:absolute;top:22px;right:26px;font-size:9px;letter-spacing:1px;
+    color:var(--inkfaint);border:1px solid var(--welledge);border-radius:3px;padding:3px 8px;}
+  .fclose{position:absolute;bottom:22px;right:26px;font-size:11px;padding:8px 20px;
+    border:1px solid var(--welledge);border-radius:4px;color:var(--ink);}
+  .nope{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    font-size:11px;color:var(--inkfaint);text-align:center;line-height:1.5;width:1px;}
+
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--welledge);
+    font-size:11.5px;color:var(--inkfaint);line-height:1.7;max-width:1000px;}
+  footer b{color:var(--inkdim);}
+  footer code{font-size:10.5px;}
+</style>
+
+<!-- shared filter defs, referenced by id from every graph svg below -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="modGlow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="3.2" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+</svg>
+
+<div class="doc">
+
+  <h1>A modular-synth analogue of the matrix editor — visual sketch</h1>
+  <p class="sub">Read against <b>docs/superpowers/specs/2026-08-05-modular-matrix-editor-design.md</b>,
+    the design document this sketch illustrates: 17 destination modules built off
+    <code>haken.MATRIX_COLUMNS</code>' own naming families (§3.1), 17 source
+    modules named straight off <code>haken.MATRIX_ROWS</code> — the same table
+    <code>patch_points.help_entries()</code> already surfaces — tap-source-then-tap-destination
+    in place of a drag (§3.2), the identical value picker reused rather than rebuilt (§3.3), and
+    a read-only formula face (§3.4). Every panel below is drawn at the panel's own
+    <b>1280×400</b>, the size <code>scripts/render_ui.py --points --select 13,28</code>
+    renders the existing grid editor at — this is a different READING of the same
+    <code>Matrix.points</code> model, not a different instrument.</p>
+
+  <div class="legend">
+    <div class="item"><span class="sw" style="background:var(--level)"></span> Master — <code>level</code></div>
+    <div class="item"><span class="sw" style="background:var(--mix)"></span> Effects (Conv/Recirc) — <code>mix</code></div>
+    <div class="item"><span class="sw" style="background:var(--filter)"></span> Osc/Filter — <code>filter</code></div>
+    <div class="item"><span class="sw" style="background:var(--tone)"></span> Bank A/B/C — <code>tone</code></div>
+    <div class="item"><span class="sw" style="background:var(--time)"></span> Shape Gen — <code>time</code></div>
+    <div class="item"><span class="dot" style="background:var(--glass);opacity:.55"></span> Source (glass, uncoloured — MoleculeSaver's own rule)</div>
+    <div class="item"><span class="ln" style="border-color:var(--time)"></span> cable: axis</div>
+    <div class="item"><span class="ln" style="border-color:var(--level)"></span> cable: constant</div>
+    <div class="item"><span class="ln" style="border-color:var(--mix)"></span> cable: fraction</div>
+    <div class="item"><span class="ln" style="border-color:var(--formula-g)"></span> cable: formula</div>
+    <div class="item"><span class="ln" style="border-color:var(--edited);border-top-style:dashed"></span> cable: unconfirmed edit (<code>Theme.edited</code>)</div>
+    <div class="item"><span class="ln" style="border-color:var(--coral)"></span> selection (coral)</div>
+  </div>
+
+  <h2>1 — the module graph (state 1: nothing selected)</h2>
+  <p class="lede">Only the rows and columns this <i>invented example patch</i> actually
+    uses are drawn — 7 of 17 source modules, 8 of 17 destination modules, 8 patch points —
+    exactly as §4 specifies ("not all seventeen — the ones this preset's cells
+    actually reach"). Source names (<code>OscFil1</code>, <code>Direct1</code>, …) are
+    Haken's own wire words, transcribed in <code>haken.MATRIX_ROWS</code>;
+    destination module names (<code>Osc/Filter 2</code>, <code>Bank B</code>, …) are
+    this spec's own §3.1 grouping of <code>haken.MATRIX_COLUMNS</code> — two
+    different addresses for what is, physically, the same circuit's output and
+    input. Bank modules show their 8 ports as two rows of four, flagging §6's
+    open question about whether that needs its own sub-grouping for the 28px
+    finger minimum.</p>
+
+  <div class="scroller"><div class="panel">
+    <div class="hdr">
+      <div class="wordmark">OSMOSE</div>
+      <div class="presetinfo">bank 33 &nbsp;·&nbsp; preset 120</div>
+      <div class="tabs">
+        <div class="tab">PRESET</div><div class="tab">MATRIX</div>
+        <div class="tab active">MODULES</div><div class="tab">CONFIG</div>
+      </div>
+      <div class="btns">
+        <div class="hbtn">HELP</div><div class="hbtn">RESET <span style="color:var(--inkfaint)">as stored</span></div>
+        <div class="hbtn x">✕</div>
+      </div>
+    </div>
+    <div class="body-area">
+      <div class="colcap" style="left:20px;top:8px;">SOURCE</div>
+      <div class="colcap" style="left:300px;top:8px;">DESTINATION MODULES</div>
+      <svg class="graph" viewBox="0 0 1280 348">
+<g opacity="1.0">
+<rect x="300" y="26" width="190" height="46" rx="6" fill="#9E874A" fill-opacity="0.16" stroke="#9E874A" stroke-width="1.5"/>
+<text x="395.0" y="39" text-anchor="middle" class="modlabel">MASTER</text>
+<circle cx="315" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="315" y="74" text-anchor="middle" class="portlabel">SL</text>
+<circle cx="352" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="352" y="74" text-anchor="middle" class="portlabel">SR</text>
+<circle cx="389" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="389" y="74" text-anchor="middle" class="portlabel">SM</text>
+<circle cx="426" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="426" y="74" text-anchor="middle" class="portlabel">L</text>
+<circle cx="463" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="463" y="74" text-anchor="middle" class="portlabel">R</text>
+</g>
+<g opacity="1.0">
+<rect x="512" y="26" width="100" height="46" rx="6" fill="#8980B9" fill-opacity="0.16" stroke="#8980B9" stroke-width="1.5"/>
+<text x="562.0" y="39" text-anchor="middle" class="modlabel">CONV 1</text>
+<circle cx="527" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="527" y="74" text-anchor="middle" class="portlabel">In</text>
+<circle cx="577" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="577" y="74" text-anchor="middle" class="portlabel">Mix</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5"/>
+<text x="375.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 2</text>
+<circle cx="316" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="316" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="375" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="375" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="434" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="434" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="474" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5"/>
+<text x="549.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 4</text>
+<circle cx="490" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="490" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="549" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="549" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="608" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="608" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="648" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5"/>
+<text x="723.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 5</text>
+<circle cx="664" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="664" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="723" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="723" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="782" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="782" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="364.0" y="183" text-anchor="middle" class="modlabel">BANK B</text>
+<circle cx="312" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="336" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="360" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="384" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="312" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="336" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="360" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="384" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="452" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="516.0" y="183" text-anchor="middle" class="modlabel">BANK C</text>
+<circle cx="464" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="488" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="512" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="536" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="464" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="488" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="512" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="536" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="258" width="100" height="46" rx="6" fill="#5092B4" fill-opacity="0.16" stroke="#5092B4" stroke-width="1.5"/>
+<text x="350.0" y="271" text-anchor="middle" class="modlabel">SHAPE GEN 1</text>
+<circle cx="315" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="315" y="306" text-anchor="middle" class="portlabel">F</text>
+<circle cx="365" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="365" y="306" text-anchor="middle" class="portlabel">T</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="30" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="34" class="srclabel">Noise</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="64" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="68" class="srclabel">OscFil1</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="98" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="102" class="srclabel">OscFil2</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="132" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="136" class="srclabel">OscFil3</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="166" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="170" class="srclabel">BankA</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="200" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="204" class="srclabel">Direct1</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="234" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="238" class="srclabel">Multiply</text>
+</g>
+<path d="M 139,30 C 268.15,30 296.85,58 426,58" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,64 C 245.2,64 268.8,128 375,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,98 C 375.25,98 427.75,128 664,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,132 C 238.45,132 260.55,200 360,200" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,166 C 218.2,166 235.8,290 315,290" fill="none" stroke="#8980B9" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,200 C 350.05,200 396.95,128 608,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,234 C 285.25,234 317.75,200 464,200" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,200 C 336.1,200 379.9,58 577,58" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </div></div>
+
+  <div class="gesture">
+    <div class="arrow">①→②</div>
+    <div class="txt"><b>Tap the source hub "Direct1".</b> Not a drag: the panel is
+      rotated 270° in hardware (<code>DragHandler.translation</code> is scene-space
+      and useless here), and a cable-drag wants both ends comfortably sized
+      <i>throughout</i> the gesture on a 1280×400 panel — the same reasoning that
+      already ruled a drag out for the grid itself (§3.2). A single static tap
+      target beats hit-testing a moving endpoint at 60fps on this board.</div>
+  </div>
+
+  <h2>2 — state 2: source tapped, valid destinations lit</h2>
+  <p class="lede">Direct1 gets the coral selection ring. Every other source, and
+    every cable Direct1 does <i>not</i> touch, dims to the molecule saver's own
+    muted-bond opacity — <code>0.10</code> — so attention narrows without the
+    rest of the picture disappearing (§3.2, quoting <code>MoleculeSaver.qml</code>'s
+    <code>project()</code>). Every destination module keeps its glow: the matrix
+    is a full 17×61 crosspoint, so all of them — not just the two Direct1
+    already feeds — are valid next taps.</p>
+
+  <div class="scroller"><div class="panel">
+    <div class="hdr">
+      <div class="wordmark">OSMOSE</div>
+      <div class="presetinfo">bank 33 &nbsp;·&nbsp; preset 120</div>
+      <div class="tabs">
+        <div class="tab">PRESET</div><div class="tab">MATRIX</div>
+        <div class="tab active">MODULES</div><div class="tab">CONFIG</div>
+      </div>
+      <div class="btns">
+        <div class="hbtn">HELP</div><div class="hbtn">RESET <span style="color:var(--inkfaint)">as stored</span></div>
+        <div class="hbtn x">✕</div>
+      </div>
+    </div>
+    <div class="body-area">
+      <div class="colcap" style="left:20px;top:8px;">SOURCE</div>
+      <div class="colcap" style="left:300px;top:8px;">DESTINATION MODULES — all valid</div>
+      <svg class="graph" viewBox="0 0 1280 348">
+<g opacity="1.0">
+<rect x="300" y="26" width="190" height="46" rx="6" fill="#9E874A" fill-opacity="0.16" stroke="#9E874A" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="395.0" y="39" text-anchor="middle" class="modlabel">MASTER</text>
+<circle cx="315" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="315" y="74" text-anchor="middle" class="portlabel">SL</text>
+<circle cx="352" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="352" y="74" text-anchor="middle" class="portlabel">SR</text>
+<circle cx="389" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="389" y="74" text-anchor="middle" class="portlabel">SM</text>
+<circle cx="426" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="426" y="74" text-anchor="middle" class="portlabel">L</text>
+<circle cx="463" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="463" y="74" text-anchor="middle" class="portlabel">R</text>
+</g>
+<g opacity="1.0">
+<rect x="512" y="26" width="100" height="46" rx="6" fill="#8980B9" fill-opacity="0.16" stroke="#8980B9" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="562.0" y="39" text-anchor="middle" class="modlabel">CONV 1</text>
+<circle cx="527" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="527" y="74" text-anchor="middle" class="portlabel">In</text>
+<circle cx="577" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="577" y="74" text-anchor="middle" class="portlabel">Mix</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="375.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 2</text>
+<circle cx="316" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="316" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="375" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="375" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="434" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="434" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="474" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="549.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 4</text>
+<circle cx="490" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="490" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="549" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="549" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="608" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="608" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="648" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="723.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 5</text>
+<circle cx="664" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="664" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="723" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="723" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="782" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="782" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="364.0" y="183" text-anchor="middle" class="modlabel">BANK B</text>
+<circle cx="312" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="336" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="360" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="384" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="312" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="336" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="360" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="384" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="452" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="516.0" y="183" text-anchor="middle" class="modlabel">BANK C</text>
+<circle cx="464" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="488" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="512" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="536" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="464" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="488" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="512" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="536" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="258" width="100" height="46" rx="6" fill="#5092B4" fill-opacity="0.16" stroke="#5092B4" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="350.0" y="271" text-anchor="middle" class="modlabel">SHAPE GEN 1</text>
+<circle cx="315" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="315" y="306" text-anchor="middle" class="portlabel">F</text>
+<circle cx="365" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="365" y="306" text-anchor="middle" class="portlabel">T</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="30" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="34" class="srclabel">Noise</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="64" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="68" class="srclabel">OscFil1</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="98" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="102" class="srclabel">OscFil2</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="132" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="136" class="srclabel">OscFil3</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="166" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="170" class="srclabel">BankA</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="200" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<circle cx="130" cy="200" r="12" fill="none" stroke="#FF7F66" stroke-width="2.5"/>
+<text x="150" y="204" class="srclabel" style="font-weight:700">Direct1</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="234" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="238" class="srclabel">Multiply</text>
+</g>
+<path d="M 139,30 C 268.15,30 296.85,58 426,58" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,64 C 245.2,64 268.8,128 375,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,98 C 375.25,98 427.75,128 664,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,132 C 238.45,132 260.55,200 360,200" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,166 C 218.2,166 235.8,290 315,290" fill="none" stroke="#8980B9" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,200 C 350.05,200 396.95,128 608,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,234 C 285.25,234 317.75,200 464,200" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,200 C 336.1,200 379.9,58 577,58" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+      </svg>
+      <div class="tapmark" style="left:110px;top:180px;">
+        <div class="ring" style="width:40px;height:40px;left:0;top:0;"></div>
+        <div class="lbl" style="left:96px;top:6px;">TAP</div>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="gesture">
+    <div class="arrow">②→③</div>
+    <div class="txt"><b>Tap the destination module "Osc/Filter 5"</b> — a 3-port
+      module (In / F / B), so this drills to its face rather than committing
+      directly (§3.2 step 2; a 1-port module like Convolution 1 would commit at
+      once). <b>Then tap the empty "F" (Frequency) port</b> — it commits
+      constant <code>1</code> as a starting value and opens the picker
+      immediately, exactly as an empty grid cell does today: "the cell IS the
+      control: tap opens the picker whatever it holds."</div>
+  </div>
+
+  <h2>3 — state 3: connection made, value picker open</h2>
+  <p class="lede">The new cable is drawn in <code>Theme.edited</code> orange and
+    dashed — the identical mark the grid uses for any unconfirmed write
+    (<code>CellIntent.claims</code>, "AN UNCONFIRMED EDIT MUST BE DRAWN") — because
+    per §3.5 this view reads and writes through the grid's own model and must
+    not invent a second "pending" idea. The attached palette is
+    <code>Matrix.palette</code>'s same six value classes (§3.3 option (b): "the
+    palette living ON the module reads as 'this connection has a knob'"),
+    just laid out at the module's own 250px face instead of the grid's full
+    12×8 window.</p>
+
+  <div class="scroller"><div class="panel">
+    <div class="hdr">
+      <div class="wordmark">OSMOSE</div>
+      <div class="presetinfo">bank 33 &nbsp;·&nbsp; preset 120</div>
+      <div class="tabs">
+        <div class="tab">PRESET</div><div class="tab">MATRIX</div>
+        <div class="tab active">MODULES</div><div class="tab">CONFIG</div>
+      </div>
+      <div class="btns">
+        <div class="hbtn">HELP</div><div class="hbtn">RESET <span style="color:var(--edited)">1 changed</span></div>
+        <div class="hbtn x">✕</div>
+      </div>
+    </div>
+    <div class="body-area">
+      <svg class="graph" viewBox="0 0 1280 348">
+<g opacity="1.0">
+<rect x="300" y="26" width="190" height="46" rx="6" fill="#9E874A" fill-opacity="0.16" stroke="#9E874A" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="395.0" y="39" text-anchor="middle" class="modlabel">MASTER</text>
+<circle cx="315" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="315" y="74" text-anchor="middle" class="portlabel">SL</text>
+<circle cx="352" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="352" y="74" text-anchor="middle" class="portlabel">SR</text>
+<circle cx="389" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="389" y="74" text-anchor="middle" class="portlabel">SM</text>
+<circle cx="426" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="426" y="74" text-anchor="middle" class="portlabel">L</text>
+<circle cx="463" cy="58" r="4.5" fill="#191512" stroke="#9E874A" stroke-width="1.5"/>
+<text x="463" y="74" text-anchor="middle" class="portlabel">R</text>
+</g>
+<g opacity="1.0">
+<rect x="512" y="26" width="100" height="46" rx="6" fill="#8980B9" fill-opacity="0.16" stroke="#8980B9" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="562.0" y="39" text-anchor="middle" class="modlabel">CONV 1</text>
+<circle cx="527" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="527" y="74" text-anchor="middle" class="portlabel">In</text>
+<circle cx="577" cy="58" r="4.5" fill="#191512" stroke="#8980B9" stroke-width="1.5"/>
+<text x="577" y="74" text-anchor="middle" class="portlabel">Mix</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="375.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 2</text>
+<circle cx="316" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="316" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="375" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="375" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="434" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="434" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="474" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.16" stroke="#66976B" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="549.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 4</text>
+<circle cx="490" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="490" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="549" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="549" y="144" text-anchor="middle" class="portlabel">F</text>
+<circle cx="608" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="608" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="648" y="96" width="150" height="46" rx="6" fill="#66976B" fill-opacity="0.30" stroke="#FF7F66" stroke-width="2" filter="url(#modGlow)"/>
+<text x="723.0" y="109" text-anchor="middle" class="modlabel">OSC/FILTER 5</text>
+<circle cx="664" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="664" y="144" text-anchor="middle" class="portlabel">In</text>
+<circle cx="723" cy="128" r="5.5" fill="#191512" stroke="#F99014" stroke-width="2"/>
+<text x="723" y="144" text-anchor="middle" class="portlabel" style="fill:#F99014">F</text>
+<circle cx="782" cy="128" r="4.5" fill="#191512" stroke="#66976B" stroke-width="1.5"/>
+<text x="782" y="144" text-anchor="middle" class="portlabel">B</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="364.0" y="183" text-anchor="middle" class="modlabel">BANK B</text>
+<circle cx="312" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="336" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="360" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="384" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="312" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="312" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="336" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="336" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="360" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="360" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="384" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="384" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="452" y="170" width="128" height="62" rx="6" fill="#6D89BD" fill-opacity="0.16" stroke="#6D89BD" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="516.0" y="183" text-anchor="middle" class="modlabel">BANK C</text>
+<circle cx="464" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="203" text-anchor="middle" class="portnum">1</text>
+<circle cx="488" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="203" text-anchor="middle" class="portnum">2</text>
+<circle cx="512" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="203" text-anchor="middle" class="portnum">3</text>
+<circle cx="536" cy="200" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="203" text-anchor="middle" class="portnum">4</text>
+<circle cx="464" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="464" y="227" text-anchor="middle" class="portnum">5</text>
+<circle cx="488" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="488" y="227" text-anchor="middle" class="portnum">6</text>
+<circle cx="512" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="512" y="227" text-anchor="middle" class="portnum">7</text>
+<circle cx="536" cy="224" r="4.5" fill="#191512" stroke="#6D89BD" stroke-width="1.5"/>
+<text x="536" y="227" text-anchor="middle" class="portnum">8</text>
+</g>
+<g opacity="1.0">
+<rect x="300" y="258" width="100" height="46" rx="6" fill="#5092B4" fill-opacity="0.16" stroke="#5092B4" stroke-width="1.5" filter="url(#modGlow)"/>
+<text x="350.0" y="271" text-anchor="middle" class="modlabel">SHAPE GEN 1</text>
+<circle cx="315" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="315" y="306" text-anchor="middle" class="portlabel">F</text>
+<circle cx="365" cy="290" r="4.5" fill="#191512" stroke="#5092B4" stroke-width="1.5"/>
+<text x="365" y="306" text-anchor="middle" class="portlabel">T</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="30" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="34" class="srclabel">Noise</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="64" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="68" class="srclabel">OscFil1</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="98" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="102" class="srclabel">OscFil2</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="132" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="136" class="srclabel">OscFil3</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="166" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="170" class="srclabel">BankA</text>
+</g>
+<g opacity="1.0">
+<circle cx="130" cy="200" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<circle cx="130" cy="200" r="12" fill="none" stroke="#FF7F66" stroke-width="2.5"/>
+<text x="150" y="204" class="srclabel" style="font-weight:700">Direct1</text>
+</g>
+<g opacity="0.22">
+<circle cx="130" cy="234" r="8" fill="#8FA6B8" fill-opacity="0.35" stroke="#8FA6B8" stroke-width="1.5"/>
+<text x="150" y="238" class="srclabel">Multiply</text>
+</g>
+<path d="M 139,30 C 268.15,30 296.85,58 426,58" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,64 C 245.2,64 268.8,128 375,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,98 C 375.25,98 427.75,128 664,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,132 C 238.45,132 260.55,200 360,200" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,166 C 218.2,166 235.8,290 315,290" fill="none" stroke="#8980B9" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,200 C 350.05,200 396.95,128 608,128" fill="none" stroke="#5092B4" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,234 C 285.25,234 317.75,200 464,200" fill="none" stroke="#9E874A" stroke-width="3" stroke-opacity="0.1" stroke-linecap="round"/>
+<path d="M 139,200 C 336.1,200 379.9,58 577,58" fill="none" stroke="#678BBC" stroke-width="3" stroke-opacity="0.9" stroke-linecap="round"/>
+<path d="M 139,200 C 401.8,200 460.2,128 723,128" fill="none" stroke="#F99014" stroke-width="3.5" stroke-opacity="0.95" stroke-dasharray="2 5" stroke-linecap="round"/>
+      </svg>
+      <div class="portface" style="left:610px;top:158px;">
+        <div class="pf-head">Direct1 → Osc/Filter 5 · F <span class="sub">(Frequency)</span></div>
+        <div class="pf-row"><span class="pf-cat">CLEAR</span><span class="chip clear">—</span></div>
+        <div class="pf-row"><span class="pf-cat">AXIS</span>
+          <span class="chip axis">W</span><span class="chip axis">X</span>
+          <span class="chip axis">Y</span><span class="chip axis">Z²</span></div>
+        <div class="pf-row"><span class="pf-cat">CONSTANT</span>
+          <span class="chip constant sel">1</span><span class="chip constant">2</span>
+          <span class="chip constant">3</span><span class="chip constant">…9</span></div>
+        <div class="pf-row"><span class="pf-cat">FRACTION</span>
+          <span class="chip fraction">.05</span><span class="chip fraction">…</span></div>
+        <div class="pf-row"><span class="pf-cat">FORMULA</span>
+          <span class="chip formula">A</span><span class="chip formula">…V′</span></div>
+        <div class="pf-foot"><span class="pf-btn">CANCEL</span><span class="pf-btn">MUTE</span></div>
+      </div>
+    </div>
+  </div></div>
+  <p class="lede" style="margin-top:10px;">The orange ring on "1" is
+    <code>Theme.edited</code>, not coral — the value is set but unconfirmed on
+    the wire, same as any fresh grid cell. Tapping a swatch here sends the
+    identical <code>ccRow</code>/<code>ccCol</code>/<code>ccMatVal</code>
+    triple the grid's picker sends; there is only one write path
+    (<code>haken.set_cell()</code>), never a second one this view invents.</p>
+
+  <h2>4 — a formula module's face, distinct from an ordinary one</h2>
+  <p class="lede">The two ports below are drawn from the same example patch:
+    <b>Master → L</b> holds a plain constant, <b>Bank B → 3</b> holds
+    <code>formula G</code> (fed by OscFil3). Tapping the left one opens the
+    ordinary picker just shown. Tapping the right one does <b>not</b> — per
+    §3.4, a formula module's face is a larger, read-only rendering of exactly
+    what <code>patch_points.formula_readout()</code> and the grid's own
+    <code>FORMULA</code> band button already read (the letter, the operator,
+    the four axis/macro rows, the blend) — never an editable surface, because
+    "the probe's refusal is the panel's refusal too"
+    (<code>docs/EAGANMATRIX_FORMULAS.md</code>). No CANCEL, no swatches, no
+    MUTE — only CLOSE.</p>
+
+  <div class="scroller"><div class="panel">
+    <div class="hdr">
+      <div class="wordmark">OSMOSE</div>
+      <div class="presetinfo">bank 33 &nbsp;·&nbsp; preset 120</div>
+      <div class="tabs">
+        <div class="tab">PRESET</div><div class="tab">MATRIX</div>
+        <div class="tab active">MODULES</div><div class="tab">CONFIG</div>
+      </div>
+      <div class="btns"><div class="hbtn x">✕</div></div>
+    </div>
+    <div class="split">
+      <div class="half">
+        <h3>ordinary port — writable</h3>
+        <div class="cellname">Master → L <span class="from">← Noise · constant</span></div>
+        <div class="ordrow"><span class="ordcat">AXIS</span>
+          <span class="ordchip" style="background:rgba(80,146,180,.28);color:var(--time-h)">W</span>
+          <span class="ordchip" style="background:rgba(80,146,180,.28);color:var(--time-h)">X</span>
+          <span class="ordchip" style="background:rgba(80,146,180,.28);color:var(--time-h)">Y</span></div>
+        <div class="ordrow"><span class="ordcat">CONSTANT</span>
+          <span class="ordchip" style="background:rgba(158,135,74,.30);color:var(--level-h)">1</span>
+          <span class="ordchip" style="background:rgba(158,135,74,.30);color:var(--level-h)">2</span>
+          <span class="ordchip" style="background:rgba(158,135,74,.42);color:var(--level-h);outline:2px solid var(--coral)">3</span>
+          <span class="ordchip" style="background:rgba(158,135,74,.30);color:var(--level-h)">4</span></div>
+        <div class="ordrow"><span class="ordcat">FRACTION</span>
+          <span class="ordchip" style="background:rgba(137,128,185,.30);color:var(--mix-h);font-size:9px">.05</span>
+          <span class="ordchip" style="background:rgba(137,128,185,.30);color:var(--mix-h);font-size:9px">.10</span>
+          <span class="ordchip" style="background:rgba(137,128,185,.30);color:var(--mix-h);font-size:9px">…</span></div>
+        <div class="ordfoot"><span class="ordbtn">HELP</span><span class="ordbtn">CANCEL</span><span class="ordbtn">MUTE</span></div>
+      </div>
+      <div class="half">
+        <div class="readonly-badge">READ ONLY — no write path</div>
+        <h3>formula port — read-only face</h3>
+        <div class="cellname">Bank B → 3 <span class="from">← OscFil3 · formula G</span></div>
+        <div class="fbadge">G</div>
+        <div class="fop">fAdd <span class="sm">— W + X + Y + Z</span></div>
+        <div class="fbank">bank A..V (not primed)</div>
+        <div class="faxes">
+          <div class="faxis"><span class="ax">W</span><span class="off">no height — does not contribute</span></div>
+          <div class="faxis"><span class="ax">X</span><span class="macro">macro 12 "cutoff"</span></div>
+          <div class="faxis"><span class="ax">Y</span><span class="off">no height — does not contribute</span></div>
+          <div class="faxis"><span class="ax">Z²</span><span class="macro">macro 31 "envAmt"</span></div>
+        </div>
+        <div class="fblend">BLEND: primary (persistence-leaning)</div>
+        <div class="fclose">CLOSE</div>
+      </div>
+    </div>
+  </div></div>
+
+  <footer>
+    <b>Grounded in:</b> <code>osmose/wire/haken.py</code>'s
+    <code>MATRIX_ROWS</code>/<code>MATRIX_ROW_NOTES</code>/<code>MATRIX_COLUMNS</code>
+    (real names, real counts — 17 rows, 61 columns); <code>osmose/core/patch_points.py</code>'s
+    <code>help_entries()</code>, <code>value_palette()</code> and
+    <code>PALETTE_CATEGORY</code> (the six value classes and their colours);
+    <code>osmose/core/ribbon.py</code>'s <code>SECTION_OF</code> and
+    <code>osmose/qt/qml/Osmose/MatrixCell.qml</code>'s <code>sectionCategory()</code>
+    (which category tints which section — master→level, effects→mix, filter→filter,
+    bank→tone, shape→time); <code>osmose/qt/qml/Osmose/Theme.qml</code> /
+    <code>scripts/gen_hues.py</code> (every hex value above is a real
+    generated OKLCH sample, not invented); <code>osmose/qt/qml/Osmose/MoleculeSaver.qml</code>'s
+    header (source = translucent/uncoloured, destination = opaque/tinted, bond =
+    coloured by value kind); and
+    <code>docs/superpowers/specs/2026-08-05-modular-matrix-editor-design.md</code> §§1, 3.1–3.5, 4.
+    The invented example patch (Noise→Master.L, OscFil1→Osc/Filter2.F, etc.) is
+    this sketch's own, built only from real row/column/value names, to have
+    something concrete to draw cables between — it names no real preset.
+  </footer>
+
+</div>

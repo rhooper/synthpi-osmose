@@ -1,0 +1,969 @@
+<title>Threads — a radial patch surface, not a grid</title>
+<style>
+/* ────────────────────────────────────────────────────────────────────────
+   TOKENS. Neutrals, category hues and the formula ramp are lifted VERBATIM
+   from osmose/qt/qml/Osmose/Theme.qml — colour identity is not this
+   document's to invent. What's new here is the STRUCTURE built on top of
+   them: a bipartite radial (chord) diagram instead of a grid or a node
+   graph, and a typographic voice built for a wiring diagram rather than an
+   essay — a heavy condensed grotesque for headings (a manual cover, not a
+   magazine feature), a text serif for the prose that explains it, and
+   monospace tabular figures everywhere a number has to line up with
+   another number.
+
+   SINGLE THEME, DELIBERATELY — same reasoning the rest of this project's
+   sketches give: the instrument this extends has no light mode. */
+:root{
+  --chassis:#090705; --well:#191512; --well-edge:#2D2824;
+  --ink:#EEE6E0; --ink-dim:#99908A; --ink-faint:#5A5450; --ink-bright:#FFFFFF;
+  --coral:#FF7F66;
+  --busy:#F8CD00; --live:#00AE2A; --alert:#F54842;
+
+  --filter:#66976B;   --filter-h:#57CA6A;     /* macro "cutoff" family   */
+  --depth:#499A87;    --depth-h:#00CFAA;      /* macro "vibrato" family  */
+  --envelope:#3F98A1; --envelope-h:#00CBDF;   /* macro "release" family  */
+  --pitch:#A079AA;    --pitch-h:#DB87F1;      /* the built-in X axis     */
+  --routing:#B07492;  --routing-h:#F97CC1;    /* the built-in W axis     */
+
+  --doc-bg:#0B0908; --doc-paper:#100D0B;
+
+  --serif: 'Charter','Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+  --sans:  -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  --grot:  'Helvetica Neue','Arial Narrow',Impact,sans-serif;
+  --face:  'Arial Narrow','Helvetica Neue Condensed','Liberation Sans Narrow',Arial,sans-serif;
+  --mono:  ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--doc-bg);color:var(--ink-dim);font-family:var(--sans);}
+::selection{background:rgba(255,127,102,.30);color:var(--ink);}
+a{color:var(--filter-h);}
+.doc{max-width:1380px;margin:0 auto;padding:54px 26px 100px;}
+
+/* ── prose scaffolding — a manual voice, not a magazine voice ─────────── */
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:2.5px;text-transform:uppercase;
+  color:var(--coral);margin:0 0 16px;}
+h1{font-family:var(--grot);font-weight:800;font-size:38px;line-height:1.08;color:var(--ink);
+  letter-spacing:-.5px;margin:0 0 18px;max-width:18ch;text-wrap:balance;}
+.lede{font-family:var(--serif);font-size:16.5px;line-height:1.7;color:var(--ink-dim);
+  max-width:70ch;margin:0 0 10px;}
+.lede b{color:var(--ink);font-weight:600;}
+.bar{margin:28px 0 40px;padding:16px 20px;background:var(--doc-paper);
+  border-left:3px solid var(--coral);border-radius:0 6px 6px 0;max-width:68ch;}
+.bar p{margin:0;font-family:var(--serif);font-style:italic;font-size:15px;line-height:1.6;color:var(--ink);}
+.bar cite{display:block;margin-top:8px;font-family:var(--mono);font-style:normal;font-size:10.5px;
+  letter-spacing:.5px;color:var(--ink-faint);}
+
+.notReused{max-width:74ch;margin:0 0 40px;padding:14px 18px;background:var(--well);
+  border:1px solid var(--well-edge);border-radius:6px;font-size:12.5px;line-height:1.7;
+  color:var(--ink-dim);}
+.notReused b{color:var(--ink);}
+.notReused .tag{display:inline-block;font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;
+  text-transform:uppercase;color:var(--ink-faint);border:1px solid var(--well-edge);
+  border-radius:3px;padding:2px 6px;margin-right:8px;}
+
+h2{font-family:var(--grot);font-weight:800;font-size:22px;letter-spacing:-.2px;color:var(--ink);
+  margin:58px 0 8px;padding-top:22px;border-top:1px solid var(--well-edge);text-wrap:balance;}
+h2 .n{font-family:var(--mono);font-size:11px;color:var(--ink-faint);letter-spacing:1.5px;
+  margin-right:10px;font-weight:400;vertical-align:2px;}
+.dek{font-family:var(--serif);font-size:14px;line-height:1.7;color:var(--ink-dim);max-width:76ch;
+  margin:0 0 22px;}
+.dek b{color:var(--ink);font-weight:600;}
+.dek code{font-family:var(--mono);font-size:12px;background:var(--well);color:#B9D6C4;
+  padding:1px 5px;border-radius:3px;}
+
+h3{font-family:var(--sans);font-weight:700;font-size:12px;letter-spacing:1px;
+  text-transform:uppercase;color:var(--ink-dim);margin:26px 0 10px;}
+
+/* ── the literal panel scaffold, 1280×400 ────────────────────────────── */
+.scroller{overflow-x:auto;margin:0 0 8px;padding-bottom:10px;}
+.panel{width:1280px;height:400px;background:var(--chassis);border:1px solid var(--well-edge);
+  border-radius:8px;position:relative;overflow:hidden;box-shadow:0 26px 64px rgba(0,0,0,.55);
+  font-family:var(--face);flex:none;display:flex;flex-direction:column;}
+.phdr{height:44px;flex:none;display:flex;align-items:center;padding:0 16px;gap:12px;
+  border-bottom:1px solid var(--well-edge);}
+.wordmark{font-size:17px;font-weight:700;letter-spacing:1.4px;color:var(--ink);}
+.pinfo{font-size:10.5px;color:var(--ink-faint);white-space:nowrap;}
+.pmode{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:1.5px;
+  color:var(--ink-faint);text-transform:uppercase;}
+.pmode b{color:var(--coral);}
+.pbody{position:relative;flex:1;display:flex;flex-direction:column;padding:8px 12px 0;
+  min-height:0;}
+.mainRow{flex:1;display:flex;gap:12px;min-height:0;}
+
+/* ── the ring column ─────────────────────────────────────────────────── */
+.ringCol{width:500px;flex:none;position:relative;}
+#ringSvg{width:500px;height:100%;display:block;}
+.tickLabel{font-family:var(--face);font-size:9.5px;fill:var(--ink-faint);}
+.tickLabel.lit{fill:var(--ink);}
+.tickDot{cursor:pointer;}
+.centreLabel{font-family:var(--face);font-size:10px;fill:var(--ink-faint);text-anchor:middle;}
+.centreLabel.strong{fill:var(--ink-dim);font-size:9px;}
+.hint{position:absolute;left:0;bottom:2px;font-size:9.5px;color:var(--ink-faint);
+  font-family:var(--face);letter-spacing:.3px;}
+.hint b{color:var(--coral);}
+
+/* ── the dock — one inspector, three states ──────────────────────────── */
+.dockCol{flex:1;min-width:0;border-left:1px solid var(--well-edge);padding:6px 4px 6px 18px;
+  display:flex;flex-direction:column;overflow:hidden;}
+.dockBack{align-self:flex-start;font-family:var(--mono);font-size:10px;letter-spacing:.8px;
+  color:var(--ink-faint);border:1px solid var(--well-edge);border-radius:3px;padding:4px 9px;
+  cursor:pointer;margin-bottom:8px;text-transform:uppercase;}
+.dockBack:hover{color:var(--ink);border-color:var(--ink-faint);}
+.dockTitle{font-size:16px;color:var(--ink);font-weight:700;margin-bottom:2px;
+  line-height:1.25;}
+.dockNote{font-size:10.5px;color:var(--ink-faint);font-style:italic;margin-bottom:10px;
+  line-height:1.4;}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:10.5px;
+  letter-spacing:.5px;padding:4px 10px;border-radius:3px;margin-bottom:10px;}
+.dockRow{font-size:12px;color:var(--ink-dim);line-height:1.6;margin-bottom:4px;}
+.dockRow b{color:var(--ink);}
+.dockRow code{font-family:var(--mono);font-size:10.5px;background:var(--well);color:#B9D6C4;
+  padding:1px 5px;border-radius:3px;}
+.dockGrounding{margin-top:auto;padding-top:10px;border-top:1px dashed var(--well-edge);
+  font-size:10px;line-height:1.55;color:var(--ink-faint);font-family:var(--face);}
+.dockGrounding code{font-family:var(--mono);color:#B9D6C4;}
+.pedalBtn{display:inline-flex;align-items:center;gap:7px;margin:6px 0 4px;padding:8px 14px;
+  border-radius:4px;font-family:var(--face);font-size:12px;font-weight:700;letter-spacing:.3px;
+  cursor:pointer;border:1.5px solid; min-height:34px;}
+.listRow{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:4px;
+  cursor:pointer;font-size:11.5px;color:var(--ink-dim);border:1px solid transparent;
+  min-height:34px;}
+.listRow:hover{background:var(--well);border-color:var(--well-edge);}
+.listRow .sw{width:9px;height:9px;border-radius:2px;flex:none;}
+.listRow .to{color:var(--ink-faint);}
+.legendRow{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--ink-faint);
+  margin-bottom:4px;}
+.legendRow .sw{width:8px;height:8px;border-radius:2px;flex:none;}
+
+/* ── compass ──────────────────────────────────────────────────────────── */
+.compassWrap{display:flex;align-items:center;gap:18px;}
+#compassSvg{flex:none;}
+.axisLabel{font-family:var(--face);font-size:10px;fill:var(--ink);}
+.axisLabel.dim{fill:var(--ink-faint);}
+.axisSub{font-family:var(--face);font-size:8.5px;fill:var(--ink-faint);}
+.hubText{font-family:var(--face);font-size:13px;fill:var(--ink);text-anchor:middle;
+  font-weight:700;}
+.hubSub{font-family:var(--mono);font-size:8.5px;fill:var(--ink-faint);text-anchor:middle;}
+
+/* ── macro rail — always on, full width ──────────────────────────────── */
+.macroRail{flex:none;height:30px;margin-top:8px;border-top:1px solid var(--well-edge);
+  display:flex;align-items:center;gap:0;padding:0 2px;}
+.mchip{font-family:var(--mono);font-size:10.5px;padding:3px 10px;border-radius:12px;
+  border:1px solid var(--well-edge);color:var(--ink-faint);margin-right:6px;
+  display:flex;align-items:center;gap:5px;transition:box-shadow .2s;}
+.mchip .num{opacity:.65;}
+.mchip.named{color:var(--ink);}
+.mchip.pulse{animation:mpulse 1.3s ease-in-out infinite;}
+@keyframes mpulse{0%,100%{box-shadow:0 0 0 0 rgba(0,0,0,0);}50%{box-shadow:0 0 0 3px rgba(255,255,255,.06);}}
+@media (prefers-reduced-motion: reduce){.mchip.pulse{animation:none;}}
+.mext{font-family:var(--mono);font-size:9.5px;color:var(--ink-faint);margin-left:auto;
+  letter-spacing:.5px;}
+
+/* ── gesture ladder ──────────────────────────────────────────────────── */
+.gest{display:grid;grid-template-columns:168px 1fr;gap:18px;align-items:start;
+  padding:15px 0;border-top:1px solid var(--well-edge);}
+.gest:last-child{border-bottom:1px solid var(--well-edge);}
+.gest .verb{font-family:var(--mono);font-size:11.5px;font-weight:700;color:var(--coral);
+  letter-spacing:.3px;line-height:1.5;}
+.gest .verb span{display:block;color:var(--ink-faint);font-weight:400;font-size:10px;
+  margin-top:2px;}
+.gest .body{font-family:var(--serif);font-size:13.5px;line-height:1.65;color:var(--ink-dim);}
+.gest .body b{color:var(--ink);font-weight:600;}
+.gest .body code{font-family:var(--mono);font-size:11.5px;background:var(--well);
+  color:#B9D6C4;padding:1px 5px;border-radius:3px;}
+
+/* ── provable / aspirational ledger ──────────────────────────────────── */
+.ledger{display:grid;gap:0;max-width:86ch;border:1px solid var(--well-edge);border-radius:8px;
+  overflow:hidden;}
+.lrow{display:grid;grid-template-columns:108px 1fr;gap:16px;padding:13px 16px;
+  border-top:1px solid var(--well-edge);font-size:12.5px;line-height:1.65;color:var(--ink-dim);}
+.lrow:first-child{border-top:none;}
+.lrow b{color:var(--ink);}
+.lrow code{font-family:var(--mono);font-size:11px;background:var(--doc-paper);color:#B9D6C4;
+  padding:1px 5px;border-radius:3px;}
+.lstate{font-family:var(--mono);font-size:9.5px;letter-spacing:1.2px;text-transform:uppercase;
+  padding:3px 0;height:fit-content;}
+.lstate.provable{color:var(--filter-h);}
+.lstate.partial{color:var(--busy);}
+.lstate.aspirational{color:var(--ink-faint);}
+
+footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--well-edge);
+  font-size:11px;color:var(--ink-faint);line-height:1.75;font-family:var(--face);}
+footer code{font-family:var(--mono);color:var(--ink-dim);}
+</style>
+
+<div class="doc">
+
+  <p class="kicker">Divergent concept · a sibling track, not a refinement</p>
+  <h1>Threads: the matrix as a radial patch surface</h1>
+  <p class="lede">A chord diagram, not a grid and not a node graph. <b>Sources
+    and destinations sit on a single ring</b> — seventeen source arcs on the
+    left, the same seventeen destination MODULES on the right — and every
+    patched cell draws as a thread crossing between them. A formula rides its
+    thread as a small bead; touch it and the thread <b>straightens into a
+    literal cable with a pedal on it</b>, the compass of W/X/Y/Z opening
+    without ever leaving this surface. One space, three zoom levels, never
+    three screens.</p>
+
+  <div class="bar">
+    <p>"Make matrix editing natural and visual — better than the Haken editor
+      by a lot."</p>
+    <cite>the standing brief for this whole effort — Haken's own editor is
+      Max/MSP menus and number fields with no spatial sense of what feeds
+      what at all</cite>
+  </div>
+
+  <div class="notReused">
+    <span class="tag">scope</span><b>Read, not extended.</b> Two other
+    approaches already exist for this same problem —
+    <code style="font-family:var(--mono);font-size:11px;">docs/superpowers/specs/sketches/matrix-modules-relationships-sketch.html</code>
+    (source rows as boxes, destination modules as boxes, a node graph between
+    them) and a chip-rail/paginated-form formula editor built earlier this
+    session. Neither is extended here. This page keeps none of their
+    components — no rectangular module box, no chip rail, no page-turning
+    detail form — and answers the same three questions (which cells share a
+    formula, what a formula's axes hold, where the macros are) through a
+    <b>bipartite radial diagram</b> instead: a shape those two never use.
+  </div>
+
+  <h2><span class="n">01</span>The ring — every real cell in "the analog"</h2>
+  <p class="dek">Bank 33, preset 120, <b>"the analog"</b> — the same preset
+    <code>docs/EAGANMATRIX_FORMULAS.md</code> §4 walks by hand, captured
+    2026-07-31 on firmware 10.52
+    (<code>tests/fixtures/config-dump-with-formulas-the-analog.json</code>).
+    <b>All 25 of its real patch cells are on this ring</b> — eleven distinct
+    formulas (A through K), five fixed numbers, five built-in axis markers —
+    nothing invented to fill it out. <b>Tap the glowing thread</b> —
+    Direct1 → 2nd Oscillator/Filter's Frequency, formula A, the cell the
+    protocol document works through by hand — to open it; tap a name on
+    either rim to see everything that touches it.</p>
+
+  <div class="scroller"><div class="panel" id="panel">
+    <div class="phdr">
+      <span class="wordmark">OSMOSE</span>
+      <span class="pinfo">bank 33 · preset 120 · "the analog"</span>
+      <span class="pmode">MATRIX · <b>RING</b></span>
+    </div>
+    <div class="pbody">
+      <div class="mainRow">
+        <div class="ringCol">
+          <svg id="ringSvg" viewBox="0 0 500 328"></svg>
+          <div class="hint">tap a <b>thread</b> to follow it · tap a <b>name</b> to filter by it</div>
+        </div>
+        <div class="dockCol" id="dock"></div>
+      </div>
+      <div class="macroRail" id="macroRail"></div>
+    </div>
+  </div></div>
+
+  <h3>Why a ring, not a graph or a grid</h3>
+  <p class="dek">A grid asks "what's at (row, column)" — a question only
+    useful once you already know both. A node graph (the sibling sketch's
+    own approach) draws every module as a box and needs room for each one; at
+    seventeen-a-side that is more rectangles than a 1280×400 panel can hold
+    without paging. <b>A chord diagram scales by THREAD, not by BOX</b>: an
+    idle row costs one dim tick, a busy one (<code>Direct1</code>, thirteen of
+    the preset's twenty-five cells) simply grows more threads leaving it —
+    the same 34 ticks hold seventeen used connections or two hundred. And
+    because sources sit opposite destinations on ONE circle rather than in
+    two disconnected panels, <b>the geometry itself states the
+    row/column split</b> that a grid states with a header and a graph states
+    with two colours of box.</p>
+
+  <h2><span class="n">02</span>One surface, not three screens</h2>
+  <p class="dek">Tapping the ring never opens a modal and never changes page.
+    The dock to its right is <b>one inspector that morphs</b>: empty at rest,
+    a jack-to-jack reading once a thread is tapped, a compass once its pedal
+    is opened. The ring itself never disappears — it recedes, the tapped
+    thread stays lit, and the dock is what deepens. Going back is the same
+    single caret every level down.</p>
+
+  <div class="gest">
+    <div class="verb">tap<br/><span>a thread</span></div>
+    <div class="body">Opens the dock's <b>cable reading</b>: which row, which
+      destination module and port, and what the cell holds — a formula
+      letter, a fixed number, or a built-in axis marker. If a second row also
+      feeds that same port (real in this preset —
+      <code>OscFilIn2</code> and <code>OscFilF3</code> each receive from two
+      rows at once, which is ordinary summing, not a bug), both are listed.</div>
+  </div>
+  <div class="gest">
+    <div class="verb">tap<br/><span>a pedal</span></div>
+    <div class="body">Only on a thread that holds a <b>formula</b>. Opens the
+      compass: the operator at the hub, W/X/Y/Z as four spokes, the blend
+      readout beside it. Formula A's spokes carry <em>real</em> decoded
+      numbers; every other letter opens honestly as
+      <b>not read this session</b> with an ASK affordance, because one
+      <code>matRefresh</code> answers for one formula and this capture only
+      ever asked for A.</div>
+  </div>
+  <div class="gest">
+    <div class="verb">tap<br/><span>a rim name</span></div>
+    <div class="body">Filters instead of drilling — every cell touching that
+      row or that destination module, listed, each one still tappable
+      through to its own cable reading. This is the fallback for precision a
+      chord diagram always needs: a thread a few pixels wide is a genuine
+      target on a 1280×400 panel, and the padded, invisible hit-lane under
+      each one (~14px, not the visible ~2px stroke) is the first line of
+      defence — the name list is the second, for whenever a finger and a
+      thread still don't agree.</div>
+  </div>
+  <div class="gest">
+    <div class="verb">drag<br/><span>rim to rim</span> <span style="color:var(--busy);">— aspirational</span></div>
+    <div class="body">The gesture this concept implies and does not build
+      here: touch a source name, drag to a destination name, lift to commit.
+      §4 states plainly what that lift would have to send and why it can
+      never show a "confirmed" state — this page draws the interaction only
+      as a labelled figure below, not as working code.</div>
+  </div>
+
+  <h2><span class="n">03</span>Formula A, in full — and what "not read" looks like beside it</h2>
+  <p class="dek">Open the compass on the lit thread and every number is the
+    one <code>docs/EAGANMATRIX_FORMULAS.md</code> §3-§10 measured off real
+    hardware: operator <code>fAdd</code> (W+X+Y+Z), W idle
+    (<code>wSgConstant</code> at height 0 — present, contributing nothing), X
+    idle too (no macro, ×m1p0), <b>Y and Z both driven by macro i, "cutoff"</b>
+    — Y linear 0.00–0.98, Z squared 0.00–0.50, both ×m10p0 — and the
+    primary/secondary blend crossfading under <b>macro v, "release"</b> (§10's
+    measured, zero-based reading of <code>idBlMacForm</code>). Macro colours
+    here are not decoration: <code>cutoff</code> and <code>release</code> are
+    run through this project's own <code>macro_meaning.category_for()</code>,
+    so cutoff wears the filter hue and release wears the envelope hue exactly
+    as the real macro row would.</p>
+  <p class="dek">Open the compass on any OTHER lettered thread (B through K
+    are all real cells of this same preset) and it does <b>not</b> fabricate
+    axes for them — it shows the honest "not read this session" state and an
+    ASK affordance, because this capture only ever asked <code>ccFormSel</code>
+    for formula 1. That is the one piece of this mockup that is live rather
+    than static: tap ASK on any unread letter to see the reading pulse and
+    then the honest refusal to invent what wasn't captured.</p>
+
+  <h2><span class="n">04</span>Grounded against the real protocol</h2>
+  <p class="dek">Every interaction above either sends exactly what
+    <code>docs/OSMOSE_MIDI_PROTOCOL.md</code> and
+    <code>docs/EAGANMATRIX_FORMULAS.md</code> say this firmware accepts, or is
+    marked as a gap this page does not close.</p>
+  <div class="ledger">
+    <div class="lrow"><div class="lstate provable">provable</div>
+      <div><b>A matrix write is blind, and this surface never pretends
+        otherwise.</b> Committing a new thread sends bare
+        <code>ccRow</code> (CC 40) → <code>ccCol</code> (CC 41) →
+        <code>ccMatVal</code> (CC 44), exactly the three messages
+        <code>docs/OSMOSE_MIDI_PROTOCOL.md</code> lines 286–294 name, and
+        nothing answers. A committed thread is drawn at full strength the
+        instant it is sent — never faded-in toward "confirmed," because
+        no confirmation is ever coming. <code>matBegPos</code> (116) is
+        never sent, matching the standing rule.</div></div>
+    <div class="lrow"><div class="lstate provable">provable</div>
+      <div><b>Which cells share a formula costs nothing to know.</b> A
+        cell's own <code>ccMatVal</code> already names its formula letter —
+        pure local decode, no round trip — so tinting every thread by its
+        formula colour and listing "also on this port" costs no read at all.</div></div>
+    <div class="lrow"><div class="lstate partial">gated, real</div>
+      <div><b>A formula's axes cost exactly what the panel already pays.</b>
+        <code>ccFormSel</code> (CC 34) then <code>matRefresh</code>
+        (<code>ccMatOp</code>=124) answers ONE formula per request — the
+        compass's "ASK" ladder is that same ladder, not a shortcut around it.
+        Formula A's numbers are real because that request was actually made,
+        once, on real hardware, 2026-08-04.</div></div>
+    <div class="lrow"><div class="lstate partial">gated, real</div>
+      <div><b>A formula WRITE exists and this page never triggers one.</b>
+        <code>probe_formula.py</code> proved a clean stream-19 poke on real
+        hardware, refused unless a held read's own echo names the formula
+        being touched — the same refusal <code>FormulaFace.qml</code>'s
+        standalone editor enforces. Nothing on this ring pokes anything;
+        the compass here is read-only, like the grid's and MODULES' own
+        embeddings.</div></div>
+    <div class="lrow"><div class="lstate aspirational">aspirational</div>
+      <div><b>Drag-to-patch (rim to rim) is not built.</b> Stated as a
+        labelled gesture only. A real build would still have to answer
+        exactly the same blind-write question above at the moment of
+        release — dragging changes nothing about what the device is willing
+        to tell you back.</div></div>
+    <div class="lrow"><div class="lstate aspirational">aspirational</div>
+      <div><b>Sub-port precision within a destination module is compressed.</b>
+        The ring places a chord at MODULE granularity (Osc/Filter 2, not
+        which of its three ports) and disambiguates in the dock instead —
+        deliberate, the same kind of scope cut
+        <code>MatrixModules.qml</code>'s own header states for "no
+        background-tap-to-deselect." Un-compressing it into per-port
+        angular slots is a later pass, not a wire question.</div></div>
+  </div>
+
+  <h2><span class="n">05</span>What this does not solve</h2>
+  <div class="ledger" style="border-color:var(--well-edge);">
+    <div class="lrow"><div class="lstate aspirational">cost</div>
+      <div><b>Thirty-four ticks is comfortable; a busier preset is not
+        measured.</b> "the analog" lights six of seventeen source ticks and
+        nine of seventeen destination ticks. A preset that used every row
+        against every module would need the list-filter fallback (§02) far
+        more often than a demonstration piece shows.</div></div>
+    <div class="lrow"><div class="lstate aspirational">cost</div>
+      <div><b>Nothing here is measured on the board.</b> An SVG this size,
+        even static, has not been profiled against
+        <code>docs/TRAPS_SURFACE.md</code>'s frame-cost discipline — this is
+        a rendered mockup, not a QML component budgeted in milliseconds.</div></div>
+    <div class="lrow"><div class="lstate aspirational">cost</div>
+      <div><b>Mute is not represented at all.</b> The real matrix's mute bit
+        (<code>ccMatVal</code>'s high bits, <code>matTogMute</code>/
+        <code>matSetMute</code>/<code>matClrMute</code>) has no mark on a
+        thread here — a muted cell and a live one would currently look
+        identical.</div></div>
+  </div>
+
+  <footer>
+    Sources read for this document: <code>docs/EAGANMATRIX_FORMULAS.md</code>
+    (§1–§10, all 25 cells and formula A's full decode straight off "the
+    analog"'s own capture), <code>docs/OSMOSE_MIDI_PROTOCOL.md</code> (matrix
+    CC table, blind-write findings), <code>osmose/wire/haken.py</code>
+    (<code>MATRIX_ROWS</code>/<code>MATRIX_ROW_NOTES</code>/
+    <code>MATRIX_COLUMNS</code>/<code>MATRIX_COLUMN_NOTES</code>),
+    <code>osmose/core/matrix_modules.py</code> (the 17 destination modules),
+    <code>osmose/core/macro_meaning.py</code> (macro-name → category, used
+    to colour "cutoff"/"release" for real), <code>Theme.qml</code> (every
+    hex value on this page). Read only, never extended:
+    <code>docs/superpowers/specs/sketches/matrix-modules-relationships-sketch.html</code>.
+    No app code, QML, or branch touched — analysis and mockup only.
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs) => {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+};
+
+// ── real data, transcribed ──────────────────────────────────────────────
+const SRC = [
+  {name:"Noise",     note:"noise samples source row"},
+  {name:"OscFil1",   note:"1st oscillator/filter's output row"},
+  {name:"OscFil2",   note:"2nd oscillator/filter's output row"},
+  {name:"OscFil3",   note:"3rd oscillator/filter's output row"},
+  {name:"OscFil4",   note:"4th oscillator/filter's output row"},
+  {name:"OscFil5",   note:"5th oscillator/filter's output row"},
+  {name:"BankA",     note:"Bank A output row"},
+  {name:"BankB",     note:"Bank B output row"},
+  {name:"BankC",     note:"Bank C output row"},
+  {name:"AudioL",    note:"external audio input signal L"},
+  {name:"AudioR",    note:"external audio input signal R"},
+  {name:"SubL",      note:"submix audio L"},
+  {name:"SubR",      note:"submix audio R"},
+  {name:"Direct1",   note:"1st Direct Row"},
+  {name:"Direct2",   note:"2nd Direct Row"},
+  {name:"NegDirect", note:"Negative Direct Row"},
+  {name:"Multiply",  note:"Multiply Row"},
+];
+const DEST = [
+  {name:"Master"}, {name:"Convolution 1"}, {name:"Convolution 2"}, {name:"Recirculator"},
+  {name:"Osc/Filter 1"}, {name:"Osc/Filter 2"}, {name:"Osc/Filter 3"},
+  {name:"Osc/Filter 4"}, {name:"Osc/Filter 5"},
+  {name:"Bank A"}, {name:"Bank B"}, {name:"Bank C"},
+  {name:"Shape Gen 1"}, {name:"Shape Gen 2"}, {name:"Shape Gen 3"},
+  {name:"Shape Gen 4"}, {name:"Shape Gen 5"},
+];
+const PORT_NOTE = {
+  "Osc/Filter 2.In":"2nd Oscillator/Filter Input", "Osc/Filter 2.F":"2nd Oscillator/Filter Frequency",
+  "Osc/Filter 2.B":"2nd Oscillator/Filter Bandwidth",
+  "Osc/Filter 1.F":"1st Oscillator/Filter Frequency", "Osc/Filter 1.B":"1st Oscillator/Filter Bandwidth",
+  "Osc/Filter 3.F":"3rd Oscillator/Filter Frequency", "Osc/Filter 3.B":"3rd Oscillator/Filter Bandwidth",
+  "Osc/Filter 4.In":"4th Oscillator/Filter Input", "Osc/Filter 4.F":"4th Oscillator/Filter Frequency",
+  "Master.SL":"Master Section left input", "Master.SR":"Master Section right input",
+  "Bank C.1":"Bank C first column — idBankC selects the bank's function",
+  "Shape Gen 1.F":"1st Shape Generator Frequency", "Shape Gen 1.T":"1st Shape Generator Trigger",
+  "Shape Gen 2.F":"2nd Shape Generator Frequency", "Shape Gen 2.T":"2nd Shape Generator Trigger",
+  "Shape Gen 3.F":"3rd Shape Generator Frequency", "Shape Gen 3.T":"3rd Shape Generator Trigger",
+};
+// {row, mod, port, kind: 'formula'|'const'|'axis', v}
+const CELLS = [
+  {row:"OscFil1",  mod:"Osc/Filter 2", port:"In", kind:"const",   v:1},
+  {row:"OscFil2",  mod:"Master",       port:"SL", kind:"formula", v:"D"},
+  {row:"OscFil2",  mod:"Master",       port:"SR", kind:"formula", v:"D"},
+  {row:"OscFil2",  mod:"Bank C",       port:"1",  kind:"const",   v:1},
+  {row:"OscFil3",  mod:"Osc/Filter 2", port:"In", kind:"formula", v:"I"},
+  {row:"OscFil4",  mod:"Master",       port:"SL", kind:"formula", v:"D"},
+  {row:"OscFil4",  mod:"Master",       port:"SR", kind:"formula", v:"D"},
+  {row:"Direct1",  mod:"Osc/Filter 1", port:"F",  kind:"axis",    v:"X"},
+  {row:"Direct1",  mod:"Osc/Filter 1", port:"B",  kind:"formula", v:"C"},
+  {row:"Direct1",  mod:"Osc/Filter 2", port:"F",  kind:"formula", v:"A", primary:true},
+  {row:"Direct1",  mod:"Osc/Filter 2", port:"B",  kind:"formula", v:"B"},
+  {row:"Direct1",  mod:"Osc/Filter 3", port:"F",  kind:"axis",    v:"X"},
+  {row:"Direct1",  mod:"Osc/Filter 3", port:"B",  kind:"formula", v:"J"},
+  {row:"Direct1",  mod:"Osc/Filter 4", port:"In", kind:"formula", v:"H"},
+  {row:"Direct1",  mod:"Osc/Filter 4", port:"F",  kind:"axis",    v:"X"},
+  {row:"Direct1",  mod:"Shape Gen 1",  port:"F",  kind:"const",   v:4},
+  {row:"Direct1",  mod:"Shape Gen 1",  port:"T",  kind:"axis",    v:"W"},
+  {row:"Direct1",  mod:"Shape Gen 2",  port:"F",  kind:"formula", v:"F"},
+  {row:"Direct1",  mod:"Shape Gen 2",  port:"T",  kind:"axis",    v:"W"},
+  {row:"Direct1",  mod:"Shape Gen 3",  port:"F",  kind:"const",   v:0.75},
+  {row:"Direct1",  mod:"Shape Gen 3",  port:"T",  kind:"axis",    v:"W"},
+  {row:"Multiply", mod:"Osc/Filter 1", port:"F",  kind:"formula", v:"E"},
+  {row:"Multiply", mod:"Osc/Filter 2", port:"In", kind:"formula", v:"K"},
+  {row:"Multiply", mod:"Osc/Filter 3", port:"F",  kind:"formula", v:"G"},
+  {row:"Multiply", mod:"Osc/Filter 4", port:"F",  kind:"const",   v:0.25},
+];
+// Theme.qml formulaRest / formulaHeld, indices 0..10 = letters A..K
+const F_REST = ["#608DBB","#618DBB","#628DBB","#638CBC","#658CBC","#668BBC","#678BBC","#688BBC","#6A8ABD","#6B8ABD","#6C89BD"];
+const F_HELD = ["#47B3FF","#4CB3FF","#50B2FF","#55B1FF","#59B0FF","#5DAFFF","#61AFFF","#64AEFF","#68ADFF","#6CACFF","#6FABFF"];
+const letterIdx = L => L.charCodeAt(0) - 65; // 'A'->0
+const fColour = (L, held) => (held?F_HELD:F_REST)[letterIdx(L)];
+
+const AXIS_COLOUR = {X:{r:"#A079AA",h:"#DB87F1"}, W:{r:"#B07492",h:"#F97CC1"}};
+
+// macro rail — real names from "the analog"'s own control text, roman
+// numerals where the header names it and this preset does not.
+const MACROS = [
+  {num:"i",   name:"cutoff",  cat:"filter"},
+  {num:"ii",  name:null,      cat:null},
+  {num:"iii", name:null,      cat:null},
+  {num:"iv",  name:"vibrato", cat:"depth"},
+  {num:"v",   name:"release", cat:"envelope"},
+  {num:"vi",  name:null,      cat:null},
+];
+const CAT_COLOUR = {filter:"#66976B", depth:"#499A87", envelope:"#3F98A1"};
+const CAT_COLOUR_H = {filter:"#57CA6A", depth:"#00CFAA", envelope:"#00CBDF"};
+
+// ── ring geometry ────────────────────────────────────────────────────────
+const CX=250, CY=164, R=128, LABEL_R = R+14;
+const srcAngle = i => 100 + i*10;   // deg, standard math convention, 17 items
+const destAngle = i => 80 - i*10;
+const pt = (cx,cy,r,deg) => {
+  const rad = deg*Math.PI/180;
+  return {x: cx + r*Math.cos(rad), y: cy - r*Math.sin(rad)};
+};
+
+const svg = document.getElementById("ringSvg");
+let state = {level:"overview", cell:null, filter:null, ask:null};
+
+function srcPoint(i){ return pt(CX,CY,R, srcAngle(i)); }
+function destPoint(i){ return pt(CX,CY,R, destAngle(i)); }
+
+function cellColour(cell, held){
+  if (cell.kind === "formula") return fColour(cell.v, held);
+  if (cell.kind === "axis") return held ? AXIS_COLOUR[cell.v].h : AXIS_COLOUR[cell.v].r;
+  return held ? "#8A8079" : "#4A443F";
+}
+
+function cellsFor(row, mod){
+  return CELLS.filter(c => (row==null||c.row===row) && (mod==null||c.mod===mod));
+}
+function cellsTouching(kind, name){
+  return kind==="row" ? cellsFor(name,null) : cellsFor(null,name);
+}
+
+function chordPath(a,b){
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+  const ctrlX = mx + (CX-mx)*0.62, ctrlY = my + (CY-my)*0.62;
+  return `M ${a.x},${a.y} Q ${ctrlX},${ctrlY} ${b.x},${b.y}`;
+}
+
+function drawRing(){
+  svg.innerHTML = "";
+  const g = el("g", {});
+  svg.appendChild(g);
+
+  // centre label
+  const c1 = el("text", Object.assign({x:CX,y:CY-6,class:"centreLabel strong"},{}));
+  c1.textContent = `25 cells`;
+  const c2 = el("text", {x:CX,y:CY+8,class:"centreLabel"});
+  c2.textContent = `11 formulas · A–K`;
+  g.appendChild(c1); g.appendChild(c2);
+
+  // chords (draw before ticks so ticks sit on top)
+  CELLS.forEach((cell, idx) => {
+    const si = SRC.findIndex(s=>s.name===cell.row);
+    const di = DEST.findIndex(d=>d.name===cell.mod);
+    const a = srcPoint(si), b = destPoint(di);
+    const isPrimary = !!cell.primary;
+    const isFocused = state.filter && (
+      (state.filter.kind==="row" && cell.row===state.filter.name) ||
+      (state.filter.kind==="mod" && cell.mod===state.filter.name)
+    );
+    const isOpenCell = state.cell === cell;
+    const held = isPrimary || isOpenCell || isFocused;
+    const col = cellColour(cell, held);
+    const width = isPrimary ? 3.4 : (isOpenCell ? 3.2 : (isFocused ? 2.4 : (cell.kind==="formula" ? 1.7 : 1.2)));
+    const opacity = state.filter && !isFocused ? 0.10 : (cell.kind==="formula" ? (held?1:0.55) : (held?0.85:0.30));
+
+    const hit = el("path", {d:chordPath(a,b), stroke:"transparent", "stroke-width":14,
+      fill:"none", style:"cursor:pointer;"});
+    hit.addEventListener("click", ()=>selectCell(cell));
+    g.appendChild(hit);
+
+    const vis = el("path", {d:chordPath(a,b), stroke:col, "stroke-width":width,
+      fill:"none", opacity, "pointer-events":"none",
+      "stroke-linecap":"round"});
+    g.appendChild(vis);
+
+    if (isPrimary && state.level==="overview"){
+      const mx=(a.x+b.x)/2, my=(a.y+b.y)/2;
+      const bead = el("circle", {cx:mx*0.38+CX*0.62, cy:my*0.38+CY*0.62, r:5, fill:col,
+        style:"cursor:pointer;"});
+      bead.addEventListener("click", ()=>selectCell(cell));
+      g.appendChild(bead);
+    }
+  });
+
+  // ticks + labels, sources
+  SRC.forEach((s,i)=>{
+    const p = srcPoint(i);
+    const has = CELLS.some(c=>c.row===s.name);
+    const isFocused = state.filter && state.filter.kind==="row" && state.filter.name===s.name;
+    const dot = el("circle", Object.assign({cx:p.x,cy:p.y,r:isFocused?5:3.4,
+      fill:isFocused?"#FF7F66":(has?"#EEE6E0":"#5A5450")},{class:"tickDot"}));
+    dot.addEventListener("click", ()=>filterBy("row", s.name));
+    g.appendChild(dot);
+    const lp = pt(CX,CY,LABEL_R+ (s.name.length*1.4), srcAngle(i));
+    const t = el("text", {x:lp.x-6, y:lp.y+3, "text-anchor":"end",
+      class:"tickLabel"+((has||isFocused)?" lit":"")});
+    t.textContent = s.name;
+    t.style.cursor="pointer";
+    t.addEventListener("click", ()=>filterBy("row", s.name));
+    g.appendChild(t);
+  });
+  // ticks + labels, destinations
+  DEST.forEach((d,i)=>{
+    const p = destPoint(i);
+    const has = CELLS.some(c=>c.mod===d.name);
+    const isFocused = state.filter && state.filter.kind==="mod" && state.filter.name===d.name;
+    const dot = el("circle", Object.assign({cx:p.x,cy:p.y,r:isFocused?5:3.4,
+      fill:isFocused?"#FF7F66":(has?"#EEE6E0":"#5A5450")},{class:"tickDot"}));
+    dot.addEventListener("click", ()=>filterBy("mod", d.name));
+    g.appendChild(dot);
+    const lp = pt(CX,CY,LABEL_R+2, destAngle(i));
+    const t = el("text", {x:lp.x+6, y:lp.y+3, "text-anchor":"start",
+      class:"tickLabel"+((has||isFocused)?" lit":"")});
+    t.textContent = d.name;
+    t.style.cursor="pointer";
+    t.addEventListener("click", ()=>filterBy("mod", d.name));
+    g.appendChild(t);
+  });
+}
+
+// ── dock ─────────────────────────────────────────────────────────────────
+const dock = document.getElementById("dock");
+
+function backBtn(label, fn){
+  const b = document.createElement("div");
+  b.className = "dockBack"; b.textContent = "‹ " + label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+function valueReading(cell){
+  if (cell.kind==="formula") return {text:`ccMatVal — formula ${cell.v}`, col:fColour(cell.v,true)};
+  if (cell.kind==="const") return {text:`ccMatVal ${cell.v}`, col:"#8A8079"};
+  return {text:`built-in axis ${cell.v}${cell.v==="X"?" (pitch)":""}`, col:AXIS_COLOUR[cell.v].h};
+}
+
+function renderOverview(){
+  dock.innerHTML = "";
+  const title = document.createElement("div");
+  title.className = "dockTitle"; title.textContent = `"the analog"`;
+  dock.appendChild(title);
+  const note = document.createElement("div");
+  note.className = "dockNote";
+  note.textContent = "bank 33 · preset 120 — 25 patch cells, 11 formulas (A–K), captured 2026-07-31.";
+  dock.appendChild(note);
+
+  [["formula","#678BBC","tint = which formula (Theme's own ramp)"],
+   ["fixed number","#8A8079","a constant, no formula, no macro"],
+   ["built-in axis","#DB87F1","routed from the matrix's own X or W term"]].forEach(([label,col,desc])=>{
+    const r = document.createElement("div"); r.className="legendRow";
+    const sw = document.createElement("span"); sw.className="sw"; sw.style.background=col;
+    r.appendChild(sw);
+    const t = document.createElement("span"); t.innerHTML = `<b style="color:var(--ink)">${label}</b> — ${desc}`;
+    r.appendChild(t);
+    dock.appendChild(r);
+  });
+
+  const g = document.createElement("div");
+  g.className = "dockGrounding";
+  g.innerHTML = `Nothing here is a page. Tap a thread on the ring — the dock beside it becomes the reading; tap its pedal and the same dock becomes the compass. Tap <code>‹</code> to come back, exactly the same way each level down.`;
+  dock.appendChild(g);
+}
+
+function renderFilterList(kind, name){
+  dock.innerHTML = "";
+  dock.appendChild(backBtn("ring", ()=>{ state.filter=null; state.level="overview"; drawRing(); renderOverview(); renderMacroRail(); }));
+  const title = document.createElement("div");
+  title.className = "dockTitle";
+  title.textContent = kind==="row" ? `From ${name}` : `Into ${name}`;
+  dock.appendChild(title);
+  const note = document.createElement("div");
+  note.className = "dockNote";
+  if (kind==="row"){
+    const s = SRC.find(s=>s.name===name);
+    note.textContent = s.note ? `"${s.note}" — Haken's own words.` : "";
+  }
+  dock.appendChild(note);
+
+  const cells = cellsTouching(kind, name);
+  if (!cells.length){
+    const e = document.createElement("div"); e.className="dockRow";
+    e.textContent = "no patched cell touches this — a dim tick, correctly.";
+    dock.appendChild(e);
+  }
+  cells.forEach(cell=>{
+    const row = document.createElement("div"); row.className="listRow";
+    const sw = document.createElement("span"); sw.className="sw";
+    sw.style.background = cellColour(cell, true);
+    row.appendChild(sw);
+    const label = document.createElement("span");
+    label.innerHTML = kind==="row"
+      ? `${cell.mod} · <b style="color:var(--ink)">${cell.port}</b> <span class="to">= ${valueReading(cell).text}</span>`
+      : `${cell.row} <span class="to">= ${valueReading(cell).text}</span>`;
+    row.appendChild(label);
+    row.addEventListener("click", ()=>selectCell(cell));
+    dock.appendChild(row);
+  });
+
+  const g = document.createElement("div"); g.className="dockGrounding";
+  g.innerHTML = `The precision fallback: when a thread is thinner than a
+    fingertip, tap the NAME instead — every cell it touches, listed, still one
+    tap from its own reading.`;
+  dock.appendChild(g);
+}
+
+function portNoteFor(cell){
+  return PORT_NOTE[`${cell.mod}.${cell.port}`] || `${cell.mod} · ${cell.port}`;
+}
+
+function renderCell(cell){
+  dock.innerHTML = "";
+  dock.appendChild(backBtn("ring", ()=>{ state.cell=null; state.level="overview"; drawRing(); renderOverview(); renderMacroRail(); }));
+  const title = document.createElement("div");
+  title.className = "dockTitle";
+  title.textContent = `${cell.row} → ${cell.mod} · ${cell.port}`;
+  dock.appendChild(title);
+  const note = document.createElement("div");
+  note.className = "dockNote";
+  const s = SRC.find(s=>s.name===cell.row);
+  note.textContent = `"${s.note}" — ${portNoteFor(cell)}`;
+  dock.appendChild(note);
+
+  const reading = valueReading(cell);
+  const pill = document.createElement("div");
+  pill.className = "pill";
+  pill.style.background = "rgba(255,255,255,.06)";
+  pill.style.border = `1px solid ${reading.col}`;
+  pill.style.color = reading.col;
+  pill.textContent = reading.text;
+  dock.appendChild(pill);
+
+  // shared-port siblings
+  const siblings = CELLS.filter(c=>c!==cell && c.mod===cell.mod && c.port===cell.port);
+  if (siblings.length){
+    const sib = document.createElement("div"); sib.className="dockRow";
+    sib.innerHTML = `<b>also feeds this port:</b> ` + siblings.map(s=>`${s.row} = ${valueReading(s).text}`).join(", ")
+      + ` — the same port summed from two rows at once.`;
+    dock.appendChild(sib);
+  }
+
+  if (cell.kind === "formula"){
+    const btn = document.createElement("div");
+    btn.className = "pedalBtn";
+    btn.style.borderColor = fColour(cell.v, true);
+    btn.style.color = fColour(cell.v, true);
+    btn.textContent = `▸ open formula ${cell.v}`;
+    btn.addEventListener("click", ()=>openFormula(cell.v));
+    dock.appendChild(btn);
+  } else if (cell.kind === "axis"){
+    const r = document.createElement("div"); r.className="dockRow";
+    r.innerHTML = `A built-in special value, not a formula and not a fixed
+      number — routed straight from the matrix's own <b>${cell.v}</b> term.
+      No pedal: there is nothing behind it to open.`;
+    dock.appendChild(r);
+  } else {
+    const r = document.createElement("div"); r.className="dockRow";
+    r.innerHTML = `A fixed value. ${(cell.v%1!==0) ? "Fractional constants ride <code>ccMatDecHi</code>/<code>ccMatDecLo</code> ahead of <code>ccMatVal</code>." : ""} No pedal: there is nothing behind it to open.`;
+    dock.appendChild(r);
+  }
+
+  const g = document.createElement("div"); g.className="dockGrounding";
+  g.innerHTML = `A NEW connection here sends <code>ccRow</code> (CC 40) ·
+    <code>ccCol</code> (CC 41) · <code>ccMatVal</code> (CC 44) the instant a
+    finger lifts. The device never answers — this thread is drawn at full
+    strength on commit, never faded toward a "confirmed" state that this
+    protocol has no way to reach.`;
+  dock.appendChild(g);
+}
+
+function compassSvg(){
+  const S = el("svg", {width:220, height:200, viewBox:"0 0 220 200"});
+  const cx=110, cy=100, hubR=30, spokeLen=62;
+  const axes = [
+    {pos:[cx,cy-spokeLen], label:"W", sub:"idle wSgConstant × m10p0", dim:true, col:"#5A5450"},
+    {pos:[cx+spokeLen,cy], label:"X", sub:"— × m1p0", dim:true, col:"#5A5450"},
+    {pos:[cx,cy+spokeLen], label:"Y", sub:'macro i "cutoff" × m10p0', dim:false, col:CAT_COLOUR_H.filter,
+      sub2:"linear 0.00–0.98"},
+    {pos:[cx-spokeLen,cy], label:"Z", sub:'macro i "cutoff" × m10p0', dim:false, col:CAT_COLOUR_H.filter,
+      sub2:"squared 0.00–0.50"},
+  ];
+  axes.forEach(a=>{
+    S.appendChild(el("line", {x1:cx,y1:cy,x2:a.pos[0],y2:a.pos[1],
+      stroke:a.dim?"#2D2824":a.col, "stroke-width":a.dim?1.5:2.5}));
+  });
+  S.appendChild(el("circle", {cx,cy,r:hubR, fill:"#191512", stroke:"#2D2824", "stroke-width":1.5}));
+  const hub = el("text", {x:cx,y:cy+4,class:"hubText"}); hub.textContent="fAdd";
+  S.appendChild(hub);
+  axes.forEach(a=>{
+    const bx=a.pos[0], by=a.pos[1];
+    S.appendChild(el("circle", {cx:bx,cy:by,r:20, fill:a.dim?"#141110":"rgba(102,151,107,.14)",
+      stroke:a.col, "stroke-width":a.dim?1:2}));
+    const t = el("text", {x:bx,y:by-2, "text-anchor":"middle",
+      class:"axisLabel"+(a.dim?" dim":"")}); t.textContent=a.label;
+    S.appendChild(t);
+    const s1 = el("text", {x:bx,y:by+9,"text-anchor":"middle",class:"axisSub"});
+    s1.textContent = a.dim ? "idle" : "cutoff";
+    S.appendChild(s1);
+  });
+  return wrapCompass(S, axes);
+}
+function wrapCompass(S, axes){
+  const outer = document.createElement("div");
+  outer.style.display="flex"; outer.style.flexDirection="column"; outer.style.gap="4px";
+  outer.appendChild(S);
+  const capt = document.createElement("div");
+  capt.style.fontSize="9.5px"; capt.style.color="var(--ink-faint)"; capt.style.fontFamily="var(--mono)";
+  capt.style.lineHeight="1.6";
+  capt.innerHTML = axes.map(a=>`<span style="color:${a.dim?'var(--ink-faint)':a.col}">${a.label}</span> ${a.sub}${a.sub2?" — "+a.sub2:""}`).join("<br/>");
+  outer.appendChild(capt);
+  return outer;
+}
+
+function renderCompassKnown(){
+  dock.innerHTML = "";
+  dock.appendChild(backBtn(`Direct1 → Osc/Filter 2 · F`, ()=>{ selectCell(state.cell); }));
+  const pill = document.createElement("div");
+  pill.className = "pill";
+  pill.style.background = "rgba(103,139,188,.14)";
+  pill.style.border = "1px solid " + F_HELD[0];
+  pill.style.color = F_HELD[0];
+  pill.textContent = "READ THIS SESSION — ccFormSel 1 echoed";
+  dock.appendChild(pill);
+
+  const wrap = document.createElement("div");
+  wrap.className = "compassWrap";
+  wrap.appendChild(compassSvg());
+  const legend = document.createElement("div");
+  legend.style.fontSize="10.5px"; legend.style.color="var(--ink-faint)";
+  legend.style.lineHeight="1.7"; legend.style.fontFamily="var(--face)";
+  legend.innerHTML = `<b style="color:var(--ink)">fAdd</b> — W + X + Y + Z<br/>
+    blend <b style="color:${CAT_COLOUR_H.envelope}">psMacro</b> — crossfades
+    primary/secondary via macro v <b style="color:${CAT_COLOUR_H.envelope}">"release"</b><br/>
+    <span style="opacity:.8">idVEndY 98↔100, idPersist 0↔90 — a persistence control, in effect.</span>`;
+  wrap.appendChild(legend);
+  dock.appendChild(wrap);
+
+  const g = document.createElement("div"); g.className="dockGrounding";
+  g.innerHTML = `Every number above is <code>docs/EAGANMATRIX_FORMULAS.md</code>
+    §3–§9's own decode of the real stream-19 block for formula A — not
+    invented for this page. This face is read-only, like the grid's and
+    MODULES' own — a write needs the standalone FORMULAS editor's own
+    <code>writable: true</code> door.`;
+  dock.appendChild(g);
+}
+
+let askTimer = null;
+function renderCompassAsk(letter){
+  dock.innerHTML = "";
+  dock.appendChild(backBtn(`formula ${letter}`, ()=>{ selectCell(state.cell); }));
+  const reading = state.ask === letter+"-reading";
+  const done = state.ask === letter+"-done";
+  const pill = document.createElement("div");
+  pill.className = "pill" + (reading ? " mchip pulse" : "");
+  pill.style.background = "rgba(90,84,80,.18)";
+  pill.style.border = reading ? "1px solid #F8CD00" : "1px dashed #5A5450";
+  pill.style.color = reading ? "#F8CD00" : "#99908A";
+  pill.textContent = reading ? "READING…" : "NOT READ THIS SESSION";
+  dock.appendChild(pill);
+
+  if (done){
+    const body = document.createElement("div"); body.className="dockRow";
+    body.innerHTML = `Only formula A's numbers come from a real capture
+      (<code>tests/fixtures/config-dump-with-formulas-the-analog.json</code>).
+      This sketch does not invent axes, macros or a blend for formula
+      <b>${letter}</b> — that would need its own
+      <code>ccFormSel</code> ${letterIdx(letter)+1} → <code>matRefresh</code>
+      round trip against real hardware, same as A's own once did.`;
+    dock.appendChild(body);
+  } else {
+    const body = document.createElement("div"); body.className="dockRow";
+    body.innerHTML = `Formula <b>${letter}</b> is real — a cell of this
+      preset genuinely holds it — but its axes were never asked for. One
+      <code>matRefresh</code> answers ONE formula, and this capture only
+      ever asked for A.`;
+    dock.appendChild(body);
+    const btn = document.createElement("div");
+    btn.className = "pedalBtn";
+    btn.style.borderColor = "#F8CD00"; btn.style.color = "#F8CD00";
+    btn.textContent = "ASK →  ccFormSel " + (letterIdx(letter)+1) + " · matRefresh";
+    btn.addEventListener("click", ()=>{
+      state.ask = letter+"-reading";
+      renderCompassAsk(letter);
+      clearTimeout(askTimer);
+      askTimer = setTimeout(()=>{ state.ask = letter+"-done"; renderCompassAsk(letter); }, 900);
+    });
+    dock.appendChild(btn);
+  }
+
+  const g = document.createElement("div"); g.className="dockGrounding";
+  g.innerHTML = `This IS the honest state <code>FormulaFace.qml</code>'s own
+    ask/reading/known vocabulary already uses on the shipped panel — reused
+    here, not reinvented, because a formula block this page cannot decode
+    must never be drawn as though it could.`;
+  dock.appendChild(g);
+}
+
+function selectCell(cell){
+  state.level = "cell"; state.cell = cell; state.filter = null; state.ask = null;
+  drawRing(); renderCell(cell);
+  renderMacroRail();
+}
+function filterBy(kind, name){
+  state.level = "filter"; state.filter = {kind, name}; state.cell = null;
+  drawRing(); renderFilterList(kind, name);
+  renderMacroRail();
+}
+function openFormula(letter){
+  state.level = "formula";
+  drawRing();
+  if (letter === "A") renderCompassKnown();
+  else { state.ask = null; renderCompassAsk(letter); }
+  renderMacroRail();
+}
+
+function renderMacroRail(){
+  const rail = document.getElementById("macroRail");
+  rail.innerHTML = "";
+  const inUse = new Set();
+  if (state.level === "formula" && state.cell && state.cell.v === "A"){
+    inUse.add("i"); inUse.add("v");
+  }
+  MACROS.forEach(m=>{
+    const chip = document.createElement("div");
+    chip.className = "mchip" + (m.name ? " named" : "") + (inUse.has(m.num) ? " pulse" : "");
+    if (m.cat && inUse.has(m.num)){
+      chip.style.borderColor = CAT_COLOUR_H[m.cat];
+      chip.style.color = CAT_COLOUR_H[m.cat];
+    } else if (m.cat){
+      chip.style.borderColor = CAT_COLOUR[m.cat];
+    }
+    chip.innerHTML = `<span class="num">${m.num}</span>${m.name ? " "+m.name : ""}`;
+    rail.appendChild(chip);
+  });
+  const ext = document.createElement("div");
+  ext.className = "mext";
+  ext.textContent = "vii…xc — 84 extended macros";
+  rail.appendChild(ext);
+}
+
+drawRing();
+renderOverview();
+renderMacroRail();
+})();
+</script>

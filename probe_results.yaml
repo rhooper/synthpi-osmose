@@ -1,0 +1,113 @@
+################################################################################
+# probe_results.yaml — which tier-B parameters actually work on the Osmose.
+#
+# Every entry below was confirmed BY EAR on real hardware, not inferred. The
+# device gives no observable acknowledgement over MIDI, so a person listened
+# and said what changed. Produced by scripts/probe_params.py.
+#
+# The app reads this via --probed: a tier-B parameter listed as confirmed is
+# shown as a normal control; one that is absent stays hidden. Without this file
+# every tier-B control renders hatched, which is the honest default.
+#
+# Committed rather than gitignored: these are facts about the Osmose, not about
+# one machine. If a firmware update changes them, re-run the prober and say so
+# here.
+################################################################################
+
+probed:
+  date: 2026-07-27
+  device: Expressive E Osmose
+  port: "Osmose:Osmose  20:1"   # USB port 2, the Haken port
+  method: >
+    Alternating a bypassed reference note with the parameter engaged, listened
+    to by the owner. A value is only marked confirmed when the TEST notes
+    differed from EACH OTHER, not merely from the reference — differing from
+    the reference alone would only prove the surrounding stage was audible.
+
+# THE HEADLINE: every tier-B parameter tested came back working. Expressive E
+# publish 20 CCs for the Osmose and omit CC 90/91/92 while documenting CC 93
+# from the same contiguous block. That omission is not a description of the
+# firmware — all three respond. Likewise CC 95/96, and the whole channel-16
+# poke mechanism.
+
+confirmed:
+  # ── Channel-16 pokes (stream 20, s_Mat_Poke) ─────────────────────────
+  # ReciType was the decisive test: it proves the poke MECHANISM, not just
+  # one parameter. Reverb -> analog echo -> long reverb were clearly distinct.
+  fx_algorithm: true        # id 62 ReciType
+  output_stage: true        # id 16 CompOpt — drive was audibly dirtier/louder
+
+  # ── The compressor/drive block, CC 90-92 ─────────────────────────────
+  # CC 90 was easiest to hear as tanh DRIVE rather than as a compressor
+  # threshold; CC 92 likewise as drive makeup. CC 91 needed short repeated
+  # notes, since attack shows on onsets rather than on a sustained tone.
+  comp_threshold: true      # CC 90 ccThrDrv  — "Compressor Thresh / tanh Drive"
+  comp_attack: true         # CC 91 ccAtkCut  — "Compressor Attack"
+  comp_ratio: true          # CC 92 ccRatMkp  — "Compressor Ratio / tanh Makeup"
+
+  # ── Extra recirculator dials ─────────────────────────────────────────
+  # Also absent from Expressive E's list, also working. The FX page gets six
+  # dials rather than four.
+  fx_dial_5: true           # CC 95 ccReci5
+  fx_dial_6: true           # CC 96 ccReci6
+
+  # ── The Playing page, 2026-07-28 ─────────────────────────────────────
+  # Confirmed differently from everything above, and better: by WRITE-THEN-READ
+  # against a config dump, not by ear. Each was read, written to a different
+  # value, read back changed, restored, and read back restored. No listening
+  # and no judgement involved, which is the method CLAUDE.md says to prefer
+  # wherever the device reports the value at all.
+  # RENAMED 2026-08-02, from pressure_glide/glide_interval. The comment on the
+  # right was always the header's own name for them; the parameter map's was
+  # not. THE LOADER DOES NOT RAISE on a key here that names nothing in
+  # osmose.yaml — an unconfirmed tier-B parameter is DROPPED rather than shown,
+  # so renaming one file and not the other takes the control off the Playing
+  # page in silence. `test_shipped_probe_results_promote_every_entry` is what
+  # catches it, and there are TWO copies of this file (repo root and beside
+  # osmose.yaml); the app reads the first and that test reads the second.
+  mono_switch: true         # CC 9  ccMonoSwitch   0 -> 127, read back 127
+  mono_interval: true       # id 48 idMonoInt      2 -> 5,   read back 5
+  transpose: true           # id 44 idMiddleC     60 -> 62,  read back 62
+  voice_priority: true      # id 6  idPrio         1 -> 0,   read back 0
+  headphone_level: true     # CC 67 ccHpLevel     39 -> 45,  read back 45
+  line_level: true          # CC 68 ccLineLevel   73 -> 80,  read back 80
+
+  # ── Verified by READ-BACK rather than by ear ─────────────────────────
+  # Once the config dump decoder existed these could be checked objectively:
+  # write a value, request a dump, confirm it came back. No listening, no
+  # judgement call. Every one round-tripped exactly, and was restored after.
+  #   BendRange  107 -> wrote 30 -> read 30
+  #   Pedal1      64 -> wrote 30 -> read 30
+  #   Pedal2      12 -> wrote 30 -> read 30
+  #   ReciType    all seven legal values 0..6 round-tripped
+  #   CompOpt     0 and 1 both round-tripped
+  # Note CompOpt first appeared to fail because the test wrote 30 to a
+  # two-valued parameter; the device returned 14. Testing an enum with an
+  # out-of-range value proves nothing.
+  bend_range: true          # stream 20 id 40 — makes the Voice page real
+  pedal_1: true             # stream 20 id 52 — makes the Assign page real
+  pedal_2: true             # stream 20 id 53
+
+  # ── The preserve flags, 2026-07-30 ───────────────────────────────────
+  # Confirmed by a stronger method than write-then-read, because the question
+  # was not "does the write land" — it always did — but "does it still hold
+  # after a preset load". scripts/probe_preserve.py runs the 2x2:
+  #
+  #   idPresPed = 0   wrote Pedal2 = 12, confirmed 12, recalled -> came back 13
+  #   idPresPed = 1   same sequence -> stayed 12
+  #
+  # Pedal1 moved 66 -> 64 in the first and held at 66 in the second, so the
+  # flag covers both pedals as the header says. BendRange moved 107 -> 96 in
+  # BOTH, which is idPresEnc's territory and the reason preserve_bend exists.
+  preserve_pedals: true     # stream 20 id 57 idPresPed
+  preserve_bend: true       # stream 20 id 58 idPresEnc
+
+# Read off the hardware while decoding a dump, and worth recording because it
+# turns opaque numbers into meaningful options: a pedal assignment value IS the
+# CC number that pedal sends. The device shipped with Pedal1 = 64 (sustain) and
+# Pedal2 = 12 (macro i), matching Expressive E's documented defaults exactly.
+
+# Not tested, so not claimed.
+untested:
+  - id: extended_macros
+    note: m7-m90 via CC 40-63/102-119 with the CC 86 / CC 97 LSB bank select

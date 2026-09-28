@@ -1,0 +1,103 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# Worktrees (see CLAUDE.md — feature work happens in .worktrees/)
+.worktrees/
+
+*.midilog
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+
+# The SQL store itself is NOT tracked — it is a binary, it is rebuilt from the
+# export with `scripts/presets_db.py import`, and each machine's copy
+# differs by whatever it has scanned since.
+*.db
+*.db-wal
+*.db-shm
+
+# preset_database.json is deliberately NOT ignored. It costs 30-40 minutes of
+# audible scanning to rebuild and cannot be regenerated without the hardware,
+# so it is worth version control despite being generated. It has been lost
+# twice; see the notes in osmose_ui/device/presets.py.
+#
+# It is the EXPORT, not the store: `presets_db.py export` writes it and
+# `presets_db.py import` rebuilds a database from it. Note deploy.sh excludes
+# it from rsync in both directions, so the Pi's copy and this one stay
+# independent.
+
+# Stamped by scripts/deploy.sh so a tree without .git — which is every
+# deployed tree — can still say which build it is. Never committed: it would be
+# stale the moment it was.
+osmose_ui/_version.txt
+osmose/_version.txt
+
+# Subagent worktrees — created by the Agent tool, never part of the repo.
+.claude/worktrees/
+
+# Local working notes for THIS checkout, on THIS machine — how to drive the
+# thing, not what it is. `docs/` records the project and is committed; this
+# records the environment, goes stale the moment you move, and must not.
+RESUMING.md
+
+# The Haken Editor — 183 MB of somebody else's application, kept locally as
+# reference for the protocol work. Not ours to redistribute, and 2,111 files of
+# it went into a commit by accident once: `git add -A` cannot tell a reference
+# copy from a source tree, and nothing in the repository said which this was.
+ref/
+
+# Rendered preset diagrams — `gen_preset_blocks.py` and `gen_preset_report.py`.
+# The --all run is 609 pages and ~128 MB, more than twelve times this
+# repository's entire pack. Wholly derived from presets/*.json (which IS
+# tracked) plus the generator, and rebuilt in under two minutes — so unlike
+# preset_database.json above, nothing here costs hardware time to reproduce.
+# The loose pages beside the directory are the same generator's output for
+# one preset and are ignored for the same reason.
+docs/presets/blocks/
+docs/presets/*.html
+
+# The worked example's own output, for the same reason one line up: the page
+# is derived from `elk_blocks_example.py` in under a second, and the zip is
+# `make_zip.sh` re-run. The SOURCES of both are tracked.
+scripts/example/*.html
+scripts/example/*.zip
+
+# Timestamped database backups. `*.db` above does not match `.db.bak-<stamp>`,
+# and one of these is 8.8 MB.
+*.db.bak-*
+
+# Syncthing's in-flight copies. `*.db` above does not match a name ending
+# `.tmp`, and one of these sat at the root at 16.8 MB, untracked and unignored,
+# one `git add -A` away from the pack. CLAUDE.md says to delete them; this says
+# they are never staged in the meantime.
+.syncthing.*.tmp
+*.tmp
+
+# Claude Code's per-machine state. Until 2026-09-28 these were ignored only by
+# the owner's global ignore file and .git/info/exclude, neither of which a
+# clone has. settings.json itself IS tracked: it documents the permission
+# discipline this tree is worked under.
+.claude/settings.local.json
+.claude/scheduled_tasks*
+
+# Session notes for one machine, from a memory plugin.
+.remember/
+
+# The Osmose-specific data — the exported factory-preset archive and the
+# scanned library's JSON export — lives in the PRIVATE osmose-data repository
+# beside this tree since 2026-09-28 (osmose/store/presets.py resolves it). A
+# local export made without that checkout lands here, and stays out of git.
+presets/
+preset_database.json

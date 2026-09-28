@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://synthpi-osmose.invalid/osmose-preset-archive.schema.json",
+  "title": "Osmose preset — archived",
+  "description": "The wire truth (osmose-preset.schema.json) plus this app's own tracked bookkeeping. This is the shape written to presets/<bank>-<program>.json.",
+  "allOf": [
+    {"$ref": "osmose-preset.schema.json"}
+  ],
+  "type": "object",
+  "unevaluatedProperties": false,
+  "properties": {
+    "bank": {"type": "integer", "minimum": 30, "maximum": 34, "description": "A dump never states its own slot — this is what WE asked for at recall time."},
+    "program": {"type": "integer", "minimum": 0, "maximum": 127},
+    "favourite": {"type": "boolean", "description": "Ours, not the device's — the Osmose's own favourites live in its browser and nothing can read them."},
+    "captured_at": {"type": "string", "format": "date-time", "description": "ISO-8601 UTC, when this snapshot was recorded."},
+    "capture": {
+      "type": "object",
+      "description": "Provenance of the raw capture, when 'raw' is present.",
+      "additionalProperties": false,
+      "properties": {
+        "format": {"type": "string"},
+        "bursts": {"type": "integer", "minimum": 1}
+      }
+    }
+  },
+  "required": ["bank", "program", "favourite"]
+}

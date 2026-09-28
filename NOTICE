@@ -1,0 +1,95 @@
+NOTICE — third-party material in synthpi-osmose
+=================================================
+
+synthpi-osmose is Copyright (c) 2026 Rose Hooper and is offered under the MIT
+licence in LICENSE. That grant covers this project's own code, documents and
+data. It does not cover the material listed here, which is present under its
+own terms or as cited quotation, and it does not relicense anything it names.
+Where a document quotes one of these sources it says so at the quotation.
+
+1. Haken Audio — the EaganMatrix MIDI protocol header, HakenMidi.h
+   "Haken Audio Midi Protocol by Lippold Haken, (C) Copyright 1999-2026".
+   The header carries a copyright notice and NO licence grant. This project
+   reads it as a description of how the instrument behaves: the protocol
+   facts — ids, byte layouts, device behaviour — are used throughout
+   osmose/wire/ and osmose/core/, and the header's own wording is quoted
+   where a document or a comment says so (docs/OSMOSE_MIDI_PROTOCOL.md,
+   osmose/wire/haken.py's column and row notes, osmose/core/config_fields.py's
+   cited descriptions). The header itself is not redistributed; it lives
+   under the gitignored ref/. Haken Audio's permission for the quoted wording
+   is PENDING — docs/OSMOSE_MIDI_PROTOCOL.md § Licensing of HakenMidi.h is the
+   full account and this project's own rule about it. The copy this project
+   read is the one bundled in pachde-CHEM (item 5); bundling does not
+   relicense it.
+
+2. Haken Audio — the Haken Editor, build 1052 (Max/MSP patches), proprietary.
+   Short excerpts — comment boxes and message-box text, each cited to the
+   file and object id it came from — are quoted as evidence in
+   docs/HAKEN_EDITOR_EVIDENCE.md and docs/KNOB_UNITS.md § 11. The editor is
+   not redistributed.
+
+3. Haken Audio — the EaganMatrix User Guide and the EaganMatrix Overlay
+   Developer's Guide; Expressive E — the Osmose Preset Cookbook. Page-cited
+   excerpts of a sentence or three each in docs/VENDOR_DOCUMENTATION.md.
+   Expressive E's knowledge-base articles are paraphrased there, not quoted.
+   None of the documents is redistributed.
+
+4. Expressive E / Haken Audio — factory preset data. None of it is in this
+   repository. The factory library as the owner's own instrument transmitted
+   it (the exported preset archive, the scanned library's names, designers
+   and tags, and the wire captures the suite once ran on) lives in a PRIVATE
+   data repository, osmose-data, since 2026-09-28; sharing it is pending the
+   vendors' permission. The suite runs on generated fixtures
+   (tests/fixtures/README.md). What remains here about the factory presets is
+   prose: measurements and worked examples in docs/ that name presets and
+   credit their designers by the names the vendors publish, and hand-typed
+   test strings that reproduce a control-text quirk. No preset's data —
+   patch, configuration, formulas, raw bytes — is redistributed.
+
+5. Paul Chase Dempsey — pachde-CHEM, https://github.com/Paul-Dempsey/pachde-CHEM
+   MIT. The preset tag vocabulary in osmose/core/tags.py was transcribed from
+   its src/em/preset-meta.cpp and since checked against the vendor's own
+   tables. Its licence, reproduced as the MIT licence requires:
+
+     MIT License
+
+     Copyright (c) 2024-2025 Paul Chase Dempsey
+
+     Permission is hereby granted, free of charge, to any person obtaining a
+     copy of this software and associated documentation files (the
+     "Software"), to deal in the Software without restriction, including
+     without limitation the rights to use, copy, modify, merge, publish,
+     distribute, sublicense, and/or sell copies of the Software, and to
+     permit persons to whom the Software is furnished to do so, subject to
+     the following conditions:
+
+     The above copyright notice and this permission notice shall be included
+     in all copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+     OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+     MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+     IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+     CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+     TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+     SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+6. The Eclipse Foundation and the elkjs contributors — elkjs 0.12.0,
+   "EPL-2.0 OR GPL-3.0-or-later", taken here under EPL-2.0.
+   scripts/vendor/elk.bundled.js, unmodified; the licence text is
+   scripts/vendor/LICENSE-EPL-2.0.md and scripts/vendor/README.md records
+   provenance, version and the sha256 that tests/test_elk_bridge.py enforces.
+   Used only by the block-diagram tooling under scripts/; nothing under
+   osmose/ imports it.
+
+7. The Oswald Project Authors — Oswald, SIL Open Font License 1.1
+   "Copyright 2016 The Oswald Project Authors
+   (https://github.com/googlefonts/OswaldFont)".
+   deploy/fonts/Oswald[wght].ttf, unmodified; the licence text is
+   deploy/fonts/OFL-Oswald.txt and deploy/fonts/README.md says why the face
+   is bundled rather than installed.
+
+8. Python dependencies are installed from PyPI under their own licences and
+   are not redistributed here. PySide6 (Qt for Python) is
+   "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only" and is used as an ordinary
+   runtime dependency; the rest are MIT or BSD — pyproject.toml names them.

@@ -1,0 +1,791 @@
+<title>The sequencer's timeline — UI sketch</title>
+<style>
+  /*
+    Tokens straight out of osmose/qt/qml/Osmose/Theme.qml — this page is a
+    sketch OF that panel, so it borrows that panel's own palette rather than
+    inventing one. The panel itself has no light mode (it is a fixed dark
+    chassis bolted to a synthesiser), so unlike a general document this page
+    does not offer a light theme for the MOCKUP — only the surrounding prose
+    area is neutral. See the note in the legend at the foot of the page.
+  */
+  :root{
+    --chassis:   #090705;   /* Theme.chassis */
+    --well:      #191512;   /* Theme.well */
+    --edge:      #2D2824;   /* Theme.wellEdge */
+    --ink-bright:#FFFFFF;   /* Theme.inkBright — the wordmark alone */
+    --ink:       #EEE6E0;   /* Theme.ink */
+    --ink-dim:   #99908A;   /* Theme.inkDim */
+    --ink-faint: #5A5450;   /* Theme.inkFaint */
+
+    --coral:     #FF7F66;   /* Theme.coral / macro hue — SELECTION, everywhere on this surface */
+    --edited:    #F99014;   /* Theme.edited — character's held sample; UNSAVED EDIT, only that */
+    --live:      #00AE2A;   /* Theme.statusColour("live") */
+    --alert:     #F54842;   /* Theme.statusColour("absent") — REC armed borrows this */
+    --busy:      #F8CD00;   /* Theme.statusColour("busy") */
+
+    /* Theme.pageHue — nine pages, a closed nine-slot palette. SEQ is a tenth
+       page and needs a tenth hue gen_hues.py has not minted. This borrows the
+       category wheel's own "envelope" hue (204°, #3F98A1) — unused by any of
+       the nine shipped pages, and apt: editing a note's curve over its own
+       duration is exactly what an envelope is. A real implementation runs
+       this through gen_hues.py; here it is picked for the reason stated. */
+    --seq-hue:   #3F98A1;
+    --seq-hue-held: #6DBFC7;
+
+    /* the other nine page hues, Theme.qml's pageHue table verbatim */
+    --hue-macros:  #B77669;
+    --hue-fx:      #65986C;
+    --hue-eq:      #4F92B4;
+    --hue-output:  #AA804E;
+    --hue-voice:   #997BB0;
+    --hue-assign:  #B07492;
+    --hue-playing: #8E8D4E;
+    --hue-arp:     #409A94;
+    --hue-presets: #7786BD;
+
+    /* Theme.voiceHue — the KEYS lane's own seven octave bands, C1..C7 */
+    --v0: #D28BFB; --v1: #96A0FF; --v2: #30B7FF; --v3: #00C9E9;
+    --v4: #00CFAA; --v5: #68C85F; --v6: #B9B400;
+    --voice-hot: #FF8000;   /* Theme.voiceHot — pressure warms toward this */
+
+    --radius: 4px;          /* Theme.radius */
+    --face-label: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+                  "Helvetica Neue", Arial, sans-serif;   /* stands in for Piboto Condensed */
+    --face-value: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+                  "Liberation Mono", monospace;
+    color-scheme: dark;
+  }
+
+  *{ box-sizing: border-box; }
+
+  body{
+    margin: 0;
+    background: #050403;
+    color: var(--ink);
+    font-family: var(--face-label);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    padding: 2.5rem 1.25rem 4rem;
+  }
+
+  .page{ max-width: 1180px; margin: 0 auto; }
+
+  .kicker{
+    font-size: .72rem; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--ink-faint); margin: 0 0 .6rem;
+  }
+  h1{
+    font-size: clamp(1.4rem, 3vw, 1.9rem); margin: 0 0 .7rem;
+    color: var(--ink-bright); font-weight: 700; letter-spacing: -.01em;
+  }
+  .lede{ color: var(--ink-dim); max-width: 74ch; font-size: .98rem; }
+  .lede b{ color: var(--ink); font-weight: 600; }
+
+  /* ── The panel mockup: fixed 2560x800 (2x), scaled to fit the viewport ── */
+  .panel-frame{
+    margin: 2rem 0 1rem;
+    overflow-x: auto;
+    border-radius: 10px;
+    background: #000;
+    padding: 14px;
+    box-shadow: 0 30px 70px rgba(0,0,0,.55), inset 0 0 0 1px #1c1712;
+  }
+  .panel-scaler{ width: 2560px; height: 800px; }
+  #panel{
+    width: 2560px; height: 800px;
+    transform-origin: top left;
+    background: var(--chassis);
+    position: relative;
+    overflow: hidden;
+    font-family: var(--face-label);
+  }
+
+  /* ── Header (52px logical / 104px @2x) ───────────────────────────────── */
+  .header{
+    position: absolute; left: 0; top: 0; width: 100%; height: 104px;
+    display: flex; align-items: center; padding: 0 32px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .wordmark{
+    font-weight: 800; font-size: 30px; letter-spacing: .12em;
+    color: var(--ink-bright); margin-right: 14px; user-select: none;
+  }
+  .dot-live{
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--live); box-shadow: 0 0 10px var(--live);
+    margin-right: 24px; flex: none;
+  }
+  .presets-link{
+    font-size: 24px; color: var(--ink-dim); letter-spacing: .04em;
+    margin-right: 40px; white-space: nowrap;
+  }
+  .tabstrip{
+    flex: 1; display: flex; gap: 16px; height: 80px; align-items: stretch;
+  }
+  .tab{
+    flex: 1; border-radius: var(--radius); display: flex; align-items: center;
+    justify-content: center; text-align: center;
+    font-size: 15px; letter-spacing: .06em; font-weight: 600;
+    color: var(--ink-dim); border: 1px solid var(--edge);
+    padding: 0 4px; white-space: nowrap; overflow: hidden;
+  }
+  .tab.active{ color: var(--ink); border-width: 2px; }
+  .tab.presets{ color: var(--ink-bright); }
+  .tab.seq{ font-weight: 800; }
+
+  /* ── The SEQ page body: replaces the macro bay AND the detail bay,
+        the way the preset browser already replaces both (ViewState.browsing
+        hides MacroBay; this is the same escape hatch, for the same reason —
+        a timeline genuinely does not fit in the 158px detail band alone). ── */
+  .seq-page{
+    position: absolute; left: 0; top: 104px; width: 2560px; height: 696px;
+  }
+
+  /* ── Transport ribbon, 84px ──────────────────────────────────────────── */
+  .transport{
+    height: 84px; display: flex; align-items: center; gap: 14px;
+    padding: 0 24px; border-bottom: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--seq-hue) 8%, transparent);
+  }
+  .takes{ display: flex; gap: 8px; margin-right: 10px; }
+  .take-chip{
+    width: 60px; height: 56px; border-radius: var(--radius);
+    border: 1px solid var(--edge); display: flex; align-items: center;
+    justify-content: center; font-family: var(--face-value); font-size: 18px;
+    color: var(--ink-dim); background: var(--well);
+  }
+  .take-chip.active{
+    color: var(--ink-bright); border-color: var(--seq-hue-held);
+    border-width: 2px;
+    background: color-mix(in srgb, var(--seq-hue) 26%, var(--well));
+  }
+  .take-chip.add{ color: var(--ink-faint); font-size: 24px; }
+
+  .xport-btn{
+    height: 56px; min-width: 76px; border-radius: var(--radius);
+    border: 1px solid var(--edge); background: var(--well);
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 16px; font-weight: 700; letter-spacing: .08em; color: var(--ink);
+    padding: 0 16px;
+  }
+  .xport-btn .glyph{ font-size: 16px; line-height: 1; }
+  .xport-btn.rec{ color: var(--ink-bright); border-color: var(--alert); }
+  .xport-btn.rec .dot{
+    width: 12px; height: 12px; border-radius: 50%; background: var(--alert);
+    box-shadow: 0 0 8px var(--alert);
+  }
+  .xport-btn.play{ border-color: var(--live); color: var(--ink-bright); }
+
+  .position{
+    font-family: var(--face-value); font-size: 20px; color: var(--ink);
+    margin-left: 6px; letter-spacing: .02em;
+  }
+  .position .total{ color: var(--ink-faint); }
+
+  .transport .spacer{ flex: 1; }
+  .free-timing{
+    font-size: 13px; color: var(--ink-faint); font-style: italic;
+    text-align: right; max-width: 220px; line-height: 1.35;
+  }
+
+  /* ── The plot: y = continuous pitch, x = wall-clock time ─────────────── */
+  .plot-wrap{
+    position: relative; height: 460px;
+    padding: 0 16px 0 56px;
+  }
+  #plot{ display: block; width: 2488px; height: 460px; }
+
+  .sel-chip{
+    position: absolute; padding: 10px 14px; border-radius: var(--radius);
+    border: 1px solid var(--coral);
+    background: color-mix(in srgb, var(--chassis) 55%, transparent);
+    backdrop-filter: blur(2px);
+    font-size: 15px; color: var(--ink); white-space: nowrap;
+    box-shadow: 0 6px 18px rgba(0,0,0,.5);
+  }
+  .sel-chip .lead{ color: var(--coral); font-weight: 700; margin-right: 8px; }
+  .sel-chip .hint{ color: var(--ink-faint); font-style: italic; margin-left: 8px; }
+
+  /* ── Residual lane, 40px — undecoded bytes ride verbatim beside the notes ── */
+  .residual-lane{
+    height: 40px; position: relative;
+    padding: 0 16px 0 56px;
+    border-top: 1px solid var(--edge);
+  }
+  .residual-label{
+    position: absolute; left: 62px; top: 50%; transform: translateY(-50%);
+    font-size: 13px; letter-spacing: .1em; color: var(--ink-faint);
+  }
+  .residual-tick{
+    position: absolute; top: 50%; width: 12px; height: 12px;
+    transform: translate(-50%,-50%) rotate(45deg);
+    background: var(--ink-faint); opacity: .8;
+  }
+  .residual-tick .tip{
+    position: absolute; top: 16px; left: -30px; width: 120px;
+    transform: rotate(-45deg); font-size: 12px; color: var(--ink-faint);
+    text-align: center; white-space: nowrap;
+  }
+
+  /* ── Time ruler, 44px — wall-clock seconds, because there is no clock yet ── */
+  .ruler{
+    height: 44px; position: relative;
+    padding: 0 16px 0 56px;
+    border-top: 1px solid var(--edge);
+  }
+  .ruler-tick{
+    position: absolute; top: 0; width: 1px; height: 10px; background: var(--edge);
+  }
+  .ruler-tick.major{ height: 16px; background: var(--ink-faint); }
+  .ruler-label{
+    position: absolute; top: 18px; transform: translateX(-50%);
+    font-family: var(--face-value); font-size: 15px; color: var(--ink-dim);
+  }
+
+  /* ── Overview / window bar, 68px — the matrix navigator's own affordance,
+        reused: a bar per bucket sized by note density, a coral frame over the
+        visible window, whiskers to the outermost loaded bucket on each side. ── */
+  .overview{
+    height: 68px; position: relative;
+    padding: 10px 16px 6px 56px;
+    border-top: 1px solid var(--edge);
+    background: color-mix(in srgb, var(--well) 60%, transparent);
+  }
+  .ov-bar{
+    position: absolute; bottom: 6px; background: var(--seq-hue);
+    opacity: .55; border-radius: 1px;
+  }
+  .ov-frame{
+    position: absolute; top: 6px; bottom: 6px;
+    border: 2px solid var(--coral); border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4);
+  }
+  .ov-whisker{
+    position: absolute; top: 50%; height: 1px; background: var(--coral);
+    opacity: .8;
+  }
+  .ov-whisker::after{
+    content: ""; position: absolute; top: -4px; width: 1px; height: 8px;
+    background: var(--coral);
+  }
+  .ov-whisker.left::after{ left: 0; }
+  .ov-whisker.right::after{ right: 0; }
+  .ov-caption{
+    position: absolute; right: 16px; bottom: 6px; font-size: 12px;
+    font-style: italic; color: var(--ink-faint);
+  }
+
+  /* ── The reasoning, outside the mockup ───────────────────────────────── */
+  .legend{ margin-top: 2.5rem; }
+  .legend h2{
+    font-size: 1.05rem; color: var(--ink-bright); margin: 2rem 0 .6rem;
+    letter-spacing: -.005em;
+  }
+  .legend h2:first-child{ margin-top: 0; }
+  .legend p, .legend li{ color: var(--ink-dim); font-size: .95rem; max-width: 76ch; }
+  .legend strong{ color: var(--ink); }
+  .legend code{
+    background: var(--well); border: 1px solid var(--edge); border-radius: 3px;
+    padding: .1em .35em; font-family: var(--face-value); font-size: .85em;
+    color: var(--ink);
+  }
+  .swatch-row{ display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: .8rem 0 1.2rem; }
+  .swatch{ display: flex; align-items: center; gap: .5rem; font-size: .88rem; color: var(--ink-dim); }
+  .swatch i{
+    display: inline-block; width: 14px; height: 14px; border-radius: 3px;
+    flex: none;
+  }
+  .foot-note{
+    margin-top: 2.5rem; padding-top: 1.2rem; border-top: 1px solid #221c17;
+    font-size: .82rem; color: var(--ink-faint);
+  }
+</style>
+
+<div class="page">
+
+  <p class="kicker">UI sketch · not a spec, not code</p>
+  <h1>The sequencer's editable timeline</h1>
+  <p class="lede">
+    A tenth page, reached from the tab strip like the other nine, because a
+    timeline does not fit the 158px detail bay a page normally gets. It
+    replaces both bays the way the preset browser already does — the one
+    precedent on this surface for a page needing more than its budgeted
+    strip. What each note draws is <b>not a bar</b>: it is the same
+    continuous-pitch trace the KEYS lane already draws on the Arp page,
+    unrolled across time instead of frozen at one instant, so pressure,
+    bend and the note itself are one mark rather than a bar plus a
+    decoration under it.
+  </p>
+
+  <div class="panel-frame" id="panelFrame">
+    <div class="panel-scaler">
+      <div id="panel">
+        <div class="header">
+          <div class="wordmark">OSMOSE</div>
+          <div class="dot-live" title="Device.seen — live"></div>
+          <div class="presets-link">PRESETS&nbsp;&nbsp;&raquo;&raquo;</div>
+          <div class="tabstrip" id="tabstrip"></div>
+        </div>
+
+        <div class="seq-page">
+          <div class="transport">
+            <div class="takes">
+              <div class="take-chip active">T1</div>
+              <div class="take-chip">T2</div>
+              <div class="take-chip">T3</div>
+              <div class="take-chip add">+</div>
+            </div>
+            <div class="xport-btn rec"><span class="dot"></span>REC</div>
+            <div class="xport-btn play"><span class="glyph">&#9654;</span>PLAY</div>
+            <div class="xport-btn"><span class="glyph">&#9632;</span>STOP</div>
+            <div class="position">00:11.480 <span class="total">/ 00:24.000</span></div>
+            <div class="spacer"></div>
+            <div class="free-timing">free timing — no clock exists yet; playback is timed off this take's own recorded offsets</div>
+          </div>
+
+          <div class="plot-wrap">
+            <canvas id="plot" width="2488" height="460"></canvas>
+            <div id="selChip" class="sel-chip"></div>
+          </div>
+
+          <div class="residual-lane" id="residual">
+            <div class="residual-label">OTHER</div>
+          </div>
+
+          <div class="ruler" id="ruler"></div>
+
+          <div class="overview" id="overview"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="legend">
+
+    <h2>How to reach it</h2>
+    <p>
+      A new <strong>SEQ</strong> tab, tenth in the strip, coloured with the
+      category wheel's own <code>envelope</code> hue (204&deg;, <code>#3F98A1</code>)
+      — unused by any of the nine shipped pages, and apt: editing a note's
+      curve over its own duration <em>is</em> an envelope. Adding a tenth tab
+      is the tab-strip rethink the design doc flagged and did not resolve:
+      the strip's justified layout already shrinks each tab automatically
+      (measured today at <code>&asymp;87px</code> for nine, <code>&asymp;78px</code>
+      for ten), but whether <code>ASSIGN</code>, <code>PLAYING</code> and
+      <code>PRESETS</code> still fit their captions at that width is a
+      question for Piboto Condensed on the Pi, not for a font a Mac
+      substitutes — the fonts-are-layout trap applies to this exactly as it
+      does everywhere else on this surface, and this mockup's tab captions
+      are drawn a size smaller than the shipped strip's to fit the space,
+      which is the cost stated rather than hidden.
+    </p>
+    <p>
+      Selecting SEQ hides the macro bay and takes the whole 696px body below
+      the header — the same exception the preset browser already is
+      (<code>visible: !ViewState.browsing</code>), for the identical reason:
+      some views need more than the 158px a page normally gets, and this
+      surface already has one escape hatch for exactly that rather than
+      needing a second kind.
+    </p>
+
+    <h2>The continuous-expression problem, and how this handles it</h2>
+    <p>
+      The KEYS lane on the Arp page already draws every sounding voice as
+      <strong>x = continuous pitch, colour = octave warmed by pressure,
+      diffusion = pressure</strong> — a live snapshot, redrawn every tick,
+      thrown away the instant it is drawn. This sketch is that same voice,
+      <strong>unrolled across a second axis</strong>: x becomes wall-clock
+      time, y takes over the pitch axis the bar-height used to hold, and
+      pressure moves to line <em>thickness and glow</em> — extending the
+      lane's own "diffusion follows pressure" rule rather than inventing a
+      second one for a dimension that only exists here. Bend is not a
+      decoration drawn under the note: it <em>is</em> the note's shape, the
+      same way it already is the KEYS lane's x-position. Slide is not drawn,
+      matching the app's current, deliberate decision not to draw it
+      anywhere.
+    </p>
+    <p>
+      This is what makes the resample-not-quantise rule visible rather than
+      merely obeyed: because the curve is one continuous mark parameterised
+      over the note's own 0..1 duration, <strong>dragging the note (a
+      translation) visibly carries the whole wobble with it unchanged</strong>,
+      and <strong>stretching its far edge (a duration change) visibly
+      re-fits the same shape onto the new length</strong> rather than
+      truncating or repeating samples. A flat rectangular bar cannot show
+      either of those operations happening — a curve can, because the curve
+      <em>is</em> the data the rule is protecting.
+    </p>
+
+    <div class="swatch-row">
+      <span class="swatch"><i style="background:var(--v1)"></i>octave C2</span>
+      <span class="swatch"><i style="background:var(--v2)"></i>octave C3</span>
+      <span class="swatch"><i style="background:var(--v3)"></i>octave C4</span>
+      <span class="swatch"><i style="background:var(--v4)"></i>octave C5</span>
+      <span class="swatch"><i style="background:var(--voice-hot)"></i>warms toward this at full pressure</span>
+      <span class="swatch"><i style="background:var(--coral)"></i>selected onset</span>
+      <span class="swatch"><i style="background:var(--edited)"></i>unsaved edit</span>
+      <span class="swatch"><i style="background:var(--ink-faint)"></i>undecoded residual byte</span>
+    </div>
+
+    <h2>What the rest of the frame is doing</h2>
+    <ul>
+      <li>
+        <strong>Onset markers</strong> are the tappable identity a curve does
+        not otherwise have — the discrete thing an edit acts on, per the
+        matrix editor's own doctrine that the cell (here, the onset) is the
+        control. A plain tap selects (coral ring, the selection accent used
+        everywhere else on this surface); a second tap would open a
+        picker-shaped modal exactly the shape the matrix editor already
+        uses, which this sketch does not build — that modal is its own
+        design question, explicitly left open by the design doc's own §6.
+        A double tap would clear, mirroring the matrix cell's tap/double-tap
+        split rather than inventing a third gesture.
+      </li>
+      <li>
+        <strong>The orange ring</strong> is <code>Theme.edited</code> and
+        only that — an onset that has been nudged since the take was last
+        confirmed, the identical meaning it carries on a matrix cell.
+      </li>
+      <li>
+        <strong>The <code>OTHER</code> lane</strong> is the undecoded
+        residual the sequencer spec requires: a byte <code>Keyboard.feed()</code>
+        does not name (a macro CC moved mid-take) rides here, visibly,
+        rather than silently vanishing the way an unhandled message would
+        if only decoded events were kept.
+      </li>
+      <li>
+        <strong>The ruler reads wall-clock seconds, not bars and beats.</strong>
+        There is no clock in this codebase yet — tempo-from-playing is a
+        separate, deferred item the sequencer merely depends on — so a bar
+        grid here would be inventing a tempo the instrument has never stated.
+        Playback already runs off the take's own recorded offsets against
+        wall-clock; the ruler says so rather than pretending otherwise.
+      </li>
+      <li>
+        <strong>The overview bar at the foot</strong> is the matrix
+        navigator's own affordance, reused rather than reinvented: a bar per
+        time-bucket sized by note density (zero draws as nothing, exactly as
+        the navigator's rule states), a coral frame over the window this
+        panel is currently showing, and two whiskers running out to the
+        outermost loaded bucket on each side — the identical dimension line
+        the matrix grid uses to say <em>how much of a longer thing is
+        currently in view</em>.
+      </li>
+      <li>
+        <strong>The pitch axis is C1..C7</strong>, the exact bounds
+        <code>Voices.PITCH_LO/HI</code> already uses for the KEYS lane — not
+        a new range picked for this page, so a note drawn here and a voice
+        drawn there sit at the same height for the same pitch, which is most
+        of what makes this read as a relative of that lane rather than an
+        import from somewhere else.
+      </li>
+    </ul>
+
+    <p class="foot-note">
+      Rendered as a static mockup at 2560&times;800 (2x the panel's real
+      1280&times;400) — colours and geometry are hand-transcribed from
+      <code>osmose/qt/qml/Osmose/Theme.qml</code> and
+      <code>VoiceLane.qml</code> rather than rendered by the app itself, and
+      the note curves are synthesised for illustration, not real captured
+      MPE data. Nothing here sends MIDI, reads a preset, or exists in
+      <code>osmose/</code>. See
+      <code>docs/superpowers/specs/2026-08-05-looper-sequencer-design.md</code>
+      for the sequencer design this sketches, and
+      <code>docs/superpowers/specs/2026-08-03-keyboard-visualisation-design.md</code>
+      for the KEYS lane this borrows its whole visual vocabulary from.
+    </p>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ── Fit the fixed 2560x800 mockup to whatever width the viewer has ──────
+  function fitPanel(){
+    var frame = document.getElementById('panelFrame');
+    var panel = document.getElementById('panel');
+    var scale = Math.min(1, (frame.clientWidth - 28) / 2560);
+    panel.style.transform = 'scale(' + scale + ')';
+    frame.style.height = (800 * scale + 28) + 'px';
+  }
+  window.addEventListener('resize', fitPanel);
+
+  // ── The tab strip: nine shipped pages plus SEQ, tenth and active ────────
+  var TABS = [
+    { id: 'macros',  label: 'MACROS',  hue: 'var(--hue-macros)'  },
+    { id: 'fx',      label: 'FX',      hue: 'var(--hue-fx)'      },
+    { id: 'eq',      label: 'EQ',      hue: 'var(--hue-eq)'      },
+    { id: 'output',  label: 'OUTPUT',  hue: 'var(--hue-output)'  },
+    { id: 'voice',   label: 'VOICE',   hue: 'var(--hue-voice)'   },
+    { id: 'assign',  label: 'ASSIGN',  hue: 'var(--hue-assign)'  },
+    { id: 'playing', label: 'PLAYING', hue: 'var(--hue-playing)' },
+    { id: 'arp',     label: 'ARP',     hue: 'var(--hue-arp)'     },
+    { id: 'seq',     label: 'SEQ',     hue: 'var(--seq-hue)'     }
+  ];
+  var stripEl = document.getElementById('tabstrip');
+  TABS.forEach(function(t){
+    var d = document.createElement('div');
+    var active = t.id === 'seq';
+    d.className = 'tab' + (active ? ' active' : '') + (t.id === 'seq' ? ' seq' : '');
+    d.style.borderColor = active ? t.hue : 'var(--edge)';
+    d.style.background = 'color-mix(in srgb, ' + t.hue + ' ' + (active ? 22 : 12) + '%, transparent)';
+    if (active) d.style.color = '#EEE6E0';
+    d.textContent = t.label;
+    stripEl.appendChild(d);
+  });
+
+  // ── Geometry shared by the plot, the ruler and the residual lane ────────
+  // Same bounds VoiceLane / Voices.PITCH_LO,HI already use — a note here and
+  // a voice on the Arp page sit at the same height for the same pitch.
+  var PITCH_LO = 24, PITCH_HI = 96;           // C1 .. C7
+  var WINDOW_START = 8.0, WINDOW_END = 14.4;  // seconds of the take now visible
+  var TAKE_LENGTH = 24.0;                     // seconds, the whole take
+
+  var plotLeft = 0, plotRight = 2488;
+  var ceiling = 40, floorY = 430;
+
+  function pitchToY(p){
+    var t = Math.max(0, Math.min(1, (p - PITCH_LO) / (PITCH_HI - PITCH_LO)));
+    return ceiling + (1 - t) * (floorY - ceiling);
+  }
+  function timeToX(t){
+    var u = (t - WINDOW_START) / (WINDOW_END - WINDOW_START);
+    return plotLeft + u * (plotRight - plotLeft);
+  }
+
+  // ── Colour: Theme.voiceColour, transcribed (sRGB lerp — an approximation
+  // of the app's OKLCH blend, fine for a static illustration) ─────────────
+  var VOICE_HUE = ['#D28BFB','#96A0FF','#30B7FF','#00C9E9','#00CFAA','#68C85F','#B9B400'];
+  var VOICE_HOT = '#FF8000';
+  function hex2rgb(h){ h = h.replace('#',''); return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
+  function lerp(a,b,t){ return a + (b-a)*t; }
+  function voiceColour(octave, pressure){
+    var idx = Math.max(0, Math.min(VOICE_HUE.length-1, octave));
+    var a = hex2rgb(VOICE_HUE[idx]), b = hex2rgb(VOICE_HOT);
+    var t = Math.min(1, pressure) * 0.85;
+    var r = Math.round(lerp(a[0],b[0],t)), g = Math.round(lerp(a[1],b[1],t)), bl = Math.round(lerp(a[2],b[2],t));
+    return 'rgb(' + r + ',' + g + ',' + bl + ')';
+  }
+
+  // ── ADSR — piecewise-linear, deterministic, driven by u (0..1 over the
+  // NOTE'S OWN duration). This is the shape §5's resample rule describes:
+  // the curve is stored/parameterised against u, never against a wall-clock
+  // tick, so translating or stretching a note carries this exact function
+  // along with it rather than resampling discrete ticks.
+  function adsr(u, a, d, s, r){
+    if (u < a) return u / a;
+    if (u < a + d) return 1 - (1 - s) * ((u - a) / d);
+    if (u < 1 - r) return s;
+    return Math.max(0, s * (1 - u) / r);
+  }
+
+  // ── The take: seven notes, one selected, one edited, one residual byte
+  // pair — enough to show a chord, a solo phrase, a bend, and a drop. ─────
+  var N = 64; // samples per note, over its own 0..1 duration
+  function synth(spec){
+    var pts = [];
+    for (var i = 0; i <= N; i++){
+      var u = i / N;
+      var t = spec.onset + u * spec.dur;
+      var vibIn = Math.min(1, u / 0.18);
+      var bend = (spec.vibAmp||0) * Math.sin(u * Math.PI * 2 * (spec.vibFreq||4)) * vibIn;
+      var pitch = lerp(spec.pitchStart, spec.pitchEnd, easeInOut(u)) + bend;
+      var pressure = adsr(u, spec.a, spec.d, spec.s, spec.r) * (spec.peak||1);
+      pts.push({ t: t, pitch: pitch, pressure: pressure });
+    }
+    return pts;
+  }
+  function easeInOut(u){ return u*u*(3-2*u); }
+
+  var notes = [
+    { id:'N1', label:'C2 · pad', octave:1, onset:8.2,  dur:6.0, pitchStart:36, pitchEnd:36, vibAmp:0.15, vibFreq:1.4, a:.25,d:.15,s:.65,r:.30, peak:.9 },
+    { id:'N2', label:'E3',       octave:2, onset:8.9,  dur:0.5, pitchStart:52, pitchEnd:52, vibAmp:0,    a:.3, d:.2, s:.6, r:.30, peak:.55 },
+    { id:'N3', label:'G3',       octave:2, onset:9.1,  dur:0.5, pitchStart:55, pitchEnd:55, vibAmp:0,    a:.3, d:.2, s:.6, r:.30, peak:.55 },
+    { id:'N4', label:'A#3',      octave:2, onset:9.3,  dur:0.6, pitchStart:58, pitchEnd:58, vibAmp:0,    a:.25,d:.2, s:.7, r:.30, peak:.7  },
+    { id:'N5', label:'E4 → B4', octave:3, onset:10.2, dur:1.8, pitchStart:64, pitchEnd:71, vibAmp:.45, vibFreq:4.2, a:.2,d:.3,s:.6,r:.25, peak:.85, selected:true },
+    { id:'N6', label:'C5 → G4', octave:4, onset:12.3, dur:1.1, pitchStart:72, pitchEnd:67, vibAmp:.2,  vibFreq:3.0, a:.15,d:.25,s:.5,r:.40, peak:.7, edited:true },
+    { id:'N7', label:'C3',       octave:2, onset:12.6, dur:0.9, pitchStart:48, pitchEnd:48, vibAmp:0,   a:.3,d:.2,s:.55,r:.30, peak:.5 }
+  ];
+  notes.forEach(function(n){ n.pts = synth(n); });
+
+  // ── Draw the plot ────────────────────────────────────────────────────
+  var canvas = document.getElementById('plot');
+  var ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(plotLeft, 0, plotRight - plotLeft, canvas.height);
+  ctx.clip();
+
+  // pitch gridlines — every C, faint, labelled at the LEFT gutter (no
+  // rotation needed here: seven short labels fit the 56px gutter without
+  // the ScaleSelect-style sideways trick a tighter budget would need)
+  ctx.strokeStyle = 'rgba(238,230,224,0.07)';
+  ctx.fillStyle = 'rgba(238,230,224,0.35)';
+  ctx.font = '13px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textBaseline = 'middle';
+  for (var c = PITCH_LO; c <= PITCH_HI; c += 12){
+    var y = pitchToY(c);
+    ctx.beginPath(); ctx.moveTo(plotLeft, y); ctx.lineTo(plotRight, y); ctx.stroke();
+    var oct = Math.floor((c - 24) / 12) + 1;
+    ctx.fillText('C' + oct, plotLeft + 4, y);
+  }
+  ctx.restore();
+
+  // header row inside the plot — same convention as VoiceLane's "KEYS" /
+  // "N VOICES": a label, and a live count, nothing more.
+  ctx.fillStyle = '#99908A';
+  ctx.font = '700 17px ' + getComputedStyle(document.body).fontFamily;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText('T I M E L I N E', plotLeft + 4, 24);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#3F98A1';
+  ctx.fillText(notes.length + ' NOTES', plotRight - 4, 24);
+  ctx.textAlign = 'left';
+
+  // ── Each note: ONE continuous mark. Thickness AND glow carry pressure
+  // (extending VoiceLane's own "diffusion follows pressure" rule rather
+  // than inventing a second one) since height is spent on pitch here. ────
+  notes.forEach(function(n){
+    for (var i = 1; i < n.pts.length; i++){
+      var p0 = n.pts[i-1], p1 = n.pts[i];
+      var x0 = timeToX(p0.t), y0 = pitchToY(p0.pitch);
+      var x1 = timeToX(p1.t), y1 = pitchToY(p1.pitch);
+      var pr = (p0.pressure + p1.pressure) / 2;
+      var col = voiceColour(n.octave, pr);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = col;
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 6 + pr * 26;
+      ctx.lineWidth = 3 + pr * 9;
+      ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+
+    // onset marker — the discrete, tappable identity a curve does not
+    // otherwise carry; matrix-editor doctrine: the marker is the control.
+    var start = n.pts[0];
+    var ox = timeToX(start.t), oy = pitchToY(start.pitch);
+    ctx.beginPath();
+    ctx.fillStyle = voiceColour(n.octave, start.pressure);
+    ctx.arc(ox, oy, 8, 0, Math.PI*2);
+    ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.stroke();
+
+    if (n.selected){
+      ctx.beginPath(); ctx.arc(ox, oy, 15, 0, Math.PI*2);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#FF7F66'; ctx.stroke();
+    }
+    if (n.edited){
+      ctx.save();
+      ctx.setLineDash([5,4]);
+      ctx.beginPath(); ctx.arc(ox, oy, 15, 0, Math.PI*2);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#F99014'; ctx.stroke();
+      ctx.restore();
+    }
+
+    n._ox = ox; n._oy = oy;
+  });
+
+  // ── The selected-note chip — a compact callout, not a persistent band;
+  // full editing (a picker-shaped modal) is explicitly out of this sketch. ──
+  var sel = notes.filter(function(n){ return n.selected; })[0];
+  var chip = document.getElementById('selChip');
+  if (sel){
+    chip.innerHTML = '<span class="lead">' + sel.label + '</span>' +
+      sel.dur.toFixed(1) + 's &middot; ch7 &middot; unconfirmed' +
+      '<span class="hint">tap again to open the picker</span>';
+    var chipX = Math.min(sel._ox + 30, plotRight - 430);
+    var chipY = Math.max(8, sel._oy - 54);
+    chip.style.left = (56 + chipX) + 'px';
+    chip.style.top = chipY + 'px';
+  }
+
+  // ── Residual lane — undecoded bytes, ridden verbatim, drawn visibly ────
+  var residualEl = document.getElementById('residual');
+  [ { t: 9.6,  label: 'ch1 cc116 (macro)' },
+    { t: 13.05, label: 'ch1 cc116 (macro)' } ].forEach(function(r){
+    var d = document.createElement('div');
+    d.className = 'residual-tick';
+    d.style.left = timeToX(r.t) + 'px';
+    var tip = document.createElement('div');
+    tip.className = 'tip'; tip.textContent = r.label;
+    d.appendChild(tip);
+    residualEl.appendChild(d);
+  });
+
+  // ── Ruler — wall-clock seconds; there is no bar/beat grid to snap to yet ──
+  var rulerEl = document.getElementById('ruler');
+  for (var s10 = Math.ceil(WINDOW_START*5); s10 <= Math.floor(WINDOW_END*5); s10++){
+    var ts = s10 / 5;
+    var major = Math.abs(ts - Math.round(ts)) < 1e-6;
+    var tick = document.createElement('div');
+    tick.className = 'ruler-tick' + (major ? ' major' : '');
+    tick.style.left = timeToX(ts) + 'px';
+    rulerEl.appendChild(tick);
+    if (major){
+      var lab = document.createElement('div');
+      lab.className = 'ruler-label';
+      lab.style.left = timeToX(ts) + 'px';
+      lab.textContent = Math.round(ts) + 's';
+      rulerEl.appendChild(lab);
+    }
+  }
+
+  // ── Overview bar — the matrix navigator's own affordance: a bar per
+  // bucket sized by density, a coral frame over the visible window, and
+  // whiskers out to the outermost loaded bucket on each side. ────────────
+  var overviewEl = document.getElementById('overview');
+  var BUCKETS = 48, BUCKET_S = TAKE_LENGTH / BUCKETS;
+  var ovLeft = 0, ovRight = 2488, ovH = 44;
+  function bump(t,c,w,h){ var d=(t-c)/w; return h*Math.exp(-d*d/2); }
+  var density = [];
+  for (var bi = 0; bi < BUCKETS; bi++){
+    var bt = bi * BUCKET_S;
+    density.push(Math.min(1, bump(bt,2,1.2,.35) + bump(bt,11,2.0,1.0) + bump(bt,19.5,1.0,.55) + 0.03));
+  }
+  var barPitch = (ovRight-ovLeft)/BUCKETS, barW = barPitch*0.7;
+  var firstLoaded = -1, lastLoaded = -1;
+  density.forEach(function(dv, i){
+    if (dv > 0.06){ if (firstLoaded<0) firstLoaded=i; lastLoaded=i; }
+    var bx = ovLeft + i*barPitch + (barPitch-barW)/2;
+    var bh = Math.max(0, dv) * ovH;
+    if (bh < 1) return; // zero draws as nothing
+    var d = document.createElement('div');
+    d.className = 'ov-bar';
+    d.style.left = bx + 'px'; d.style.width = barW + 'px'; d.style.height = bh + 'px';
+    overviewEl.appendChild(d);
+  });
+  var winX0 = ovLeft + (WINDOW_START/TAKE_LENGTH) * (ovRight-ovLeft);
+  var winX1 = ovLeft + (WINDOW_END/TAKE_LENGTH) * (ovRight-ovLeft);
+  var frame = document.createElement('div');
+  frame.className = 'ov-frame';
+  frame.style.left = winX0 + 'px'; frame.style.width = (winX1-winX0) + 'px';
+  overviewEl.appendChild(frame);
+
+  if (firstLoaded >= 0){
+    var loadedX0 = ovLeft + firstLoaded*barPitch + barPitch/2;
+    var loadedX1 = ovLeft + lastLoaded*barPitch + barPitch/2;
+    if (loadedX0 < winX0 - 4){
+      var wl = document.createElement('div');
+      wl.className = 'ov-whisker left';
+      wl.style.left = loadedX0 + 'px'; wl.style.width = (winX0 - loadedX0) + 'px';
+      overviewEl.appendChild(wl);
+    }
+    if (loadedX1 > winX1 + 4){
+      var wr = document.createElement('div');
+      wr.className = 'ov-whisker right';
+      wr.style.left = winX1 + 'px'; wr.style.width = (loadedX1 - winX1) + 'px';
+      overviewEl.appendChild(wr);
+    }
+  }
+  var cap = document.createElement('div');
+  cap.className = 'ov-caption';
+  cap.textContent = 'showing ' + (WINDOW_END-WINDOW_START).toFixed(1) + 's of ' + TAKE_LENGTH.toFixed(0) + 's';
+  overviewEl.appendChild(cap);
+
+  fitPanel();
+})();
+</script>

@@ -1,0 +1,13 @@
+# The one vendored third party in this repository — elkjs@0.12.0, verbatim.
+# `linguist-vendored` keeps it out of GitHub's language statistics; `-diff`
+# stops `git diff`/`git show` printing 1.6 MB of minified GWT when it changes.
+# It is not meant to change: scripts/vendor/README.md explains why, and
+# tests/test_elk_bridge.py asserts its sha256 on every run.
+scripts/vendor/elk.bundled.js linguist-vendored -diff
+# deploy/fonts/ ships upstream files UNMODIFIED — that is what the OFL asks for
+# and what deploy/fonts/README.md claims, including a sha256 of the font. Git's
+# eol conversion would rewrite the licence text's line endings on checkout and
+# make that claim false, so both are held byte-for-byte.
+deploy/fonts/*.ttf  -text
+deploy/fonts/*.otf  -text
+deploy/fonts/OFL-*.txt  -text

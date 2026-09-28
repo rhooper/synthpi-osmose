@@ -1,0 +1,666 @@
+# docs/terminology.yaml — the EaganMatrix data dictionary.
+#
+# SOURCE OF TRUTH for lingo and symbology, everywhere: docs, diagrams,
+# generated reports, and (later) in-app help.  Edit THIS file; then run
+#     python3 scripts/gen_terminology.py
+# to regenerate docs/TERMINOLOGY.md and docs/terminology.html.  Nothing
+# hand-edits the generated files.
+#
+# Entry shape:
+#   id:         stable kebab-case key (help anchors point at these)
+#   term:       display name
+#   symbol:     glyph(s) as shown in the Haken Editor / our diagrams (optional)
+#   wire:       header/wire names this appears as (optional)
+#   category:   one of the category ids below
+#   def:        what it IS, plainly (1-2 sentences)
+#   analog:     say it in analog/modular terms (optional)
+#   notes:      interpretation gotchas (optional)
+#   prov:       V (vendor docs) / M (measured in this repo) / "?" (unverified)
+#   see:        related entry ids (optional)
+
+meta:
+  title: EaganMatrix terminology & symbology
+  purpose: >
+    One dictionary for every symbol and term used by the EaganMatrix engine,
+    the Haken Editor, and this repo's docs and diagrams — so a glyph means
+    the same thing in the matrix grid, a preset patch sheet, a block
+    diagram, and in-app help.
+  provenance:
+    V: vendor documentation (EaganMatrix User Guide, hakenaudio.com); much
+      of it Continuum-era — the engine is identical on Osmose, the surface
+      interpretation differs
+    M: measured/decoded in this repo (wire captures, 529-preset corpus,
+      Haken Editor Max source, firmware 10.52)
+    "?": inferred or unverified — treat as a model, not a spec
+
+categories:
+  - id: surface
+    title: Playing surface & control inputs
+  - id: matrix
+    title: The matrix
+  - id: values
+    title: Pin values & their symbols
+  - id: modules
+    title: Modules, slots & their sockets
+  - id: formulas
+    title: Formulas — the CV layer
+  - id: sg
+    title: Shape generators
+  - id: master
+    title: Master section & buses
+  - id: protocol
+    title: Protocol & editing lingo
+
+terms:
+  # ------------------------------------------------ surface
+  - id: w-axis
+    term: W
+    symbol: W
+    category: surface
+    def: >
+      The window/gate — 1 while a finger touches the key, else 0.  Inside a
+      formula, "W" is also the slot for any internal source (constant, shape
+      generator, delay tap, RMS follower).
+    analog: the note gate; or the mod-source socket of a formula.
+    prov: V
+    see: [w-mode, formula]
+  - id: x-axis
+    term: X
+    symbol: X
+    category: surface
+    def: >
+      The pitch axis — lateral key rock, per note (member-channel bend), with
+      the global pitch strip (ch1 bend) summed on top.  Formulas read it in
+      kHz or note-number, with a movable zero point and a built-in quantizer.
+    analog: per-note pitch CV plus a global bend wheel.
+    notes: bend range is stream-20 id 40; factory ships 96 st members / 12 st
+      ch1 (MPE+).
+    prov: M
+    see: [axis-mapper, zerox]
+  - id: y-axis
+    term: Y
+    symbol: Y
+    category: surface
+    def: >
+      The second continuous axis, 0..1.  On Osmose it is the aftertouch
+      stage (leaning past the key bottom, CC74 per note); on the Continuum
+      surface it is physical front-back position.
+    analog: a second mod-wheel lane, per finger.
+    prov: V
+  - id: z-axis
+    term: Z
+    symbol: Z
+    category: surface
+    def: >
+      Pressure, 0..1 via a squared response.  The strike IS the first Z
+      samples — the Haken wire carries no note-on velocity; a formula's
+      derivative mode recovers "velocity" as rate-of-change.
+    analog: pressure CV; attack transient instead of a velocity byte.
+    prov: M
+  - id: macro
+    term: macro (i–vi)
+    symbol: i ii iii iv v vi
+    wire: [ch1 CC 12-17, 14-bit with fraction CC 86/97]
+    category: surface
+    def: >
+      The six encoders, 0.00–100.00%, named per preset by the control text.
+      Older firmware called them "barrels"; barrel i was named "Depth".
+      Formulas tap them at five points (X/Y/Z amount, W scale, blend).
+    analog: six assignable amount knobs riding every CV path.
+    prov: M
+    see: [extended-macro, control-text, macro-tap]
+  - id: extended-macro
+    term: extended macros (m7–m90)
+    category: surface
+    def: >
+      Eighty-four more macro slots on the same rail; no factory preset uses
+      them.  Macros 46 and 88 are unaddressable from software — their CC-pair
+      MSB collides with CC 117, the DSP ping.
+    analog: hidden knobs on the same 90-knob bank.
+    prov: M
+  - id: pedal
+    term: pedals (Pedal 1 / Pedal 2)
+    category: surface
+    def: >
+      Two engine-side controller slots, each routable to a macro (values
+      12–17 = i–vi) with min/max range CCs 76–79.  On Osmose, Pedal 1 is the
+      physical jack and Pedal 2 IS the mod slider.
+    analog: a foot- (or thumb-) driven macro knob with a range attenuator.
+    prov: M
+  - id: gen-controllers
+    term: gen1 / gen2
+    category: surface
+    def: >
+      Two generic controllers named in control text (g1=/g2=); they can
+      drive a formula's blend alongside macros.
+    prov: V
+  - id: control-text
+    term: control text
+    wire: [stream 1, s_ConText]
+    category: surface
+    def: >
+      A preset's self-description string — "i=cutoff …" names the six
+      macros, "C=" carries tag codes, "A=" the author.  It is the only place
+      macro names exist.
+    prov: M
+  - id: mpe-plus
+    term: MPE+
+    category: surface
+    def: >
+      Haken's high-resolution MPE profile — 14-bit-style pressure encoding
+      (stream-20 id 42 = 70) and split bend ranges (members 96 st, ch1 the
+      remainder of id 40).
+    prov: M
+
+  # ------------------------------------------------ matrix
+  - id: matrix
+    term: the matrix
+    category: matrix
+    def: >
+      A pin-matrix router — 17 source rows × up to 61 destination columns.
+      Placing a value at a crosspoint multiplies the row's signal by that
+      value and adds it into the column.
+    analog: an EMS VCS3 pin matrix where every column is also a summing
+      mixer bus and every row a buffered mult.
+    notes: dimensions were never published; 17×61 is corpus-derived.
+    prov: M
+    see: [row, column, pin]
+  - id: row
+    term: row (source)
+    category: matrix
+    def: >
+      A signal available to patch — module outputs (OscFil 1–5, Banks A–C),
+      Noise, Audio In L/R, Sub L/R, and the Direct rails.  Rows fan out to
+      any number of columns without loading.
+    analog: an output jack behind a buffered mult.
+    prov: M
+  - id: column
+    term: column (destination)
+    category: matrix
+    def: >
+      An input being fed — a module socket, a shape generator's rate or
+      trigger, or a master bus.  Which columns exist depends on what each
+      slot holds.  Every column implicitly sums its cords.
+    analog: a mixer bus wired to one input.
+    prov: V
+  - id: pin
+    term: pin / cell / patch point
+    category: matrix
+    def: >
+      One crosspoint holding one value.  A pin is simultaneously a patch
+      cord, an attenuverter, and a VCA whose CV is the pin's value.
+    analog: cord + attenuverter + VCA in one.
+    prov: V
+    see: [pin-value-formula, decimal-constant]
+  - id: direct-rails
+    term: Direct 1 / Direct 2
+    wire: [Direct1, Direct2]
+    category: matrix
+    def: >
+      Rows with no source — the pin's own value feeds the column.  This is
+      how offsets, tunings, amounts, and sends are set; 41% of all factory
+      cords live on Direct 1.
+    analog: the +V CV rail; the machine's "knobs".
+    prov: M
+  - id: neg-direct
+    term: Direct −
+    wire: [NegDirect]
+    category: matrix
+    def: Subtracts its pin's value from the column.
+    analog: the inverting rail — detune pulls, offsets down, ducks.
+    prov: M
+  - id: multiply-row
+    term: Direct × / Multiply
+    wire: [Multiply]
+    category: matrix
+    def: >
+      Multiplies the WHOLE column after summing.  A pin here is the
+      column's master amount — put W on it and the bus is gated; put a
+      formula on it and the bus has an envelope.
+    analog: a VCA on the mixer bus output.
+    prov: V
+  - id: via-limiter
+    term: Via Limiter
+    category: matrix
+    def: >
+      A per-pin flag — flagged pins sum first and hard-clip at ±0.25 before
+      the rest join.  Used deliberately for saturation.
+    analog: a soft-clip insert on the summing bus.
+    prov: V
+  - id: mute
+    term: mute
+    category: matrix
+    def: >
+      A pin's on/off switch — the patch stays, the signal stops.  The device
+      transmits value|64; writes go through matOp 121–123, never the bit.
+    prov: M
+  - id: sep
+    term: Sep (column 11)
+    category: matrix
+    def: A separator column in the grid layout; never carries a cord.
+    prov: M
+
+  # ------------------------------------------------ values
+  - id: pin-value-formula
+    term: formula letter (A–V)
+    symbol: A…V
+    category: values
+    def: >
+      A pin holding a formula letter routes the row through a VCA whose CV
+      is that formula's computed value — a full touch-derived function.
+    prov: M
+    see: [formula, prime-formula]
+  - id: prime-formula
+    term: prime formulas (A′–V′)
+    symbol: A′…V′
+    category: values
+    def: >
+      The second bank of 22 formulas (wire values 23–44, firmware 10.30+),
+      giving 44 per preset.  External docs mention only 22 — the prime bank
+      is confirmed on the wire here.
+    prov: M
+  - id: wxyz-pin
+    term: W X Y Z as pin values
+    category: values
+    def: >
+      Wire values 45–48 — the raw axes patched directly, no formula:
+      pin W = gate the column, pin X = keytrack it, pin Z = pressure-ride it.
+    prov: M
+  - id: decimal-constant
+    term: decimal constant
+    symbol: ".0001–.9999"
+    wire: [matDec, ccMatDecHi/Lo]
+    category: values
+    def: >
+      A fixed attenuator with 4-digit precision and a per-pin decimal
+      multiplier ×.001…×1000.
+    prov: V
+  - id: integer-constant
+    term: constants 1–9
+    category: values
+    def: >
+      Fixed gain up to ×9.  Values above 1 into Master SL/SR deliberately
+      overdrive the saturator.
+    prov: V
+  - id: power-value
+    term: squared / cubed
+    symbol: x² x³
+    category: values
+    def: >
+      A waveshaper on the cord itself — the routed signal is squared or
+      cubed (editor keystrokes Shift-S / Shift-C).
+    prov: M
+
+  # ------------------------------------------------ modules
+  - id: slot
+    term: slot (osc/filter bay)
+    category: modules
+    def: >
+      One of five bays, each loadable with an oscillator, filter, or utility
+      (20 types; stream-20 ids 72–76 type, 77–81 option).  The rack's
+      contents are preset data.
+    analog: a 5-bay rack where swapping modules is a patch setting.
+    prov: M
+  - id: audio-input
+    term: audio input
+    symbol: "▲"
+    wire: [OscFilIn1-5, bank inputs]
+    category: modules
+    def: >
+      A module's audio-rate input column.  Into an OSCILLATOR it is the
+      phase-modulation input (0..1 = 0..2π radians) — osc→▲ is DX-style FM
+      and an osc with F unpatched becomes a pure waveshaper of its ▲.  Into
+      a FILTER it is plain audio in; into a BANK it is the excitation that
+      makes the resonators ring; a MUL slot has two ▲s, multiplied.
+    analog: FM input / audio in / exciter in, depending on the slot.
+    prov: V
+  - id: f-column
+    term: F
+    symbol: F
+    wire: [OscFilF1-5]
+    category: modules
+    def: >
+      The frequency input — oscillator pitch or filter cutoff, in kHz.
+      The usual pin here is X (keytrack) or a formula (envelope→cutoff).
+    analog: the 1V/oct-equivalent pitch/cutoff CV input.
+    prov: V
+  - id: s-column
+    term: S (spectral balance)
+    symbol: S
+    category: modules
+    def: >
+      A summation oscillator's timbre input — 0 = pure sine, 1 = maximum
+      harmonics.  One continuous knob from sine to bright.
+    analog: a wavefolder-like timbre CV instead of a waveform menu.
+    prov: V
+  - id: b-column
+    term: B / BT (bandwidth)
+    symbol: B
+    wire: [OscFilB1-5]
+    category: modules
+    def: >
+      Bandwidth — on filters, SMALLER values narrow the band and increase
+      resonance; on banks it is the ring/damping of the resonators.
+    analog: a resonance CV that runs backwards.
+    prov: V
+  - id: bank
+    term: bank (A / B / C)
+    category: modules
+    def: >
+      Three bays for the DSP-heavy engines — resonator banks, additive,
+      granular, vocal, physical models.  Bank C's first four choices are
+      the delays instead (VDelay, SDelay, MDelay, FDelay).
+    analog: the big-module bays.
+    prov: M
+    see: [bank-columns]
+  - id: bank-columns
+    term: bank columns
+    symbol: A1–A8 B1–B8 C1–C8
+    category: modules
+    def: >
+      Each bank's eight patchable inputs; meaning depends on the loaded
+      module (excite in, frequency, spreads, bandwidth, peaks — or delay
+      taps and times for the Bank C delays).
+    prov: M
+  - id: microdelay-tap
+    term: MicroDelay tap
+    category: modules
+    def: >
+      The LP1 filter exposes an extra column tapping the MicroDelay buffer,
+      provided "for Feedback Delay Networks" — the sanctioned door to
+      Karplus-Strong strings and waveguides.
+    prov: V
+  - id: spectral-set
+    term: spectral set
+    category: modules
+    def: >
+      One of 38 stored spectra (analysis data) that HarMan/ModMan and the
+      additive engines resonate — the closest thing the engine has to
+      waveforms in ROM.  There is no sample playback anywhere.
+    prov: M
+  - id: kinetic
+    term: Kinetic
+    category: modules
+    def: >
+      A mass–spring–damper state-space model whose output is the mass's
+      position; its parameters live in their own poke stream (24).
+    analog: a physical-model exciter/resonator block.
+    prov: V
+
+  # ------------------------------------------------ formulas
+  - id: formula
+    term: formula
+    category: formulas
+    def: >
+      A per-note CV program of 79 parameters (stream 19): W/X/Y/Z component
+      mappers, a combine operator, two math ops, a scene blend, and time
+      shaping.  44 exist per preset; a pin references one by letter.
+    analog: a complete CV utility chain replacing three or four modules.
+    prov: M
+    see: [operator, axis-mapper, w-mode, ancillary, blend, persistence]
+  - id: operator
+    term: operator / precedence
+    wire: [idFormOp — fAdd fWMul fZMul fPairMul fPairAdd]
+    category: formulas
+    def: >
+      How W/X/Y/Z combine — W+X+Y+Z, W×(X+Y+Z), (W+X+Y)×Z, (W+X)×(Y+Z),
+      (W×X)+(Y×Z).  Sum = mixer input; product = VCA.
+    analog: a CV mixer whose wiring is switchable between mixer and
+      VCA-chain topologies.
+    prov: V
+  - id: w-mode
+    term: W mode
+    wire: [idSgW 0-13, idShapeW, idSgM]
+    category: formulas
+    def: >
+      The formula's internal source switch — constant 1 (DC), GATE, one of
+      the five shape generators (+dual twins, each use picking its own
+      shape), a FormulaDelay tap, or an RMS level follower.
+    analog: the mod-source selector; positions 12–13 (CV delay, envelope
+      follower) have no common analog peer.
+    prov: M
+  - id: axis-mapper
+    term: axis mapper
+    wire: [VBeg/VEnd 0-100, HBeg/HEnd 0-12, Trans, Neg flags, Mult, macro]
+    category: formulas
+    def: >
+      Each axis (X/Y/Z) passes through a two-breakpoint map — dead-zone
+      shelves at both ends, a ramp between (with a response curve: linear,
+      S, squared, √, 2-step, 3-step), then sign, an order-of-magnitude
+      multiplier, and an optional macro riding the amount.
+    analog: attenuverter + dual-window + response curve, per cord.
+    prov: M
+  - id: zerox
+    term: ZeroX / X quantize
+    wire: [idZeroX (60 = middle C), idQuantX]
+    category: formulas
+    def: >
+      X's pivot note — keytrack hinges here with independent slopes each
+      side — and an optional quantizer carving regular regions.
+    analog: a movable keytrack pivot plus a quantizer, per formula.
+    prov: M
+  - id: input-mode
+    term: axis input modes
+    wire: [idInitX/Y/Z — continuous, initial, derivative, relative, release]
+    category: formulas
+    def: >
+      How an axis is sampled — continuously, at note start (initial), as
+      rate-of-change (derivative = strike detector), relative, or at
+      release (Z only).
+    prov: M
+  - id: w-zone
+    term: W zone
+    wire: [idLoW/idHiW, idAllW, idInitW]
+    category: formulas
+    def: >
+      A keyboard range outside which W contributes nothing; AllW repeats
+      the zone every octave, InitW pins it to the initial pitch.
+    analog: a keyboard split for a mod source — no analog peer.
+    prov: M
+  - id: ancillary
+    term: ancillary operations
+    wire: [idAncOp/idAncVal ×2, idAncNN, idAncLimit, idAncTAorAll]
+    category: formulas
+    def: >
+      Two chained math ops on the combined value — ×, ÷, log, mod,
+      quantize, crosses (comparator), min, max — whose operand can be a
+      constant, ANOTHER FORMULA, a macro, or the MIDI clock.  Flags convert
+      kHz→note-number, engage the column limiter, or collapse to an
+      all-fingers evaluation.
+    analog: a math utility strapped to every formula; clock as an operand
+      has no analog peer.
+    prov: M
+  - id: blend
+    term: blend / primary / secondary
+    wire: [idBlend, idBlMacForm, the *2 twin ids]
+    category: formulas
+    def: >
+      Nearly every value field has a secondary twin; blend crossfades the
+      whole primary set against the secondary, driven by a macro or a
+      formula, with its own span and curve.
+    analog: a morph between two complete settings scenes, per formula.
+    prov: M
+  - id: persistence
+    term: persistence
+    category: formulas
+    def: Rises instantly, falls slowly — a fall-only slew / peak hold
+      ("slows down decreases", 0–127).
+    analog: envelope tails without an envelope.
+    prov: V
+  - id: interpolation
+    term: interpolation
+    category: formulas
+    def: Symmetric lag on the value, both directions (0–127, default 40,
+      "most commonly ~40").
+    analog: portamento for CV.
+    prov: V
+  - id: reluctance
+    term: reluctance
+    category: formulas
+    def: A third time-shaping parameter, 0–127; slew-family by name, exact
+      law uncharacterised.
+    prov: "?"
+  - id: macro-tap
+    term: macro taps
+    category: formulas
+    def: >
+      The five places a formula reads the macro rail — X, Y, Z amount, W
+      scale, and blend position — plus macros as ancillary operands.  "The
+      cutoff knob" is a macro riding a formula's axis amount, not a wire.
+    prov: M
+  - id: polyphony-scaler
+    term: polyphony scaler
+    category: formulas
+    def: A W modifier scaling by 1/p, p = current polyphony — keeps summed
+      levels stable as voices stack.
+    prov: V
+
+  # ------------------------------------------------ sg
+  - id: shape-generator
+    term: shape generator (SG)
+    category: sg
+    def: >
+      Five function generators.  Cycle mode makes each an LFO (continuous),
+      a one-shot envelope (single cycle), or a paired dual; the shape
+      (ramp, pulse, triangle, Hann, S-curves, square, sine, S&H) is chosen
+      PER USE by each formula reading it.
+    analog: Maths-style function generators — LFO ↔ envelope on a switch.
+    prov: M
+    see: [sgf-sgt, timesel]
+  - id: sgf-sgt
+    term: SgF / SgT
+    symbol: SgF1–5 SgT1–5
+    category: sg
+    def: >
+      Each SG's two patchable columns — rate (voltage-controlled, patch
+      anything) and trigger (fires on a ≤0→>0 edge).  Direct1→SgT pin W is
+      the standard "envelope starts at note-on" cord (~490 factory
+      presets).
+    analog: an LFO with rate CV and an external trigger input on the
+      patchbay.
+    prov: M
+  - id: timesel
+    term: TimeSel
+    category: sg
+    def: The SGs' shared range switch — 50 ms × 2ⁿ, n = 0..5.
+    prov: M
+  - id: sg-crosstrigger
+    term: SG cross-triggering
+    category: sg
+    def: >
+      SGs may trigger each other in a circle — the vendor's own arpeggiator
+      preset works this way; engine-side sequencing distinct from the
+      Osmose mainboard's arp.
+    analog: cross-pinged function generators (Maths ping-pong).
+    prov: V
+
+  # ------------------------------------------------ master
+  - id: sl-sr
+    term: SL / SR
+    category: master
+    def: >
+      The processed stereo bus — voice audio sent here passes saturation,
+      convolutions, and the recirculator.  Evaluated per voice, summed
+      across voices.
+    analog: the FX send pair.
+    prov: V
+  - id: l-r
+    term: L / R
+    category: master
+    def: The dry bus — joins after the effects, unprocessed.
+    prov: V
+  - id: sub-lr
+    term: Sub L / Sub R
+    category: master
+    def: >
+      The master's post-FX submix tapped back into every voice's matrix as
+      source rows — the global feedback return.  Regeneration pins above 1
+      self-oscillate ("presets can spiral out of control").
+    analog: an aux return normalled back into every channel — the dub trick.
+    prov: V
+  - id: out-m
+    term: Out M
+    category: master
+    def: The final crossfade — 0 = fully processed (SL/SR path), 1 = fully
+      dry (L/R path).
+    prov: V
+  - id: convolution
+    term: convolution (Cnv 1 / Cnv 2)
+    symbol: Cnv I · Cnv M
+    category: master
+    def: >
+      Two body-IR blocks (wood, metal, fiber, waterphone, autoharp, guitar,
+      snap…) around the recirculator; the I column interpolates 4-way
+      between responses, M is the mix.
+    analog: a morphable cab/body simulator.
+    prov: V
+  - id: recirculator
+    term: recirculator
+    symbol: R1–R4 · M
+    category: master
+    def: >
+      The one-slot multi-FX — seven algorithms (reverbs, delays, echoes).
+      R1–R4 map to per-algorithm knobs; two assignable matrix columns
+      (idReciCol1/2) choose WHICH dials also get patchable CV, added on top
+      of the knob.
+    analog: the fixed FX slot of a compact synth, with two CV doors.
+    notes: algorithm order vs raw value is unverified; reports show both.
+    prov: M
+  - id: pressure-average
+    term: pressure-weighted average
+    category: master
+    def: >
+      Master FX PARAMETER columns (Cnv I/M, Recirc, Out M) are global —
+      driven by a pressure-weighted average of all fingers.  "Lean harder,
+      more reverb" is a patch.
+    prov: V
+  - id: master-strip
+    term: master strip (ch1 knobs)
+    category: master
+    def: >
+      EQ (tilt/freq/mix), compressor-tanh output stage, pre/post gain, FX
+      dials — written directly over ch1 CCs, no matrix involvement.  Most
+      are raw 0–127 with no published units.
+    analog: the outboard rack's front panel, reached by hand.
+    prov: M
+
+  # ------------------------------------------------ protocol
+  - id: stream
+    term: stream
+    category: protocol
+    def: >
+      A tagged bulk-data channel inside the config dump (ccStream n …
+      sData pairs).  Stream 19 = one formula's 79 ids, stream 20 = the 72
+      matrix-config ids, 18 = macro usage, 24 = kinetic, 25 = biq/sine,
+      26 = convolution.
+    prov: M
+  - id: ccformsel
+    term: ccFormSel (the formula cursor)
+    category: protocol
+    def: >
+      Selecting which formula stream 19 describes.  It is a held editor
+      cursor: a dump carries at most ONE formula per refresh, and a preset
+      recall clears the cursor.
+    prov: M
+  - id: recall-undo
+    term: '"recall is the undo"'
+    category: protocol
+    def: >
+      All pokes are RAM-only and unacknowledged on this firmware (blind
+      writes); recalling the preset restores everything.  The UI, not the
+      instrument, must carry edit state.
+    prov: M
+  - id: poke
+    term: poke
+    category: protocol
+    def: >
+      A single (id, value) write into a stream (s_Form_Poke, s_Mat_Poke,
+      s_Graph_Poke…).  Sanctioned for third parties; no handshake.
+    prov: V
+  - id: preserve-flags
+    term: preserve flags
+    category: protocol
+    def: >
+      Stream-20 ids 56–58 (PresSurf/PresPed/PresEnc) — what a preset load
+      may NOT overwrite (surface, pedal, encoder settings).
+    prov: M

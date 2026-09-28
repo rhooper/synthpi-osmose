@@ -1,0 +1,71 @@
+# The v2 surface's one QML module.
+#
+# The Python singletons — Ui, ViewState, Params, Device, Transport — are
+# registered into this SAME URI from qt/registry.py, and Qt 6 merges the two.
+# They are deliberately not listed here: a name in this file must resolve to a
+# file beside it, and these have no file.
+#
+# THE `singleton` KEYWORD IS LOAD-BEARING. `Theme 1.0 Theme.qml` without it
+# registers a TYPE, and `Theme.faceLabel` on a type is `undefined` with no
+# warning anywhere — which on this surface reads as a font that failed to
+# resolve rather than as an error.
+
+module Osmose
+
+singleton Theme 1.0 Theme.qml
+
+AppShell 1.0 AppShell.qml
+Header 1.0 Header.qml
+TabStrip 1.0 TabStrip.qml
+PresetPanel 1.0 PresetPanel.qml
+PatchRibbon 1.0 PatchRibbon.qml
+
+PresetBrowser 1.0 PresetBrowser.qml
+FilterMenu 1.0 FilterMenu.qml
+ScrollHint 1.0 ScrollHint.qml
+
+Modal 1.0 Modal.qml
+Action 1.0 Action.qml
+DeviceMenu 1.0 DeviceMenu.qml
+InfoView 1.0 InfoView.qml
+Diagnostics 1.0 Diagnostics.qml
+ScanPanel 1.0 ScanPanel.qml
+MatrixPage 1.0 MatrixPage.qml
+MatrixWindowChrome 1.0 MatrixWindowChrome.qml
+MatrixEditor 1.0 MatrixEditor.qml
+MatrixNavigator 1.0 MatrixNavigator.qml
+MatrixPointBand 1.0 MatrixPointBand.qml
+MatrixCell 1.0 MatrixCell.qml
+MatrixConfigBand 1.0 MatrixConfigBand.qml
+FormulaFace 1.0 FormulaFace.qml
+FormulasView 1.0 FormulasView.qml
+FormulaChoices 1.0 FormulaChoices.qml
+FormulaSteps 1.0 FormulaSteps.qml
+FormulaMacroPicker 1.0 FormulaMacroPicker.qml
+HelpChip 1.0 HelpChip.qml
+DetailRow 1.0 DetailRow.qml
+DetailBlock 1.0 DetailBlock.qml
+DetailCaption 1.0 DetailCaption.qml
+WireChip 1.0 WireChip.qml
+Keyboard 1.0 Keyboard.qml
+Key 1.0 Key.qml
+
+ArpPage 1.0 ArpPage.qml
+SeqPage 1.0 SeqPage.qml
+VoiceLane 1.0 VoiceLane.qml
+VoiceUnderlay 1.0 VoiceUnderlay.qml
+VoiceNotes 1.0 VoiceNotes.qml
+OfflineNotice 1.0 OfflineNotice.qml
+Screensaver 1.0 Screensaver.qml
+StarField 1.0 StarField.qml
+SpectrogramSaver 1.0 SpectrogramSaver.qml
+
+Control 1.0 Control.qml
+RelativeDrag 1.0 RelativeDrag.qml
+KnobDial 1.0 KnobDial.qml
+ValueWell 1.0 ValueWell.qml
+ScaleSelect 1.0 ScaleSelect.qml
+ToggleSquare 1.0 ToggleSquare.qml
+ControlRow 1.0 ControlRow.qml
+ControlSlot 1.0 ControlSlot.qml
+MacroBay 1.0 MacroBay.qml

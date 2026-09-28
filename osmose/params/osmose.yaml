@@ -1,0 +1,766 @@
+################################################################################
+# osmose.yaml — the parameter map for the Expressive E Osmose.
+#
+# This file is the SINGLE SOURCE OF TRUTH for every control in the UI. The
+# backend builds its MIDI dispatch table from it; the frontend renders its
+# pages from the same data via /api/schema. Adding or relabelling a control
+# is a YAML edit — no Python, no JavaScript.
+#
+# `tier` records how much we trust each entry:
+#   A  documented by Expressive E — reliable
+#   B  defined in Haken Audio's HakenMidi.h but UNPROVEN on Osmose hardware;
+#      hidden from the UI until scripts/probe_params.py confirms it
+#   C  unreachable over MIDI (mainboard features) — never appears here
+#
+# See docs/OSMOSE_MIDI_PROTOCOL.md for the addressing behind all of this.
+################################################################################
+
+meta:
+  device: Osmose
+  # All control traffic goes to USB Port 2 ("Osmose Haken") on channel 1.
+  # Port 1 is the keyboard's output and does not reach the sound engine.
+  port_match: "Osmose Haken"
+  cc_channel: 1
+  config_channel: 16
+
+################################################################################
+# Pages. `persistent: true` renders in the always-visible ribbon rather than
+# the swappable detail pane.
+################################################################################
+
+pages:
+  - id: macros
+    label: Macros
+    persistent: true
+  - id: fx
+    label: FX
+  - id: eq
+    label: EQ
+  - id: output
+    label: Output
+  - id: assign
+    label: Assign
+  # No parameters: a MIDI clock is not a CC. The arpeggiator itself is an
+  # Osmose MAINBOARD feature and no protocol reaches its pattern, division,
+  # gate or swing — but it follows external clock, so tempo IS reachable.
+  # Main.qml renders it specially.
+  - id: playing
+    label: Playing
+  - id: arp
+    # TEMPO on the strip since 2026-09-26, by request: what the page holds
+    # is the clock — tap-tempo, BPM, start/stop — and the arpeggiator it
+    # drives lives on the instrument. The id stays `arp`: it names the
+    # page in `--page arp`, `view page arp` and every test, and the
+    # standing rule is that an identifier is renamed only where the old
+    # one would confuse a reader.
+    label: Tempo
+  # No parameters, like `arp` above: the looper's first rung
+  # (docs/superpowers/specs/archive/2026-08-05-looper-sequencer-design.md §3) is a
+  # transport (record/play/stop, take slots) plus a placeholder onset list,
+  # driven by `core.events.LooperState` rather than by any CC/poke here.
+  # AppShell.qml renders it specially.
+  #
+  # TAB REMOVED, 2026-08-09 — the owner's own words: "remove the sequencer
+  # tab (comment out)." Deliberately reversible: uncomment to bring it back.
+  # `Params.tabs` (Header.qml's own strip) is generated straight off this
+  # list, so removing the entry is the whole of the fix — SeqPage.qml, the
+  # looper backend (core/looper.py, Engine._players, events.LooperState) and
+  # the control socket's own `seq` verbs are all UNTOUCHED and simply
+  # unreachable from the UI while this stays commented out.
+  # - id: seq
+  #   label: Seq
+  # No parameters, like `arp`/`seq` above: the grid of patch points is driven
+  # by Matrix.points/chains/selected, never by this map. Promoted onto the
+  # tab strip 2026-08-06 (docs/superpowers/specs/archive/2026-08-06-global-nav-
+  # design.md) — AppShell.qml renders it specially.
+  #
+  # DELIBERATELY NOT SECOND IN THIS LIST, even though it is drawn SECOND on
+  # the tab strip (right after PRESETS). `ViewState._pages[0]` is this list's
+  # own first entry — `fx` — and it is the app's LANDING PAGE: the default on
+  # a fresh connection and where `dismissBrowser()` returns to when nothing
+  # else asked for a page by name ("FX is where that is: the macro row is on
+  # screen there whatever page is up, and the global effects are the controls
+  # a new sound is actually reached for" — AppShell.qml's own comment on the
+  # browser's `onDismissed`). Putting `points` first in THIS list — the naive
+  # reading of "second on the tab strip" — would have made a fresh connection
+  # land on the grid and every browser dismissal too, silently, since neither
+  # of those reads the tab strip's own reordering. `Header.qml`'s `tabs:`
+  # binding is where the VISUAL position is decided instead, pulling `points`
+  # to position 2 the same explicit way it already pulls PRESETS to position
+  # 1 — see its own comment.
+  #
+  # THE ID IS `points`, LABELLED `Matrix` HERE AND DRAWN `MATRIX` ON THE TAB —
+  # NOT the id `matrix`, which is CONFIG (the s_Mat_Poke configuration,
+  # ViewState.DETAIL_VIEWS's second entry). See PatchDetail.qml and
+  # viewstate.py for the same warning stated at the same length.
+  - id: points
+    label: Matrix
+  # No parameters: the selector is driven by the scanned preset database, not
+  # by the parameter map. Main.qml renders it specially.
+  - id: presets
+    label: Presets
+
+################################################################################
+# Global FX algorithms.
+#
+# The FX dials are POSITIONAL — dial N means something different per algorithm.
+# Dials 1-4 are CC 20-23 (tier A). Dials 5-6 are CC 95/96, which appear in
+# HakenMidi.h as ccReci5/ccReci6 but are absent from Expressive E's list.
+#
+# ── THE REVERBS' SIX WERE THE RIGHT NAMES IN THE WRONG ORDER ────────────────
+#
+# Until 2026-08-03 the reverbs read `[predelay, diffuse, LPF, HPF, damping,
+# decay]`, and the SET is exactly right — somebody had all six names and no
+# source for which CC carried which. 374 of the vendor's 529 factory presets
+# are short reverb, so the majority of this library was drawing dial 1 as
+# `predelay` when the value in it is diffusion.
+#
+# The Haken Editor settles it, from the patch that actually sends the CC:
+# `p RecircNameSettings` relabels the six per `idReciType`, and each
+# `ReciRn_cc` subpatcher feeds a known bpatcher, so the CC-to-name pairing is
+# read off the transmit path rather than off prose.
+#
+#     CC 20 (R1)  reverbs Diffuse  | Mod/Swept ModDepth | Analog Noise
+#                                  | LPF Echo LPF | HPF Echo HPF
+#     CC 21 (R2)  reverbs LPF      | Mod/Swept ModRate  | echoes Offset
+#     CC 22 (R3)  reverbs Damping  | all delays Feedback
+#     CC 23 (R4)  reverbs Decay    | all delays Time
+#     CC 95 (R5)  reverbs PreDelay | delays INACTIVE
+#     CC 96 (R6)  reverbs HPF      | delays INACTIVE
+#
+# THE DELAYS WERE ALREADY RIGHT, all four of them, which is why this looked
+# like a settled table. And note what does NOT move: `warn` below points at
+# `fx_dial_3`, which is Feedback for every delay under both readings.
+#
+# ...AND THE OPEN QUESTION ABOVE IS ANSWERED. This comment used to end *"the
+# reverbs name six parameters while only four dials are documented. The
+# obvious hypothesis is that reverb uses all six and CC 95/96 are the missing
+# two — that is a Phase 0 probe target."* The Editor drives CC 95 and CC 96
+# for the reverbs and sets both controls INACTIVE for every delay, which is
+# what this file already does by giving the delays four dials. The hypothesis
+# was right and needed no probe; the answer was in `ref/`.
+#
+# The EM User Guide disagrees with the Editor on two of these and is NOT what
+# is followed: it puts Darkness at R3 and gives Analog Echo the ModDepth/
+# ModRate pair that the Editor gives Swept. A guide describes; a patch sends.
+################################################################################
+
+fx_algorithms:
+  - id: short_reverb
+    tint: "#458ACE"
+    label: Short Reverb
+    reci_type: 0
+    dials: [diffuse, LPF, damping, decay, predelay, HPF]
+    # Four of these six used to read `tone`, which made two thirds of the row
+    # one colour. They are three different families: a band edge (LPF/HPF), a
+    # texture (diffuse) and a decay shape (damping/decay). That reasoning is
+    # unchanged by the reordering above — only which slot each sits in.
+    dial_categories: [character, filter, envelope, envelope, time, filter]
+  - id: long_reverb
+    tint: "#757DD0"
+    label: Long Reverb
+    reci_type: 6
+    dials: [diffuse, LPF, damping, decay, predelay, HPF]
+    dial_categories: [character, filter, envelope, envelope, time, filter]
+  - id: mod_delay
+    tint: "#2B9D6C"
+    label: Mod Delay
+    reci_type: 1
+    dials: [depth, rate, feedback, time]
+    dial_categories: [depth, time, depth, time]
+  - id: swept_echo
+    tint: "#70943A"
+    label: Swept Echo
+    reci_type: 2
+    dials: [depth, rate, feedback, time]
+    dial_categories: [depth, time, depth, time]
+  - id: analog_echo
+    tint: "#C46949"
+    label: Analog Echo
+    reci_type: 3
+    # Feedback above ~70 self-oscillates; the UI marks the danger zone.
+    dials: [noise, offset, feedback, time]
+    dial_categories: [character, time, depth, time]
+    warn: { param: fx_dial_3, above: 70, text: "self-oscillates" }
+  - id: lpf_echo
+    tint: "#B5771C"
+    label: LPF Echo
+    reci_type: 4
+    dials: [LPF, offset, feedback, time]
+    dial_categories: [filter, time, depth, time]
+  - id: hpf_echo
+    tint: "#988710"
+    label: HPF Echo
+    reci_type: 5
+    dials: [HPF, offset, feedback, time]
+    dial_categories: [filter, time, depth, time]
+
+################################################################################
+# Parameters.
+################################################################################
+
+params:
+
+  # ── Macros ─────────────────────────────────────────────────────────────────
+  # Labels here are placeholders. Each preset defines its own macro names
+  # (timbre, fmAmt, cutoff, structure, body, resonance, ...) and they cannot be
+  # read over MIDI, so a preset name database would override these later.
+  # ── THE SIX MACROS ARE 14-BIT, as of 2026-08-03 ──────────────────────────
+  #
+  # `ccFracIM48` (CC 86) carries the low seven bits of the control change that
+  # FOLLOWS it. The Osmose transmits these always — 48 prefixes per dump — and
+  # it ACCEPTS them: measured 2026-07-31 with `probe_macro_lsb.py test`, in
+  # BOTH banks, durable 8 s later, consumed rather than latched, and 7-bit if
+  # the order is reversed. docs/M0_RESULTS.md §2.
+  #
+  # A FRONT-PANEL ENCODER CLEARS THE FRACTION (T5, 2026-08-01). Last-writer-
+  # wins between two controls is what a player expects; what it costs is the
+  # panel's ability to know, since a macro's channel-2 echo is seven bits and
+  # carries no prefix. Fine adjustment is a gesture for the moment, not a
+  # setting the panel defends.
+  #
+  # RANGE IS 0..16256 AND NOT 0..16383. `127 << 7`: the fraction REFINES a
+  # 7-bit value rather than extending its range, so a stream carrying no
+  # fractions reads exactly `value / 127` and a control declared higher would
+  # be unreachable in its top 127 counts.
+  #
+  # DEFAULT 8192 IS THE OLD 64, EXACTLY — `64 << 7` — so nothing moves.
+  #
+  # THE READOUT IS 0.00–100.00. Two decimal places is ~10,000 positions of the
+  # ~16,000 the value now has, which is the readout being honest rather than
+  # decorative; every 7-bit control keeps `decimals: 0` and reads exactly as it
+  # did. Only these six carry a decimal point on the panel.
+  - { id: macro_1, label: Macro 1, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 12, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+  - { id: macro_2, label: Macro 2, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 13, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+  - { id: macro_3, label: Macro 3, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 14, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+  - { id: macro_4, label: Macro 4, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 15, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+  - { id: macro_5, label: Macro 5, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 16, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+  - { id: macro_6, label: Macro 6, page: macros, widget: knob, tier: A, category: macro,
+      midi: { kind: cc, cc: 17, lsb_cc: 86 }, bits: 14,
+      range: [0, 16256], default: 8192,
+      display: { unit: '%', from: 0, to: 100, decimals: 2 } }
+
+  # ── Global FX ──────────────────────────────────────────────────────────────
+  - id: fx_algorithm
+    # "FX Type", not "Algorithm": it is what the selector's own footer shows,
+    # and the Osmose's screen calls this choice the effect's type.
+    label: FX Type
+    page: fx
+    widget: segmented
+    tier: B                     # ch16 poke — probe before trusting
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 62 }
+    options_from: fx_algorithms
+
+  # Mix comes first because that is the order the Osmose's own screen uses.
+  # Page order is presentation only — it has no bearing on the wire.
+  - { id: fx_mix, label: FX Mix, page: fx, widget: knob, tier: A, category: mix,
+      midi: { kind: cc, cc: 24 }, range: [0, 127], default: 32 }
+
+  # The category here is only the FALLBACK, used until the device tells us
+  # which algorithm is loaded; `dial_categories` above overrides it. These are
+  # the short reverb's, which is the option a fresh selector shows anyway, so
+  # the colours do not jump the moment the first dump lands.
+  - { id: fx_dial_1, label: Dial 1, page: fx, widget: knob, tier: A, category: time,
+      midi: { kind: cc, cc: 20 }, range: [0, 127], default: 64, dial: 1 }
+  - { id: fx_dial_2, label: Dial 2, page: fx, widget: knob, tier: A, category: character,
+      midi: { kind: cc, cc: 21 }, range: [0, 127], default: 64, dial: 2 }
+  - { id: fx_dial_3, label: Dial 3, page: fx, widget: knob, tier: A, category: filter,
+      midi: { kind: cc, cc: 22 }, range: [0, 127], default: 64, dial: 3 }
+  - { id: fx_dial_4, label: Dial 4, page: fx, widget: knob, tier: A, category: filter,
+      midi: { kind: cc, cc: 23 }, range: [0, 127], default: 64, dial: 4 }
+  # Dials 5 and 6 exist on the reverbs only, so their fallback is a reverb's.
+  - { id: fx_dial_5, label: Dial 5, page: fx, widget: knob, tier: B, category: envelope,
+      midi: { kind: cc, cc: 95 }, range: [0, 127], default: 64, dial: 5 }
+  - { id: fx_dial_6, label: Dial 6, page: fx, widget: knob, tier: B, category: envelope,
+      midi: { kind: cc, cc: 96 }, range: [0, 127], default: 64, dial: 6 }
+
+  # ── EQ ─────────────────────────────────────────────────────────────────────
+  # A stereo pair of shelving filters. Tilt is bipolar around 64 = flat.
+  #
+  # The two are deliberately different categories even though one filter makes
+  # both: frequency says WHERE the crossover sits and tilt says which side of it
+  # wins, and on a three-control page a shared hue would have said nothing.
+  - { id: eq_tilt, label: Tilt, page: eq, widget: knob, tier: A, category: tone, centred: true,
+      midi: { kind: cc, cc: 83 }, range: [0, 127], default: 64 }
+  - { id: eq_freq, label: Frequency, page: eq, widget: knob, tier: A, category: filter,
+      midi: { kind: cc, cc: 84 }, range: [0, 127], default: 64,
+      # ── THE LOG TAPER WAS OURS, AND IT WAS WRONG BY HALF ─────────────────
+      #
+      # This read `display: { unit: Hz, scale: log, from: 120, to: 15000 }`
+      # from the day it was written, on the note *"the manual gives the range
+      # as 120 Hz - 15 kHz; frequency is perceived logarithmically, so the
+      # readout interpolates that way."* Both halves of that were honest and
+      # only the first was sourced. `HakenMidi.h`:504 gives the ENDPOINTS —
+      # `ccEqFreq = 84, // Eq Frequency 0..127 = 120Hz..15kHz` — and says
+      # nothing whatever about the shape between them.
+      #
+      # THE HAKEN EDITOR NEVER COMPUTES A FREQUENCY FOR THIS CC. Its readout
+      # is a barrel: a strip of nine landmark labels scrolling LINEARLY in the
+      # raw value under a window, and between landmarks it shows the strip
+      # part-way. There is no `scale`, `expr`, `pow`, `log`, `table` or lookup
+      # anywhere on CC 84's path — `p Freq84` is twenty boxes and not one is
+      # arithmetic. Contrast what the Editor does when it DOES mean a unit:
+      # `p SpectralPeakCalculator` computes `440 * pow(2, (n-69)/12)` and
+      # prints `%3.1f Hz`, and Attenuation computes and appends `dB`.
+      #
+      # The nine are evenly spaced, from the patch's own geometry rather than
+      # by assumption: the label slots are comments on a 35px ladder and the
+      # style-9 viewport scrolls -480 to -200 = 280px = 8 x 35, exactly eight
+      # spacings for nine labels. So they land at raw 0, 15.875, 31.75,
+      # 47.625, 63.5, 79.375, 95.25, 111.125, 127.
+      #
+      # THE COST OF THE GUESS: at raw 64 the Editor shows `2 khz` and the log
+      # curve said 1.34 kHz. The endpoints agreed the whole time, which is
+      # exactly why nothing caught it — consecutive landmark RATIOS are 1.125,
+      # 2.44, 2.68, 2.26, 1.90, 1.71, 1.58, 1.46, so it is not a log; the
+      # DIFFERENCES are 15, 195, 555, 1115, 1800, 2700, 3800, 4700, so it is
+      # not a line either.
+      #
+      # WHAT IS STILL OURS is the interpolation BETWEEN landmarks, and it is
+      # geometric — the same reasoning as before, now spanning at most a
+      # factor of 2.68 where it costs ~11% instead of 50%. Every one of the
+      # nine numbers below is the vendor's, hit exactly.
+      display: { unit: Hz, scale: anchors,
+                 anchors: [120, 135, 330, 885, 2000, 3800, 6500, 10300, 15000] } }
+  - { id: eq_mix, label: EQ Mix, page: eq, widget: knob, tier: A, category: mix,
+      midi: { kind: cc, cc: 85 }, range: [0, 127], default: 0 }
+
+  # ── Output stage ───────────────────────────────────────────────────────────
+  # Pregain -> compressor OR drive -> postgain. The two output stages are
+  # mutually exclusive and share CC 90 and CC 93, switched by the CompOpt poke.
+  - { id: pregain, label: Pregain, page: output, widget: knob, tier: A, category: level,
+      midi: { kind: cc, cc: 26 }, range: [0, 127], default: 64 }
+  - { id: postgain, label: Postgain, page: output, widget: knob, tier: A, category: level,
+      midi: { kind: cc, cc: 18 }, range: [0, 127], default: 64 }
+  - { id: comp_mix, label: Comp Mix, page: output, widget: knob, tier: A, category: mix,
+      midi: { kind: cc, cc: 93 }, range: [0, 127], default: 0 }
+
+  - id: output_stage
+    label: Stage
+    page: output
+    widget: segmented
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 16 }
+    options:
+      - { id: compressor, label: Compressor, value: 0 }
+      - { id: drive, label: Drive, value: 1 }
+
+  # CC 90/91/92 are in HakenMidi.h as ccThrDrv / ccAtkCut / ccRatMkp, and match
+  # Expressive E's own description of the `comp. amt` knob exactly. But their
+  # published list includes CC 93 from this same contiguous block while omitting
+  # these three, which is a warning sign rather than an oversight. Probe first.
+  # CC 90 and CC 92 genuinely change meaning with the output stage — the header
+  # names them "Compressor Thresh / Master tanh Drive" and "Compressor Ratio /
+  # Master tanh Makeup". Showing the compressor name in drive mode is wrong.
+  - { id: comp_threshold, label: Threshold, page: output, widget: knob, tier: B, category: dynamics,
+      midi: { kind: cc, cc: 90 }, range: [0, 127], default: 64,
+      alt_label: { when: output_stage, is: drive, label: Drive } }
+  # "Master tanh not used" — the control exists but does nothing in drive mode,
+  # so it is dimmed there rather than removed (removing it reflows the row).
+  # `envelope`, not `dynamics`, and it sits between two that are: an attack time
+  # is a time SHAPE, where threshold and ratio are the compression law.
+  - { id: comp_attack, label: Attack, page: output, widget: knob, tier: B, category: envelope,
+      midi: { kind: cc, cc: 91 }, range: [0, 127], default: 64,
+      unused_when: { when: output_stage, is: drive } }
+  - { id: comp_ratio, label: Ratio, page: output, widget: knob, tier: B, category: dynamics,
+      midi: { kind: cc, cc: 92 }, range: [0, 127], default: 64,
+      alt_label: { when: output_stage, is: drive, label: Makeup } }
+
+  # ── Playing ────────────────────────────────────────────────────────────────
+  # The Osmose's own Playing menu is mostly MAINBOARD territory and out of
+  # reach — see CLAUDE.md — but not all of it. Every control here was verified
+  # on hardware by WRITE-THEN-READ against a config dump rather than by ear, on
+  # 2026-07-28: written, read back changed, restored, read back restored.
+  #
+  # CC 9 IS `ccMonoSwitch`, AND IT WAS DRAWN AS `pressure_glide` UNTIL
+  # 2026-08-02. The old name came from the Osmose Preset Cookbook, which
+  # singles out "Mono Mode Portamento (= Pressure Glide) and desired Mono
+  # Interval" — so pressure glide is a real Osmose feature and a real menu
+  # item, and *that* is what made the wrong label survive: it named something
+  # that exists, next to a control that does move. Two independent lines say
+  # CC 9 is not it, and they were found from different directions on one day:
+  #
+  #   the vendor's own header  ref/Haken Editor 1052/HE/User Guides/HakenMidi.h
+  #                            `ccMonoSwitch` — "mono footswitch, enable mono
+  #                            interval"
+  #   529 factory presets      CC 9 is set by 133 of them and takes TWO values
+  #                            in 129 — 127 (91 presets) and 1 (38). An
+  #                            *amount* of glide would be continuous; this is a
+  #                            switch. And 126 of the 133 also set poke 48
+  #                            `idMonoInt` to a musical interval (2, 3, 4, 7,
+  #                            12, 96 semitones).
+  #
+  # A binary switch travelling with a semitone interval is Haken's mono/legato
+  # feature, and the header says the switch ENABLES the interval — which is why
+  # the two now share a name and sit next to each other on the page. See
+  # docs/HAKEN_ARCHIVE_CORPUS.md §3 and docs/VENDOR_DOCUMENTATION.md.
+  #
+  # THE CATEGORY WAS ALREADY RIGHT and is unchanged: `routing` is what every
+  # mode selector on this surface carries ("mode and assignment selectors" —
+  # loader.VALID_CATEGORIES).
+  #
+  # THE WIDGET IS `toggle` AS OF 2026-08-06 — this is "the Playing tab's
+  # On/Off toggle" the merge with Voice was asked to compact: a two-slot
+  # `ScaleSelect` said "Off"/"On" in more pixels than a binary choice needs,
+  # where `MatrixCell.qml`'s MUTE button already proved the one-square form
+  # for exactly this shape (one colour states which of two things is true, a
+  # tap commits the other). A toggle is still a two-option scale under the
+  # hood — same `options`, same `matches`, same `Theme.optionIndex` — so the
+  # UNNAMED-VALUE fix below transfers unchanged: `ToggleSquare` draws the
+  # "not on this scale" state exactly as `ScaleSelect` did, rather than
+  # silently bracketing the first option.
+  #
+  # WHAT WAS STILL WRONG, and was fixed on 2026-08-02 (when this was still a
+  # `ScaleSelect`): 42 of those 133 presets held a value NEITHER option named
+  # — `{1: 38, 8: 1, 60: 2, 64: 1}` — and the scale bracketed "Off" for every
+  # one of them while the switch was engaged. `matches` is the rule;
+  # `loader.Option` carries the reasoning and the counts.
+  - id: mono_switch
+    label: Mono
+    page: playing
+    widget: toggle
+    tier: B
+    category: routing
+    midi: { kind: cc, cc: 9 }
+    options:
+      # THE IDS ARE QUOTED AND THAT IS NOT STYLE. YAML 1.1 resolves a bare
+      # `off`/`on` to a BOOLEAN, so these two ids were `False` and `True` from
+      # the day they were written — the labels beside them were quoted and the
+      # ids were not, which is the tell. Nothing depended on them, because no
+      # `alt_label`/`unused_when` names this parameter; the next segmented
+      # control with an `on` option would have found `condition_holds` silently
+      # false forever. The loader now refuses a non-string option id.
+      - { id: "off", label: "Off", value: 0 }
+      # 127 and not 1, because 127 is what the write-then-read probe of
+      # 2026-07-28 sent and got back, and it is the value 91 of the 133
+      # factory presets use. `matches` is the other side of the same question:
+      # WRITE 127, but READ 1 as on too. 38 factory presets hold 1 and 36 of
+      # them also state a mono interval, which is the switch's documented job —
+      # and `fat model d`, the one preset held both as a vendor archive and as
+      # a capture off this instrument, says 127 in the archive and 1 on the
+      # wire with `idMonoInt` 12 in both.
+      #
+      # 8, 60 and 64 are deliberately NOT here. Four presets hold them and NONE
+      # of the four states a mono interval, so they are not evidence of the
+      # switch being on; a `nonzero` rule would have claimed all four.
+      # `ScaleSelect` draws them as what they are — a value this scale cannot
+      # name — rather than as either option.
+      - { id: "on", label: "On", value: 127, matches: [1] }
+
+  # `idMonoInt` — the interval the switch above engages, so the two are one
+  # feature and are named as one.
+  #
+  # ── IT IS SEMITONES, AND THE REFUSAL THAT STOOD HERE IS OVERTURNED ──────
+  #
+  # This comment used to end: *"the factory corpus is the reason to believe
+  # the number is SEMITONES ... but that is an inference from plausibility and
+  # not a measurement, so the control still shows the number the device holds
+  # rather than a made-up unit."* That was the right call on the evidence it
+  # had. The evidence changed on 2026-08-03 — and NOT from the instrument.
+  #
+  # THE HAKEN EDITOR NAMES EVERY VALUE. `HE PresetControls New.maxpat` drives
+  # poke 48 from a umenu (obj-339, `patcher MonoIntvl 48`) whose value table
+  # and labels are:
+  #
+  #     0 Off · 1 Semitone · 2 2nd · 3 min 3rd · 4 maj 3rd · 5 4th
+  #     6 aug 4th · 7 5th · 8 min 6th · 9 6th · 10 min 7th · 11 maj 7th
+  #     12 Octave · 24 2 Octaves · 36 3 Octaves · 96 Maximum
+  #
+  # Semitones, written out by the people who wrote the firmware. It is the
+  # `pressure_glide` lesson from the good side: the corpus reading was right
+  # all along and what it lacked was a source, and the source was in `ref/`.
+  #
+  # AND IT EXPLAINS THE ONE VALUE THAT NEVER FITTED. The corpus (237 archives
+  # state it, not the 126 this comment used to cite — that count was of
+  # presets stating poke 48 AND CC 9) holds 1, 2, 3, 4, 7, 11, 12, 62, 64, 96,
+  # and the 16 presets at 96 read as nonsense under a plain semitone reading:
+  # eight octaves is wider than the keybed. The vendor calls 96 **Maximum**.
+  # 62 and 64 are still unnamed by anybody, one preset each — `ScaleSelect`'s
+  # `NOT ON THIS SCALE` territory, if this were a segmented control.
+  #
+  # WHAT IS *NOT* CLAIMED: the display maps 0..127 onto itself, so the reading
+  # is the value the device holds with a unit beside it and nothing else. No
+  # curve, no interpolation, nothing invented — which is why the map's `from`
+  # and `to` are the parameter's own range.
+  #
+  # DEFAULT 0, NOT 2. All ten configuration dumps in `tests/fixtures/corpus/`
+  # report 0, and every one of the 529 archives is silent about it, which for
+  # an archive means "the default" — and the vendor's own menu calls 0 `Off`,
+  # which is what a mono interval should read before anybody asks for one.
+  - { id: mono_interval, label: Interval, page: playing, widget: knob, tier: B,
+      category: pitch, midi: { kind: poke, stream: 20, poke_id: 48 },
+      range: [0, 127], default: 0,
+      display: { unit: st, from: 0, to: 127 } }
+
+  # idMiddleC is a NOTE NUMBER, not an offset: 60 is normal and lower values
+  # sound lower. Centred so the middle of the sweep is "no transpose".
+  #
+  # ── AND THE READOUT IS THE OFFSET, IN SEMITONES ─────────────────────────
+  #
+  # The only unit on this surface the VENDOR'S OWN HEADER states outright,
+  # reference point and step size and direction all in one line —
+  # `HakenMidi.h`:1293, with `nnMiddleC = 60` at :59:
+  #
+  #     idMiddleC = 44,  // middle C transpose; nnMiddleC = normal,
+  #                      // 59 = sound half step lower
+  #
+  # So one count is one semitone, 60 is the zero, and DOWN sounds lower. The
+  # panel already committed to every part of that — `centred: true` and this
+  # comment — and could not say any of it in the number, which read `72` for
+  # an octave up. There is no curve to guess and no off-by-one to make: the
+  # reading is `value - 60`, exactly, at every one of the 49 positions.
+  #
+  # Corroborated from the 529 vendor archives, which cannot state a default:
+  # 43 of them set it, over exactly 36..84 — the declared range, not a guessed
+  # one — 60 is ABSENT while 61 is present (so 60 is the default), and 37 of
+  # the 43 are whole octaves (36, 48, 72, 84). A parameter whose factory
+  # values cluster on multiples of twelve is being used as semitones by the
+  # people who shipped it.
+  #
+  # `st` and not `semitones`: the unit lane is 12px under a 57px hub.
+  - { id: transpose, label: Middle C, page: playing, widget: knob, tier: B,
+      category: pitch, centred: true,
+      midi: { kind: poke, stream: 20, poke_id: 44 },
+      range: [36, 84], default: 60,
+      display: { unit: st, from: -24, to: 24, signed: true } }
+
+  - id: voice_priority
+    label: Priority
+    page: playing
+    widget: segmented
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 6 }
+    options:
+      - { id: lru, label: Least Recent, value: 0 }
+      - { id: lrr, label: Repeat Reuse, value: 1 }
+      - { id: lcn, label: Lowest Chan, value: 2 }
+      - { id: high1, label: Highest, value: 3 }
+      - { id: high2, label: Top Two, value: 4 }
+
+  # Annotated "(for OS)" in HakenMidi.h — present in Haken's header, absent
+  # from Expressive E's published list and from the cookbook alike, and the
+  # only outputs on this instrument the panel can reach.
+  #
+  # ── AND "(for OS)" MEANS THEY ARE GLOBAL, NOT PRESET DATA ───────────────
+  #
+  # Measured three ways on 2026-08-03, all off disk:
+  #
+  #   * NEITHER appears in any of Haken's 529 factory archives. An archive
+  #     stores what differs from default, so 0 of 529 means nothing a preset
+  #     author ever touched.
+  #   * All TEN configuration dumps in `tests/fixtures/corpus/` report
+  #     `cc67 = 39` and `cc68 = 76` — identical across six different presets,
+  #     where every other CC in that table takes several values.
+  #   * The Haken Editor has NO CONTROL for either. Enumerating every
+  #     `route N` fed by `r ctlin1`/`r ctlin16` gives the Editor's whole CC
+  #     receive surface, and 67 and 68 are not in it.
+  #
+  # So these two are output-hardware settings that a preset load does not
+  # touch. They are still WRITABLE and still worth having — the panel reaches
+  # nothing else about the outputs — but a `default` on them is a fallback
+  # before the first dump and never a preset's value, and neither will ever be
+  # part of what a preset "holds".
+  #
+  # 76, NOT 73. `line_level` shipped a default of 73 and this instrument
+  # reports 76 in all ten dumps. Nothing depended on it: a default is only
+  # what the knob draws in the ~1.4 s before the device answers, which is
+  # exactly why an off-by-three could sit here unnoticed.
+  - { id: headphone_level, label: Headphone, page: playing, widget: knob, tier: B,
+      category: level, midi: { kind: cc, cc: 67 }, range: [0, 127], default: 39 }
+  - { id: line_level, label: Line Out, page: playing, widget: knob, tier: B,
+      category: level, midi: { kind: cc, cc: 68 }, range: [0, 127], default: 76 }
+
+  # ── Bend range & preset-load persistence (formerly their own Voice page) ───
+  # MOVED HERE 2026-08-06: Voice held exactly these two controls and nothing
+  # else, so a whole tab for two knobs was the panel's thinnest page — folded
+  # into Playing, which is where a player already goes for how the instrument
+  # behaves while it is being played. Nothing about either control's MEANING
+  # changed, only which tab finds them; `PatchDetail.qml`'s "BEND & PEDALS"
+  # summary reads a curated `Params.bendSummaryModel()` rather than this
+  # page's whole detail model, because Playing is no longer just these two.
+  #
+  # Verified by writing and reading back the config dump, so no ears needed:
+  # wrote 30, read 30, restored. See probe_results.yaml.
+  #
+  # ── THE READING IS THE MEMBER RANGE, CLAMPED AT THE VENDOR'S OWN 96 ────────
+  #
+  # `HakenMidi.h`:1231-6: at or below 96 the raw value IS the bend range in
+  # semitones (`defBendRange = 96`, and the cookbook's own instruction — "Set
+  # Bend Range = 12, 24, 36 or 96" — is in whole semitones); above 96 the
+  # members STAY at `maxBendRange = 96` and the excess selects MPE+ channel
+  # 1's range instead (`ch1Bend(b) = MAX(1, b - 95)`). So `min(v, 96)` is the
+  # complete answer, at every raw value, to the question this knob's label
+  # asks — how far does my pitch bend go — and `cap: 96` is that clamp with
+  # the vendor's constant as its one home. What the reading deliberately does
+  # NOT state is the ch1 half above 96: the Haken Editor draws that as a pair
+  # (`96 : 12` at the factory-standard 107), a form no single readout carries
+  # and the hub has no room for — docs/KNOB_UNITS.md §5 is the argument, and
+  # it records this display OVERTURNING that section's own "no display".
+  # A clamp can never claim more member bend than the instrument gives, which
+  # is the one outcome worse than the raw number.
+  - { id: bend_range, label: Bend Range, page: playing, widget: knob, tier: B, category: pitch,
+      midi: { kind: poke, stream: 20, poke_id: 40 }, range: [0, 127], default: 96,
+      display: { unit: st, from: 0, to: 127, cap: 96 } }
+
+  # idPresEnc, and without it Bend Range above is a control that works and then
+  # silently un-works: measured 2026-07-30, 107 -> 96 across one preset recall.
+  # The flag covers more than bend (the header says "Bend, Ycc, Zcc, routing"),
+  # but bend is the only part of it this panel can reach, so it is named for
+  # what it does here.
+  - id: preserve_bend
+    label: On Preset Load
+    alt_label: { when: preserve_bend, is: keep,
+                 label: "On Preset Load  ·  until power off" }
+    # ── IT LASTS UNTIL POWER OFF, AND THE LABEL SAYS SO ────────────────────
+    #
+    # A stream-20 poke writes RAM. Measured 2026-08-02 across three power
+    # cycles, the last one unplugged from the wall:
+    #
+    #   committed 0, cycled          -> 0    survives
+    #   committed 1, unplugged       -> 1    survives, so 0 was NOT a default
+    #   poked 1, NO COMMIT, cycled   -> 0    the poke alone is TRANSIENT
+    #
+    # All three runs were needed: the first alone is consistent with 0 simply
+    # being the power-on default, and the first two together are consistent
+    # with a plain poke already persisting. Only the third kills that.
+    #
+    # SO IT IS SAID RATHER THAN FIXED, decided by the owner 2026-08-03.
+    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header calls
+    # "write global/calib/Map/current to flash" — it takes the CALIBRATION and
+    # the TUNING MAP with it, whatever they hold, and it acknowledges nothing:
+    # it is `rx:` with no `tx:` counterpart, so the only confirmation a commit
+    # landed is a power cycle, which no software here can verify happened.
+    # That is a lot of flash wear and an unverifiable write for a toggle.
+    #
+    # The setting is per-session by intent. Persisting one belongs to SAVING A
+    # USER PRESET, which is not a capability yet — and when it is, this is one
+    # of the things it saves rather than a separate mechanism.
+    #
+    # The caveat rides on `alt_label` and therefore appears ONLY while the
+    # switch is on, which is the one state where there is something to lose.
+    # Off, there is nothing to warn about and the label stays clean.
+    #
+    # ── WIDGET: toggle, 2026-08-06 ──────────────────────────────────────────
+    # Two options and a two-segment scale said the same thing in more pixels
+    # than it needed: `ScaleSelect` at two slots wide for a binary choice, next
+    # to `preserve_pedals` below wearing the identical shape for the identical
+    # reason. `widget: toggle` is the one-square form `MatrixCell.qml`'s MUTE
+    # button proved first — colour states which option is current, a tap
+    # commits the OTHER one. `preserve_pedals` (Assign) is left as `segmented`
+    # deliberately: this merge asked for exactly two controls to compact, this
+    # one and `mono_switch`, not a blanket conversion of every two-option
+    # scale on the surface.
+    page: playing
+    widget: toggle
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 58 }
+    options: &preserve_choice
+      # First option is the default — a segmented control takes it from the
+      # head of the list, not from the middle of a range. Off is deliberate:
+      # 670 presets in the library set their own, and taking that away is a
+      # choice to make on purpose rather than one to inherit.
+      - { id: take, label: Preset Sets, value: 0 }
+      - { id: keep, label: Keep Mine,   value: 1 }
+
+  # ── Assign ─────────────────────────────────────────────────────────────────
+  # The pedal assignment value IS the CC number the pedal sends. Read off the
+  # hardware: Pedal1 = 64 (sustain) and Pedal2 = 12 (macro i), which matches
+  # Expressive E's documented defaults exactly — "Pedal 1 (default: Sustain)"
+  # and "Pedal 2 + Mod Slider (default: sound macro)". That correspondence is
+  # what makes these options meaningful rather than raw numbers.
+  - id: pedal_1
+    label: Pedal 1
+    page: assign
+    widget: segmented
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 52 }
+    options: &pedal_targets
+      - { id: sustain,   label: Sustain,  value: 64 }
+      - { id: sost1,     label: Sost 1,   value: 66 }
+      - { id: sost2,     label: Sost 2,   value: 69 }
+      - { id: macro_i,   label: Macro 1,  value: 12 }
+      - { id: macro_ii,  label: Macro 2,  value: 13 }
+      - { id: macro_iii, label: Macro 3,  value: 14 }
+      - { id: macro_iv,  label: Macro 4,  value: 15 }
+      - { id: macro_v,   label: Macro 5,  value: 16 }
+      - { id: macro_vi,  label: Macro 6,  value: 17 }
+
+  # Pedal 2 and the mod slider are permanently linked on the Osmose — the
+  # slider mirrors whatever pedal input 2 is assigned to.
+  - id: pedal_2
+    label: Pedal 2 / Slider
+    page: assign
+    widget: segmented
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 53 }
+    options: *pedal_targets
+
+  # idPresPed — WITHOUT THIS THE TWO CONTROLS ABOVE DO NOTHING THAT LASTS.
+  # Measured on hardware 2026-07-30: wrote Pedal2 = 12, device confirmed 12,
+  # recalled another preset, Pedal2 came back 13. With this set to 1 the same
+  # sequence held at 12. Pedal1 behaves identically, and the flag covers
+  # JackShift and the pedal min/max too.
+  #
+  # Left OFF by default because it is a global mode, not a preference: with it
+  # on, no preset can set its own slider assignment ever again, and the library
+  # scan shows 670 presets using six different ones. That is the player's
+  # call, which is why it is a control and not a side effect of the two above.
+  - id: preserve_pedals
+    label: On Preset Load
+    alt_label: { when: preserve_pedals, is: keep,
+                 label: "On Preset Load  ·  until power off" }
+    # ── IT LASTS UNTIL POWER OFF, AND THE LABEL SAYS SO ────────────────────
+    #
+    # A stream-20 poke writes RAM. Measured 2026-08-02 across three power
+    # cycles, the last one unplugged from the wall:
+    #
+    #   committed 0, cycled          -> 0    survives
+    #   committed 1, unplugged       -> 1    survives, so 0 was NOT a default
+    #   poked 1, NO COMMIT, cycled   -> 0    the poke alone is TRANSIENT
+    #
+    # All three runs were needed: the first alone is consistent with 0 simply
+    # being the power-on default, and the first two together are consistent
+    # with a plain poke already persisting. Only the third kills that.
+    #
+    # SO IT IS SAID RATHER THAN FIXED, decided by the owner 2026-08-03.
+    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header calls
+    # "write global/calib/Map/current to flash" — it takes the CALIBRATION and
+    # the TUNING MAP with it, whatever they hold, and it acknowledges nothing:
+    # it is `rx:` with no `tx:` counterpart, so the only confirmation a commit
+    # landed is a power cycle, which no software here can verify happened.
+    # That is a lot of flash wear and an unverifiable write for a toggle.
+    #
+    # The setting is per-session by intent. Persisting one belongs to SAVING A
+    # USER PRESET, which is not a capability yet — and when it is, this is one
+    # of the things it saves rather than a separate mechanism.
+    #
+    # The caveat rides on `alt_label` and therefore appears ONLY while the
+    # switch is on, which is the one state where there is something to lose.
+    # Off, there is nothing to warn about and the label stays clean.
+    page: assign
+    widget: segmented
+    tier: B
+    category: routing
+    midi: { kind: poke, stream: 20, poke_id: 57 }
+    options: *preserve_choice

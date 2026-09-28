@@ -1,0 +1,320 @@
+[project]
+name = "synthpi-osmose"
+# THE VERSION IS A GIT TAG — see `[tool.setuptools.dynamic]` below and
+# `osmose/version.py`'s header. `version = "0.0.1"` sat here until 2026-09-28
+# as a second home for a number that had 136 real homes in `git tag`.
+dynamic = ["version"]
+description = "Touchscreen control surface for the Expressive E Osmose"
+readme = "README.md"
+# MIT FOR THIS PROJECT'S OWN WORK. NOTICE lists every third party this tree
+# carries, transcribes or quotes, with its terms — the protocol header whose
+# licence is unresolved among them; the grant here does not reach it. PEP 639:
+# an SPDX expression, the files named, and no `License ::` classifier.
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "Rose Hooper"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+]
+# 3.14, AND THE FLOOR IS LOAD-BEARING. `from __future__ import annotations` is
+# gone from every file in this repo, so annotations are evaluated by whatever
+# rule the interpreter has — and PEP 649 (3.14) is what makes a FORWARD
+# reference legal without quoting it. `osmose/store/presets.py` has one:
+# `RecordResult.row: Row | None`, where `Row` is defined below it. On 3.13 that
+# is a NameError at import, so this is not a preference.
+requires-python = ">=3.14"
+# KEEP THIS LIST AND requirements.txt IN STEP. requirements.txt is what the Pi
+# actually installs from and is the longer-standing of the two; sqlalchemy and
+# alembic were in it and missing here, which meant an install driven by this
+# file produced a surface whose preset browser could not open its database.
+# Since 2026-09-28 `tests/test_packaging.py` holds requirements.txt equal to
+# this list plus the `tools` extra, so the drift cannot recur in silence.
+dependencies = [
+    "PySide6-Essentials",
+    "pyyaml",
+    "mido",
+    "python-rtmidi",
+    "pyserial",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+]
+
+[project.optional-dependencies]
+# WHAT THE APP DOES NOT IMPORT. numpy, sounddevice and Pillow back the
+# capture and image tooling under scripts/ (nothing under osmose/ imports
+# them — test_packaging.py checks); click is osmosectl.py's CLI. They were in
+# `dependencies` until 2026-09-28, so every wheel consumer pulled numpy and
+# a PortAudio binding for code that is not in the wheel. The dev machine wants
+# them, and so does the SUITE (tests/test_osmosectl.py loads osmosectl.py by
+# path), so the developer spelling is `pip install -e '.[dev,tools]'`.
+tools = ["click>=8.1", "numpy", "sounddevice", "Pillow"]
+# `ruff` is pinned to a MINOR series rather than left open, and that is not
+# caution about bugs. Ruff's DEFAULT rule set is what this project's `ignore`
+# list was reasoned against, and the default MOVED: measured on 0.16.1,
+# `ruff check --isolated` enables **413 rules**, where ruff's own documentation
+# still calls the default `E4`, `E7`, `E9`, `F`. So an unpinned ruff is a
+# different linter from one install to the next, and `tests/test_lint.py`
+# would fail on somebody else's machine for reasons nobody changed.
+#
+# `pytest-randomly` SHUFFLES THE ORDER WITHIN EACH FILE, and it is here because
+# this suite's own configuration says intra-file order is the thing it is
+# frightened of: `--dist loadfile` pins a whole file to one worker precisely
+# because `settle()` does not run Qt's polish phase, so whether a positioner
+# has laid out depends on what built a QML engine first. That fear was worth
+# testing rather than designing around for ever.
+#
+# MEASURED 2026-08-03, the day it was added: **1,749 passed under four
+# different seeds**, including the default random one. So the intra-file
+# ordering hazard is real in mechanism and is not currently realised anywhere
+# in the suite — which is a stronger statement than "we avoid it", and it is
+# now checked on every run rather than believed. It also resets the random
+# seed per test, which matters here because `Math.random` in the screensaver's
+# piece selection has already produced one false pass.
+#
+# The seed is deliberately NOT pinned. A fixed seed would make the run
+# reproducible and stop it discovering anything; `-p no:randomly` turns it off
+# for a single run, and the failing seed is printed at the top of every run so
+# a discovery can be replayed with `--randomly-seed=N`.
+#
+# `pytest-xdist` IS WHAT `-n auto` IN `addopts` NEEDS — a fresh
+# `pip install -e '.[dev]'` without it fails at pytest startup with
+# `unrecognized arguments: -n`, which read as a broken suite rather than a
+# missing extra until 2026-09-28. `build` is what `tests/test_packaging.py`
+# builds the wheel with; it skips, saying so, when this is absent.
+dev = ["pytest", "pytest-xdist", "pytest-randomly", "ruff>=0.16,<0.17",
+       "build"]
+
+[project.urls]
+Homepage = "https://github.com/rhooper/synthpi-osmose"
+Repository = "https://github.com/rhooper/synthpi-osmose"
+Issues = "https://github.com/rhooper/synthpi-osmose/issues"
+
+[build-system]
+# 77 is the first setuptools that understands PEP 639's `license` string and
+# `license-files`; builds are isolated, so this floor costs nothing locally.
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+# `attr:` first tries to read the attribute statically and, finding a CALL
+# rather than a literal, imports the module at build time. `osmose.version`
+# is stdlib-only (subprocess, pathlib — no Qt; `osmose/__init__.py` is a
+# docstring) and answers `git describe` in a checkout, the deploy's
+# `_version.txt` stamp in a tree without git, and "0.0.0" otherwise.
+# `tests/test_packaging.py` reads the wheel's METADATA back against it.
+version = {attr = "osmose.version.__version__"}
+
+[tool.setuptools.packages.find]
+# One package since B7; `osmose_ui` was v1 and is deleted.
+include = ["osmose*"]
+
+# WITHOUT THIS, THE PARAMETER MAP DOES NOT SHIP, and nothing says so — the
+# package imports perfectly and then raises ParamMapError on the first load,
+# because a wheel carries .py files and nothing else by default. v1 had the
+# problem twice over: v1's params/ had no __init__.py, so it was not even
+# a package, and there was no package-data entry for the yaml either.
+#
+# The migrations are here rather than under packages.find for a different
+# reason: migrations/ and migrations/versions/ deliberately have NO __init__.py
+# — Alembic loads them by path, and making them importable packages would put
+# four modules named 0001_… on the import path — so they are not packages and
+# cannot be found as ones. They ship as data belonging to osmose.store, which
+# is where schema.py looks for them.
+[tool.setuptools.package-data]
+"osmose.params" = ["*.yaml"]
+# THE SURFACE ITSELF, and the comment above missed it for two months.
+# `osmose/qt/qml/` is 54 QML files and a `qmldir`, not Python — no
+# `__init__.py`, so `packages.find` cannot see it — and it ships as data of
+# `osmose.qt`, which is where `app.py`'s QML_DIR looks inside site-packages.
+# Without these three patterns a non-editable `pip install .` imports
+# perfectly and exits 2 with "no QML at …": invisible until 2026-09-28 because
+# the Pi runs an rsync'd tree and the dev machine runs `pip install -e`.
+# `tests/test_packaging.py` builds a wheel and reads it back.
+"osmose.qt" = ["qml/*.qml", "qml/Osmose/*.qml", "qml/Osmose/qmldir"]
+"osmose.store" = [
+    "migrations/*.py",
+    "migrations/*.mako",
+    "migrations/versions/*.py",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Puts tests/ on sys.path so the shared helpers in conftest.py are importable
+# by name. Without it the surface builder would have to be a fixture — which is
+# wrong for `find`, `settle` and friends, since those are plain functions that
+# take arguments rather than things a test wants injected.
+pythonpath = ["tests"]
+
+# `-m "not slow"` skips the opt-in sweeps. Registered rather than left
+# implicit because an unknown mark is only a WARNING — a typo'd
+# `@pytest.mark.slwo` would silently run in the default set for ever.
+markers = [
+    "slow: an opt-in sweep over the whole 609-preset library",
+]
+
+# ── PARALLEL BY DEFAULT, AND BY FILE ─────────────────────────────────────────
+#
+# 1,619 tests that each build a QML surface is minutes, and minutes is the
+# difference between running the suite after every change and running it after
+# every third. `-n auto` takes the machine's cores; each xdist worker is a
+# separate PROCESS, which is what makes this safe at all — Qt allows exactly
+# one QGuiApplication per process, so threads were never an option.
+#
+# `--dist loadfile` PINS A WHOLE FILE TO ONE WORKER, deliberately. This suite
+# has real order sensitivity inside a file — `settle()` does not run Qt's
+# polish phase, so whether a positioner has laid out depends on what else has
+# built a QML engine first, and CLAUDE.md records a test that passed alone and
+# failed in the suite for exactly that reason. Distributing per TEST would
+# reshuffle that on every run and turn a real ordering bug into a flake.
+#
+# The cost is that the slowest FILE is the floor. `test_press.py` was 184 s of
+# it until the sweep stopped spending wall clock on frozen animations.
+addopts = "-n auto --dist loadfile"
+
+# ── AN EMPTY PARAMETRIZE IS A DELETED TEST, AND THE DEFAULT IS A SILENT SKIP ──
+#
+# Thirty tests in this suite take their argvalues from something COMPUTED — a
+# glob (`shell_scripts()`, `source_files()`, `scripts_that_open_a_port()`), a
+# corpus reader (`corpus.scenarios()`), a derived table (`UNNAMED`,
+# `STALE_FACETS`, `list(Source)`). Discovery is the thing that quietly stops
+# discovering: a moved directory, a renamed API, a subset that filters
+# everything out. pytest's default for the result is ONE `SKIPPED` with no
+# reason on it, in a run that reports success.
+#
+# MEASURED with `test_layering.source_files()` stubbed to `return []`: the
+# default gives `5 passed, 1 skipped`, where the skip IS the deleted test;
+# `fail_at_collect` gives `ERROR collecting tests/test_layering.py — Empty
+# parameter set in 'test_every_import_respects_its_layer' at line 182`.
+#
+# `tests/test_suite_config.py` is what makes this line more than text, with the
+# control run that takes it away again — the same arrangement `test_lint.py`
+# has for `[tool.ruff]`, and for the same reason.
+empty_parameter_set_mark = "fail_at_collect"
+
+# ── ruff ─────────────────────────────────────────────────────────────────────
+#
+# `tests/test_lint.py` is what runs this. A linter named in a config file and
+# invoked by nothing is the `gen_hues.py --check` trap again — the check that
+# exists everywhere except in the thing that would notice.
+#
+# THERE IS NO `target-version` HERE, DELIBERATELY. Ruff reads it from
+# `project.requires-python` above, which is 3.14 and is load-bearing for its
+# own reason (PEP 649 and an unquoted forward reference in
+# `osmose/store/presets.py`). Writing the version a second time would make
+# `>=3.14` and `py314` two homes for one number, which is exactly the shape
+# `Modal.inset` exists to avoid — and a `target-version` that drifted BELOW the
+# floor would quietly stop ruff from offering the 3.14-only rewrites the floor
+# was raised to allow.
+#
+# `ruff format` IS NOT RUN AND MUST NOT BE. This tree hand-aligns tables of
+# constants, comment rules and prose blocks; a formatter would reflow all of
+# it and every measurement in CLAUDE.md that cites a line would move.
+[tool.ruff]
+# E501 is NOT selected, so this figure only governs where isort wraps an
+# import. 79 is what the tree already reads at: 5.6% of lines are over 79 and
+# 0.25% are over ruff's default 88, so 88 would have isort joining import
+# lists the surrounding code would not have joined.
+line-length = 79
+
+[tool.ruff.lint]
+# THE BASE IS RUFF'S OWN DEFAULT, and that is a decision rather than a default
+# left unexamined: 413 rules, all of whose findings in this tree were read
+# one by one before this file was written. The `dev` extra pins the ruff
+# series so "the default" means one thing.
+extend-select = [
+    # NOT in ruff 0.16's default, and the tree carries **147 `# noqa: E402`
+    # comments** written for it — so without this every one of them is a
+    # RUF100 `unused-noqa`, and `ruff --fix` would DELETE the lot. They are
+    # not decoration: every script under `scripts/` imports `osmose`
+    # only after `sys.path.insert`, `tests/surface.py` sets `QT_QPA_PLATFORM`
+    # before Qt is imported, and `render_ui.py` pulls in `osmose.qt.registry`
+    # before any `QQmlEngine` can exist. Enabling the rule is what makes the
+    # suppressions mean something; stripping them would leave 147 real
+    # findings and no record that anybody had thought about them.
+    "E4", "E7", "E9",
+]
+ignore = [
+    # BLE001 AND S110 ARE DELIBERATELY *NOT* HERE. A blanket ignore was the
+    # first draft and it is the wrong shape: this application really does
+    # swallow exceptions at its boundaries — the panel is the whole X session
+    # with no shell behind it, so an unhandled error out of a serial port, a
+    # missing store or an activity counter is a BLACK SCREEN — but that is an
+    # argument for each of the twenty sites, not for the rule. Seven of them
+    # already carried `# noqa: BLE001` before ruff existed here, written by
+    # somebody reasoning site by site; the rest now do, each with the reason
+    # beside it. Left enabled, the NEXT bare `except Exception` has to say why.
+
+    # ── `%` here is a PROSE format, not a lazy f-string ───────────────────
+    # 47 sites, and the shape is the same in nearly all of them: a long
+    # message built from implicitly-concatenated fragments with the values
+    # gathered at the END, which is what keeps a log line or an assertion
+    # message readable in source. `f`-prefixing each fragment scatters the
+    # values back through the prose. Several also format a TUPLE — `"bank %d
+    # program %d" % wait.slot` — where the mechanical rewrite has to invent
+    # `wait.slot[0]`/`[1]` and is strictly worse. No site is a deferred-arg
+    # logging call, which is the case that would have made this rule a
+    # correctness matter rather than a style one; those already pass args.
+    "UP031",
+
+    # ── A Qt model's role table is a class constant, not a default ────────
+    # RUF012 wants `ClassVar` on seven role maps and span tables hanging off
+    # `QAbstractListModel` subclasses. They are shared by every instance ON
+    # PURPOSE — that is what a role table is — and none of these classes is a
+    # dataclass, which is the situation the rule is really about.
+    "RUF012",
+
+    # ── `QModelIndex()` in a signature is PySide's own spelling ───────────
+    # B008 flags `def data(self, index, role=..., parent=QModelIndex())`. It
+    # is the signature Qt documents and every PySide model in the world
+    # writes; a module-level singleton would be a private convention with
+    # nothing to gain, and `QModelIndex()` is an immutable null index anyway.
+    "B008",
+
+    # ── Local time is the ANSWER, not an oversight ────────────────────────
+    # DTZ005 fires on the startup banner's date and on a capture's filename
+    # stamp. The log carries TIME OF DAY only (see CLAUDE.md § Logging) and
+    # the banner is what supplies the date beside it — an aware UTC timestamp
+    # there would read as a different day from the clock on the wall in front
+    # of the Pi, which is the one machine anybody reads this from.
+    "DTZ005",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A BACKEND'S WHOLE JOB IS TO TURN AN ABSENT DEVICE INTO A RETURN VALUE, so
+# `except Exception` is what these two files ARE rather than something that
+# happens in them. Twelve sites between them and every one is the same
+# sentence — open, close, send, poll: the instrument may be unplugged, the
+# port busy, the permission missing, or ALSA's sequencer broken, and the
+# caller gets False or `[]` and `last_error`. Written per-site that would be
+# twelve copies of one comment; stated here it is one claim about two files.
+# Everywhere ELSE in the tree BLE001 is live and each of the seven remaining
+# sites says why at the line.
+"osmose/wire/backend_serial.py" = ["BLE001", "S110"]
+"osmose/wire/backend_usb.py" = ["BLE001", "S110"]
+
+# THE ORM'S ANNOTATIONS ARE RESOLVED AT RUNTIME BY SQLALCHEMY, so their
+# spelling is not a style question. CLAUDE.md § Python and the loader says to
+# write `Mapped[Optional[int]]` and never `Mapped[int | None]`, because
+# SQLAlchemy resolves these at MAPPING time and `from __future__ import
+# annotations` does not save you. The floor is 3.14 now so the original
+# hazard is moot — but a linter is the wrong reason to change how a mapped
+# column is declared, and the day it is changed it should be changed by
+# somebody who has run the store's tests against it on purpose.
+"osmose/store/presets.py" = ["UP006", "UP045", "UP035"]
+
+# A MIGRATION IS MACHINE-WRITTEN AND THEN FROZEN. `alembic revision` stamps
+# `down_revision: Union[str, Sequence[str], None]` and `from typing import
+# Sequence` into the head of every file it generates, so modernising the seven
+# that exist buys one clean run and the eighth arrives out of style again —
+# and a migration is the one kind of file in this tree that must never be
+# edited after it has run somewhere, because the Pi's database is stamped
+# against it. The rest of each file — the `op.execute` bodies, which are ours
+# — is linted as normal. The migrations are NOT excluded wholesale for that
+# reason.
+"osmose/store/migrations/versions/*.py" = ["UP007", "UP035"]
