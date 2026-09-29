@@ -114,7 +114,9 @@ Pi). `--out PATH` writes elsewhere. The generator finds the header through
 `~/.osmose/`; a positional path overrides all of them.
 
 Without the derived file, `python3 -m osmose.qt.app`, every script and
-`pytest` print these instructions and exit with status 3. The suite's
+`pytest` print these instructions and stop — the app and the scripts with
+exit status 3, pytest with its usage-error status 4, since the refusal
+happens while its conftest is imported. The suite's
 `tests/test_haken_header.py` runs the generator's `--check` where a header
 is present, and asserts everywhere that none of the header's wording is in
 the tree. CI obtains the boneyard copy itself, at that same pinned commit.
