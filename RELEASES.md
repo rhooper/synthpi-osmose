@@ -1396,8 +1396,8 @@ this project has made was made BLIND, and anything resting on them says so.
 **The panel draws it**: the GRID view (`MATRIX` on the panel, `points` in the
 code), a navigator across all 61 columns with the window marked on it, source
 rows against 12 destination columns at 28px a cell, and a band spelling out
-whatever is selected — `Direct1 → OscFilF1`, `1st Direct Row → 1st
-Oscillator/Filter Frequency`, `X (pitch)`, `row 13 · col 13`, open or muted.
+whatever is selected — `Direct1 → OscFilF1`, then the row's and the column's
+own descriptions, `X (pitch)`, `row 13 · col 13`, open or muted.
 **Every row and column says what it IS, in Haken's own words**, transcribed
 from the `ccRow`/`ccCol` blocks; the three banks stop where the header stops.
 **And the grid SCROLLS**, so no source row is dropped — it dropped the
@@ -1456,8 +1456,8 @@ deferral queue rather than by timing it**.
 ### CC 9 is `ccMonoSwitch`
 
 The Playing page had drawn it as `pressure_glide` for the whole life of this
-project. The vendor's shipped header says "mono footswitch, enable mono
-interval"; 529 factory presets say the same from the other direction — CC 9
+project. The vendor's shipped header names it a mono footswitch that enables
+the mono interval; 529 factory presets say the same from the other direction — CC 9
 is set by 133 of them and takes two values in 129, which is a switch and not
 an amount, and 126 of the 133 also set poke 48 `idMonoInt` to a musical
 interval. **The wrong name survived because it named something REAL.**

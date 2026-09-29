@@ -29,6 +29,7 @@
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -355,6 +356,61 @@ def test_importing_the_codec_without_the_tables_exits_3(tmp_path):
         capture_output=True, text=True, cwd=ROOT, check=False)
     assert done.returncode == 3, done.stderr
     assert "Traceback" not in done.stderr and "gen_haken_header.py" in done.stderr
+
+
+# ── The gate: the header's wording never enters the tree ────────────────────
+
+_BINARY = (".png", ".ttf", ".otf", ".jpg", ".jpeg", ".db", ".woff", ".woff2",
+           ".ico", ".pdf", ".gif", ".mid", ".wav")
+_IDENTIFIER_LIST = re.compile(r"^[a-z_]\w*(\s*[,/]\s*[a-z_]\w*)*$")
+
+
+def _normalised(text: str) -> str:
+    text = text.lower()
+    for a, b in (("\u2018", "'"), ("\u2019", "'"), ("\u201c", '"'), ("\u201d", '"'),
+                 ("\u2014", "-"), ("\u2013", "-"), ("--", "-")):
+        text = text.replace(a, b)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _header_phrases(header: hh.Header) -> set[str]:
+    """Every comment of the header's, normalised, long enough to be prose and
+    not merely a list of identifiers."""
+    phrases: set[str] = set()
+    texts = [t for e in (header.entry(n) for n in header.names()) for t in (e.note, *e.more)]
+    texts += [t for _line, t in header.prose()]
+    for text in texts:
+        phrase = _normalised(text)
+        if len(phrase) >= 24 and not _IDENTIFIER_LIST.match(phrase):
+            phrases.add(phrase)
+    return phrases
+
+
+def test_no_header_wording_is_in_the_tree(header):
+    """The header's sentences appear in NO tracked file. Identifiers, numbers
+    and line citations are facts and may; what the header SAYS is Haken's,
+    and a document that needs it says `gen_haken_header.py --show idFormOp`
+    instead. The phrases come from the LOADED tables, so this runs wherever
+    the suite does and needs no `ref/`; the corpus is `git ls-files`, so the
+    archived specs and RELEASES.md are in it, and the derived JSON — being
+    gitignored — is not. Twenty-four characters is where ordinary English
+    ("compressor ratio", "light action") stops colliding with the header's
+    own lines; shorter captions are policed by hand. No allow-list: a
+    generic phrase that trips this gets the project's text reworded."""
+    phrases = _header_phrases(header)
+    assert len(phrases) > 900, "non-vacuity: the header has ~1,000 such lines"
+    tracked = subprocess.run(["git", "ls-files"], capture_output=True, text=True,
+                             cwd=ROOT, check=True).stdout.split()
+    hits: list[str] = []
+    for rel in tracked:
+        if rel.endswith(_BINARY):
+            continue
+        try:
+            text = _normalised((ROOT / rel).read_text(encoding="utf-8", errors="replace"))
+        except (OSError, UnicodeError):
+            continue
+        hits += [f"{rel}: {phrase[:80]}" for phrase in phrases if phrase in text]
+    assert not hits, "the header's own wording is in the tree:\n  " + "\n  ".join(sorted(hits))
 
 
 # ── The tripwires ───────────────────────────────────────────────────────────

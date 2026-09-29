@@ -109,8 +109,9 @@ wrong and nothing anywhere says so.
 
 ## 1. How to ask for it
 
-`ccMatOp` is **CC 45**, and `matRefresh` is **value 124**. The header's own words for it are
-*"rx: retransmit matrix, current formula, text"*.
+`ccMatOp` is **CC 45**, and `matRefresh` is **value 124**. The header's own line has it resend the
+matrix, the current formula and the text (`gen_haken_header.py --show matRefresh` prints it from
+your copy).
 
 Sending `matRefresh` alone returns the eight streams this project has always seen. Decoding the
 control capture confirms it: streams 0, 1, 5, 6, 12, 14, 15 and 20 — name, control text, the two
@@ -157,10 +158,9 @@ captured.
 
 **One refresh gives one formula.** Four independent lines of evidence, and they agree:
 
-1. **The header's section banner.** *"Assignments of id for s_Form_Poke; these configure formula
-   parameters. These affect the formula selected by ccFormSel; ccFormSel must precede use of id
-   below."*
-2. **The header's word for `matRefresh`** — *"retransmit matrix, **current** formula, text"*.
+1. **The header's section banner** (10.52:1011-1012): the s_Form_Poke ids configure formula
+   parameters, and they act on the formula `ccFormSel` selected — `ccFormSel` must precede them.
+2. **The header's word for `matRefresh`** — it resends the **current** formula, one.
 3. **The id set.** The header defines exactly 79 ids in the `s_Form_Poke` block. The capture
    carries exactly 79 sData pairs, no id twice, and the two sets are equal — nothing missing and
    nothing spare. That is what one complete formula looks like.
@@ -204,87 +204,91 @@ value* is settled, and that is what the provenance column records:
 
 "the analog", formula A:
 
-| id | name | the header's words | value | reading | provenance |
-|---:|------|--------------------|------:|---------|------------|
-| 1 | `idMultX` | multiplier for X (order-of-magnitude: m0p001..m1000p0) | 3 | m1p0 | header, shared with id 41 |
-| 2 | `idMultY` | multiplier for Y (order-of-magnitude: m0p001..m1000p0) | 4 | m10p0 | header, shared with id 41 |
-| 3 | `idMultZ` | multiplier for Z (order-of-magnitude: m0p001..m1000p0) | 4 | m10p0 | header, shared with id 41 |
-| 4 | `idInitX` | cContinuous, cInitial, cDerivative, cRelative | 0 | cContinuous | header, partial |
-| 5 | `idInitY` | cContinuous, cInitial, cDerivative, cRelative | 0 | cContinuous | header, partial |
-| 6 | `idInitZ` | see definitions below | 0 | cContinuous | header, partial |
-| 7 | `idAncDom` | domain of Ancillary Formula, values listed below | 0 | aWXYZ | header |
-| 8 | `idAncLookup` | use first ancillary result to index lookup | 0 | aLookNo | header |
-| 9 | `idAncLimit` | false = normal, true = engage matrix column limiter | 0 | off | flag |
-| 10 | `idAncNN` | false = normal, true = do conversion from kHz to nn | 0 | off | flag |
-| 11 | `idAncTAorAll` | false = normal, true = Touch Area / All Fingers | 0 | off | flag |
-| 12 | `idTransBl` | blend transfer function (see values defined at idTransY) | 0 | yzLinear | header, shared with id 55 |
-| 13 | `idNegW` | true for -idHeightW; no effect until idHeightW received | 0 | off | flag |
-| 14 | `idNegW2` | true for -idHeightW2 | 0 | off | flag |
-| 15 | `idNegBegX` | true for -idVBegX | 0 | off | flag |
-| 16 | `idNegBegX2` | true for -idVBegX2 | 0 | off | flag |
-| 17 | `idNegEndX` | true for -idVEndX | 0 | off | flag |
-| 18 | `idNegEndX2` | true for -idVEndX2 | 0 | off | flag |
-| 19 | `idNegBegY` | true for -idVBegY | 0 | off | flag |
-| 20 | `idNegBegY2` | true for -idVBegY2 | 0 | off | flag |
-| 21 | `idNegEndY` | true for -idVEndY | 0 | off | flag |
-| 22 | `idNegEndY2` | true for -idVEndY2 | 0 | off | flag |
-| 23 | `idNegBegZ` | true for -idVBegZ | 0 | off | flag |
-| 24 | `idNegBegZ2` | true for -idVBegZ2 | 0 | off | flag |
-| 25 | `idNegEndZ` | true for -idVEndZ | 0 | off | flag |
-| 26 | `idNegEndZ2` | true for -idVEndZ2 | 0 | off | flag |
-| **27** | **`idXMacr`** | **macro assignment for X component of formula (0 none, or 1..96)** | **0** | **no macro** | **header** |
-| **28** | **`idYMacr`** | **macro assignment for Y component of formula** | **1** | **macro i** | **header** |
-| **29** | **`idZMacr`** | **macro assignment for Z component of formula** | **1** | **macro i** | **header** |
-| 38 | `idFormOp` | formula's operator | 0 | fAdd — W+X+Y+Z | header |
-| 39 | `idBlend` | blend control for primary/secondary formula values | 3 | psMacro | header |
-| 40 | `idSgW` | W shape generator selection, must precede idHeightW | 0 | wSgConstant | header |
-| 41 | `idMultW` | multiplier for W (order-of-magnitude: m0p001..m1000p0) | 4 | m10p0 | header |
-| 42 | `idHeightW` | height for W, with idNegW −1.00..1.27 in 0.01 steps | 0 | 0.00 | number |
-| 43 | `idHBegX` | beginning X (horizontal) 0..12; end of left shelf | 0 | 0 | number |
-| 44 | `idZeroX` | note number for zero X component (60 = middleC is default) | 60 | middle C | number |
-| 45 | `idVBegX` | beginning X (vertical) 0..100 | 0 | 0.00 | number |
-| 46 | `idVEndX` | ending X (vertical) 0..100 | 0 | 0.00 | number |
-| 48 | `idInterp` | interpolation value 0..127 (interpDef is 40) | 1 | 1 | number |
-| 49 | `idHEndX` | ending X (horizontal) 0..12; start of right shelf | 12 | 12 | number |
-| 50 | `idShapeW` | accessory for idSgW: select delay tap# or sg shape | 0 | n/a — idSgW is wSgConstant, not used in this context | header, partial — §10 resolves the context-dependence |
-| 51 | `idVBegY` | beginning Y (vertical) 0..100 | 0 | 0.00 | number |
-| 52 | `idVEndY` | ending Y (vertical) 0..100 | 98 | 0.98 | number |
-| 53 | `idHBegY` | beginning Y (horizontal) 0..12 | 0 | 0 | number |
-| 54 | `idHEndY` | ending Y (horizontal) 0..12 | 12 | 12 | number |
-| 55 | `idTransY` | transfer function and polarity | 0 | yzLinear | header |
-| 56 | `idAncOp` | first ancillary operation | 0 | aMul | header, shared with id 100 |
-| 57 | `idAncVal` | selects first ancillary value | 3 | a1p0 | header, partial |
-| 58 | `idVBegZ` | beginning Z (vertical) 0..100 | 0 | 0.00 | number |
-| 59 | `idVEndZ` | ending Z (vertical) 0..100 | 50 | 0.50 | number |
-| 60 | `idHBegZ` | beginning Z (horizontal) 0..12 | 0 | 0 | number |
-| 61 | `idHEndZ` | ending Z (horizontal) 0..12 | 12 | 12 | number |
-| 62 | `idTransZ` | transfer function (see values defined at idTransY) | 2 | yzSquared | header, shared with id 55 |
-| 63 | `idPersist` | formula persistence 0..127 | 0 | 0 | number |
-| 66 | `idScaleW` | *(the header gives no note)* | 0 | wNone | header |
-| **67** | **`idSWMacr`** | **accessory for idScaleW: macro select (0..95)** | **0** | **n/a — idScaleW is wNone, so this raw 0 is not driving anything** | **measured, §10** |
-| **68** | **`idBlMacForm`** | **accessory for idBlend: macro 0..95 or formula 0..44** | **4** | **macro v — ZERO-BASED, one lower than `idXMacr`'s own numbering at every value** | **measured, §10** |
-| 73 | `idHeightW2` | secondary idHeightW | 0 | 0.00 | number |
-| 75 | `idVBegX2` | secondary idVBegX | 0 | 0.00 | number |
-| 76 | `idVEndX2` | secondary idVEndX | 0 | 0.00 | number |
-| 77 | `idVBegY2` | secondary idVBegY | 0 | 0.00 | number |
-| 78 | `idVEndY2` | secondary idVEndY | 100 | 1.00 | number |
-| 79 | `idVBegZ2` | secondary idVBegZ | 0 | 0.00 | number |
-| 80 | `idVEndZ2` | secondary idVEndZ | 50 | 0.50 | number |
-| 81 | `idPersist2` | secondary idPersist | 90 | 90 | number |
-| 82 | `idInterp2` | secondary idInterp | 1 | 1 | number |
-| 85 | `idTransX` | X transfer function | 1 | xKHz | header |
-| 96 | `idReluct` | formula reluctance 0..127 | 0 | 0 | number |
-| 97 | `idReluct2` | secondary idReluct | 0 | 0 | number |
-| 100 | `idAncOp2` | second ancillary operation | 0 | aMul | header |
-| 101 | `idAncVal2` | selects second ancillary value | 3 | a1p0 | header, partial |
-| 112 | `idQuantX` | x quantization | 0 | none | header, partial |
-| 117 | `idSgM` | accessory for idSgW: sg phase modulation | 0 | none | header, partial |
-| 118 | `idLoW` | low nn for W | 0 | 0 | number |
-| 119 | `idHiW` | high nn for W | 119 | 119 | number |
-| 121 | `idHBegBl` | beginning blend (horizontal) 0..12 | 0 | 0 | number |
-| 123 | `idHEndBl` | ending blend (horizontal) 0..12 | 12 | 12 | number |
-| 124 | `idAllW` | true for W zone repeats every octave | 1 | on | flag |
-| 125 | `idInitW` | true for idHiW/idLoW based on initial pitch | 0 | off | flag |
+The header's own line on each id is one command away from the reader's copy —
+`python3 scripts/gen_haken_header.py --show idSgW` — and is no longer transcribed here
+(it was, until 2026-09-29).
+
+| id | name | value | reading | provenance |
+|---:|------|------:|---------|------------|
+| 1 | `idMultX` | 3 | m1p0 | header, shared with id 41 |
+| 2 | `idMultY` | 4 | m10p0 | header, shared with id 41 |
+| 3 | `idMultZ` | 4 | m10p0 | header, shared with id 41 |
+| 4 | `idInitX` | 0 | cContinuous | header, partial |
+| 5 | `idInitY` | 0 | cContinuous | header, partial |
+| 6 | `idInitZ` | 0 | cContinuous | header, partial |
+| 7 | `idAncDom` | 0 | aWXYZ | header |
+| 8 | `idAncLookup` | 0 | aLookNo | header |
+| 9 | `idAncLimit` | 0 | off | flag |
+| 10 | `idAncNN` | 0 | off | flag |
+| 11 | `idAncTAorAll` | 0 | off | flag |
+| 12 | `idTransBl` | 0 | yzLinear | header, shared with id 55 |
+| 13 | `idNegW` | 0 | off | flag |
+| 14 | `idNegW2` | 0 | off | flag |
+| 15 | `idNegBegX` | 0 | off | flag |
+| 16 | `idNegBegX2` | 0 | off | flag |
+| 17 | `idNegEndX` | 0 | off | flag |
+| 18 | `idNegEndX2` | 0 | off | flag |
+| 19 | `idNegBegY` | 0 | off | flag |
+| 20 | `idNegBegY2` | 0 | off | flag |
+| 21 | `idNegEndY` | 0 | off | flag |
+| 22 | `idNegEndY2` | 0 | off | flag |
+| 23 | `idNegBegZ` | 0 | off | flag |
+| 24 | `idNegBegZ2` | 0 | off | flag |
+| 25 | `idNegEndZ` | 0 | off | flag |
+| 26 | `idNegEndZ2` | 0 | off | flag |
+| **27** | **`idXMacr`** | **0** | **no macro** | **header** |
+| **28** | **`idYMacr`** | **1** | **macro i** | **header** |
+| **29** | **`idZMacr`** | **1** | **macro i** | **header** |
+| 38 | `idFormOp` | 0 | fAdd — W+X+Y+Z | header |
+| 39 | `idBlend` | 3 | psMacro | header |
+| 40 | `idSgW` | 0 | wSgConstant | header |
+| 41 | `idMultW` | 4 | m10p0 | header |
+| 42 | `idHeightW` | 0 | 0.00 | number |
+| 43 | `idHBegX` | 0 | 0 | number |
+| 44 | `idZeroX` | 60 | middle C | number |
+| 45 | `idVBegX` | 0 | 0.00 | number |
+| 46 | `idVEndX` | 0 | 0.00 | number |
+| 48 | `idInterp` | 1 | 1 | number |
+| 49 | `idHEndX` | 12 | 12 | number |
+| 50 | `idShapeW` | 0 | n/a — idSgW is wSgConstant, not used in this context | header, partial — §10 resolves the context-dependence |
+| 51 | `idVBegY` | 0 | 0.00 | number |
+| 52 | `idVEndY` | 98 | 0.98 | number |
+| 53 | `idHBegY` | 0 | 0 | number |
+| 54 | `idHEndY` | 12 | 12 | number |
+| 55 | `idTransY` | 0 | yzLinear | header |
+| 56 | `idAncOp` | 0 | aMul | header, shared with id 100 |
+| 57 | `idAncVal` | 3 | a1p0 | header, partial |
+| 58 | `idVBegZ` | 0 | 0.00 | number |
+| 59 | `idVEndZ` | 50 | 0.50 | number |
+| 60 | `idHBegZ` | 0 | 0 | number |
+| 61 | `idHEndZ` | 12 | 12 | number |
+| 62 | `idTransZ` | 2 | yzSquared | header, shared with id 55 |
+| 63 | `idPersist` | 0 | 0 | number |
+| 66 | `idScaleW` | 0 | wNone | header |
+| **67** | **`idSWMacr`** | **0** | **n/a — idScaleW is wNone, so this raw 0 is not driving anything** | **measured, §10** |
+| **68** | **`idBlMacForm`** | **4** | **macro v — ZERO-BASED, one lower than `idXMacr`'s own numbering at every value** | **measured, §10** |
+| 73 | `idHeightW2` | 0 | 0.00 | number |
+| 75 | `idVBegX2` | 0 | 0.00 | number |
+| 76 | `idVEndX2` | 0 | 0.00 | number |
+| 77 | `idVBegY2` | 0 | 0.00 | number |
+| 78 | `idVEndY2` | 100 | 1.00 | number |
+| 79 | `idVBegZ2` | 0 | 0.00 | number |
+| 80 | `idVEndZ2` | 50 | 0.50 | number |
+| 81 | `idPersist2` | 90 | 90 | number |
+| 82 | `idInterp2` | 1 | 1 | number |
+| 85 | `idTransX` | 1 | xKHz | header |
+| 96 | `idReluct` | 0 | 0 | number |
+| 97 | `idReluct2` | 0 | 0 | number |
+| 100 | `idAncOp2` | 0 | aMul | header |
+| 101 | `idAncVal2` | 3 | a1p0 | header, partial |
+| 112 | `idQuantX` | 0 | none | header, partial |
+| 117 | `idSgM` | 0 | none | header, partial |
+| 118 | `idLoW` | 0 | 0 | number |
+| 119 | `idHiW` | 119 | 119 | number |
+| 121 | `idHBegBl` | 0 | 0 | number |
+| 123 | `idHEndBl` | 12 | 12 | number |
+| 124 | `idAllW` | 1 | on | flag |
+| 125 | `idInitW` | 0 | off | flag |
 
 The 49 ids the header does not define — 0, 30…37, 47, 64, 65, and the rest — did not arrive.
 The device sends the 79 it has and nothing else.
@@ -381,9 +385,8 @@ Minimoog's filter knob.
 This is the prize, so it is worth being precise about what has and has not been established.
 
 `idXMacr` (27), `idYMacr` (28) and `idZMacr` (29) are present, they are part of every stream-19
-block, and the header defines their encoding exactly: *"macro assignment for X component of
-formula (0 none, or 1..96)"*, with `xyzNoM = 0, xyzI = 1` and the comment *"0 = no macro, 1..90 =
-i..vi, m7..m90"*. So **0 is none, 1..6 are i..vi, and 7..90 are m7..m90** — the extended macros
+block, and the header defines their encoding exactly (10.52:1096-1097): a macro assignment for the
+axis, 0 for none, with `xyzNoM = 0, xyzI = 1` and 1..90 running i..vi then m7..m90. So **0 is none, 1..6 are i..vi, and 7..90 are m7..m90** — the extended macros
 keep their own numbers, which is the internal check that the numbering is the one intended.
 `matrix_names.macro_label()` implements exactly that and nothing more.
 
@@ -417,7 +420,7 @@ tuple cannot express — `osmose/core/patch_points.py` applies it one layer up i
 no longer guesses: `patch_points._formula_macro` reads both.
 
 A third path existed and had never been tried, until it was what settled the question. **`ccMacrUses`
-is CC 36**: *"request list of formulas using specified macro (via s_MacrUses)"*, answered on
+is CC 36**: a request for the list of formulas using a given macro, answered on
 **stream 18**, `s_MacrUses`. That inverts the question — instead of fetching eleven formulas and
 reading their macro fields, ask once per macro and get back the formulas that use it. §10 has the
 account; §7's own experiment 1 named this "the one to run first" and it took until this session to
@@ -476,8 +479,8 @@ device said.
 Ordered by what they would unlock.
 
 **1. Does `ccMacrUses` work, and what does `s_MacrUses` look like?** — *the one to run first.*
-CC 36 on channel 16 with a macro number, and watch for stream 18. The header describes it as
-*"internally used to respond to ccMacrUses (to Editor)"*, so it exists and is meant for exactly
+CC 36 on channel 16 with a macro number, and watch for stream 18. The header describes stream 18 as
+the internal reply to `ccMacrUses`, sent to the editor, so it exists and is meant for exactly
 this. If it answers, "which macros does this preset use" costs a handful of small round trips
 instead of eleven full dumps, and the reply also names which formulas to fetch — so it makes the
 expensive path cheaper *and* targeted. If it does not answer, nothing is lost: sweeping
@@ -591,14 +594,14 @@ existed. What follows is consumption, not a new read.
 §3's table cites) and named through `matrix_names.FORMULA_VALUES`, which already enumerated every
 one of these ids' values densely from zero:**
 
-| id | name | field | the header's own words |
-|---:|------|-------|------------------------|
-| 38 | `idFormOp` | `operator` | "formula's operator" — `fAdd`/`fWMul`/`fZMul`/`fPairMul`/`fPairAdd` |
-| 39 | `idBlend` | `blend` | "blend control for primary/secondary formula values" |
-| 40 | `idSgW` | `w_shape` | "W shape generator selection, must precede idHeightW" |
-| 41 | `idMultW` | `w_multiplier` | "multiplier for W (order-of-magnitude: m0p001..m1000p0)" |
-| 42 | `idHeightW` | `w_contributes` | "height for W" — read as `!= 0`, not as the height itself (see below) |
-| 1/2/3 | `idMultX`/`Y`/`Z` | each axis's own `multiplier` | "multiplier for X/Y/Z (order-of-magnitude...)", the same table id 41 uses |
+| id | name | field | what it holds |
+|---:|------|-------|---------------|
+| 38 | `idFormOp` | `operator` | the operator — `fAdd`/`fWMul`/`fZMul`/`fPairMul`/`fPairAdd` |
+| 39 | `idBlend` | `blend` | the primary/secondary blend control |
+| 40 | `idSgW` | `w_shape` | the W shape generator; must precede idHeightW |
+| 41 | `idMultW` | `w_multiplier` | W's order-of-magnitude multiplier |
+| 42 | `idHeightW` | `w_contributes` | W's height — read as `!= 0`, not as the height itself (see below) |
+| 1/2/3 | `idMultX`/`Y`/`Z` | each axis's own `multiplier` | the axis's multiplier, the same table id 41 uses |
 
 `dump.formula_config(block)` is the codec half — `FORMULA_CONFIG_IDS` maps each field name to its
 id, and the function returns raw numbers, ABSENT (not defaulted to 0) for any id the block did not
@@ -608,13 +611,12 @@ say nothing was reported. `patch_points.formula_readout()` is where the numbers 
 naming stays a reading, one layer up, exactly where §5 already put `macro_label()`.
 
 **The operator's EXPRESSION, not just its name.** The header's own trailing comment on each value
-of `idFormOp` (`fAdd = 0, // W+X+Y+Z`, down to `fPairAdd`) is transcribed by hand into
-`patch_points.FORMULA_OPERATOR_EXPRESSIONS`, keyed by name and asserted complete against
-`matrix_names.FORMULA_VALUES[38]`'s own value set. This is the one further step the generator does
-not take — the retired `gen_matrix_names.py`'s `harvest_values()` kept only the enumerator name off a value
-line and dropped its trailing comment — so it could not be generated without extending the
-generator for a single five-entry table, and hand-transcribing five lines, cited, asserted
-complete, is the smaller risk. The face reads `fAdd — W+X+Y+Z`, exactly as spec §3.4 asked.
+of `idFormOp` (`fAdd` is `W+X+Y+Z`, down to `fPairAdd`) is read into
+`patch_points.FORMULA_OPERATOR_EXPRESSIONS` from the derived header at import, keyed by name and
+asserted complete against `matrix_names.FORMULA_VALUES[38]`'s own value set. Until 2026-09-29 those
+five lines were transcribed by hand, because the retired `gen_matrix_names.py` kept only the
+enumerator name off a value line; the derived header carries every trailing comment, so nothing
+is transcribed any more. The face reads `fAdd — W+X+Y+Z`, exactly as spec §3.4 asked.
 
 **`w_contributes` is `idHeightW != 0`, and nothing else.** `idHeightW`'s own range is
 `-1.00..1.27` in 0.01 steps with `idNegW` (id 13) supplying the sign — a real HEIGHT needs both,

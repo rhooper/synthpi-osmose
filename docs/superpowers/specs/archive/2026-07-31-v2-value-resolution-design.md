@@ -189,7 +189,7 @@ learns what `bits` is and needs no schema change, no migration and no rescan.
 
 The header's own full-scale constant for macros i–vi is **`max14 = 0x3F80`**,
 which is `16256`, which is `127 << 7`. Its worked example normalises against it:
-*"(4) ch1 cc86 108, ch1 cc14 57 ==> iii = 0.45446 = 0x1CEC/0x3F80"*. Macros i–vi
+cc86 108 then cc14 57 gives iii as 0x1CEC over 0x3F80 [header wording removed 2026-09-29 — HakenMidi.h 10.52:441]. Macros i–vi
 run 0..1 over that range; the bipolar extended macros run −1..1 around
 `zero14 = 0x2000`, which is not our concern because none of them is in the map.
 
@@ -510,8 +510,8 @@ when there are no messages to save.
 other way.** Skipping the prefix means relying on the device *latching* the last
 fraction it was given. It does not: `probe_macro_lsb.py`'s T3, run on 2026-07-31,
 found the fraction **consumed** by the macro CC it preceded. A bare macro CC that
-follows therefore takes the header's stated default — *"if there is no preceding
-cc86 ccFracIM48 (low 7') then low 7' are zero"* — so a skipped prefix does not
+follows therefore takes the header's stated default — a bare macro cc has a low seven bits of zero
+[header wording removed 2026-09-29 — HakenMidi.h 10.52:445] — so a skipped prefix does not
 leave the previous fraction in place, it silently replaces it with zero. The
 optimisation is not merely unsupported; it is wrong on this instrument, and it
 would have failed by writing a value the panel never showed.
@@ -638,8 +638,8 @@ and conflating them is the bug: a 14-bit parameter can perfectly well receive a
 
 Shifting is not an approximation of the value — **it is the value.** The wire
 form is `value14 = (msb << 7) | lsb`, and the header is explicit about what a
-missing prefix means: *"if there is no preceding cc86 ccFracIM48 (low 7') then
-low 7' are zero."* So a 7-bit reading of 100 for macro i does not *approximately*
+missing prefix means: the low seven bits are zero [header wording removed 2026-09-29 — HakenMidi.h 10.52:445].
+So a 7-bit reading of 100 for macro i does not *approximately*
 mean 12800; it means exactly 12800, and the device said so. Haken's own name for
 the low seven bits is `ccFrac` — a **fraction**, sitting *below* the MSB, not a
 rescaling of it.

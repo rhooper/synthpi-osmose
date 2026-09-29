@@ -133,8 +133,8 @@ files:
   low seven bits have not changed" optimisation, partly on the grounds that it
   relied on a latch nobody had measured. The measurement makes that stronger
   than caution: because the fraction is consumed, a skipped prefix does not
-  leave the previous one in place — the header's *"if there is no preceding cc86
-  ccFracIM48 (low 7') then low 7' are zero"* applies, and the skip would
+  leave the previous one in place — the header's rule that a macro cc with no
+  cc86 before it has a low seven bits of zero applies, and the skip would
   silently write a value the panel never showed.
 
 ### The structure is always there, and the fractions are normally zero
@@ -183,7 +183,7 @@ a "response" to a command that in fact arrived on its own schedule.
 **SETTLED, and the answer was already in this repository when the question was
 asked.** This paragraph offered two settling conditions and said "that is the
 whole of what is known"; the first was ALREADY MET, twice over. The header
-defines **`ccEdState = 111`, *"Continuum state info (to Editor)"*
+defines **`ccEdState = 111`, the instrument's state information for the editor
 (`HakenMidi.h:876`)** — a bitfield of `sLedBits` (LED colour) and `sAesBits`
 (AES rate), which is why the ch16 display table at `:204` calls cc111 `LedAes`
 — and `docs/VENDOR_DOCUMENTATION.md` had already decoded it correctly. The

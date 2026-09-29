@@ -121,15 +121,12 @@ the original returns nothing and exits 0; every negative from one is unsound.
 
 ```
 // ---------------------------------------- Preset Load and Store -------------
-// Midi order for preset load:     (on ch2 or ch16)
-//   ccBankH category; ccBankL presetHi; progChg presetLo
-// Midi order for preset store:    (on ch16)
-//   ccBankH category; ccBankL presetHi; ccStore presetLo                 10.33
+// [header wording removed 2026-09-29 — HakenMidi.h 10.52:293-296]: the load order is ccBankH, ccBankL,
+//  progChg on ch2 or ch16; the store order ccBankH, ccBankL, ccStore, on ch16 (10.33)
 
-ccStore   = 112,  // ch16: store flash; ccBankH = catEdBuf/catUser/catSSlot 10.33
-                  //  NB: ccStore with catEdBuf or catUser may be done at any
-                  //      time, but catSSlot only in sequence as part of Update
-                  //      File 2.
+ccStore   = 112,  // [header wording removed 2026-09-29 — HakenMidi.h 10.52:387-390]: a store to flash under
+                  //  catEdBuf, catUser or catSSlot; the last only in sequence during
+                  //  Update File 2
 ```
 
 and :91–95: *"progChg on ch2 or ch16 **to read** (use ccStore instead to
@@ -152,17 +149,14 @@ values (:855–875), and the direction is the opposite of what the numbering
 suggests:
 
 ```
-cfCreateArch0    = 100,  // rx: start archive *creation* (preset to archive)
-                         //     value 100 selects edit buffer (userPreset0) as source
-cfCreateArch1    = 101,  //     101..116 select within current set-of-16 user presets
-edRecordArchive  = 120,  // tx: sent to Editor when cfCreateArchive is received
-cfRetrieveArch   = 121,  // tx: sent along with edRecordArchive
-                         // rx: played back from Editor at start of *retrieval*
-archiveEof       = 123,  // tx: last data sent in archive create
-                         // rx: echoed back as last data during *retrieval*
-                         //     -- Continuum verifies message count
-archiveToFile    = 124,  // tx: Editor stops recording, saves to file system
-ccArchCnt        = 119,  // count of controller messages in archive definition
+cfCreateArch0    = 100,  // [header wording removed 2026-09-29 — HakenMidi.h 10.52:841-846]: start an archive
+cfCreateArch1    = 101,  //  creation, 100 from the edit buffer, 101..116 from the set-of-16
+edRecordArchive  = 120,  //  the editor starts recording
+cfRetrieveArch   = 121,  //  sent with it; played back at the start of a retrieval
+archiveEof       = 123,  //  the last data of a creation; echoed back during a retrieval,
+                         //  and the instrument counts the messages
+archiveToFile    = 124,  //  the editor stops recording and saves
+ccArchCnt        = 119,  //  the count of controller messages in the archive
 ```
 
 So **`cfCreateArch` is a READ** — it makes the device transmit its preset as an
@@ -171,9 +165,7 @@ dangerous one, and it is the only way this project could ever obtain a 10.52-era
 archive, which is exactly what the corpus lacks (§1.5).
 
 **The acknowledgement the brief hoped for is real, and it is bounded.**
-`archiveOk` = 5 *"tx: erase message bar; at end of Preset Group"* and
-`archiveFail` = 6 *"tx: msg bar red 'Failed'; File2 and User Preset Groups
-retry"* are genuine `tx:` reports — a rarity in a protocol that answers nothing.
+`archiveOk` = 5 and `archiveFail` = 6 [header wording removed 2026-09-29 — HakenMidi.h 10.52:743-744] are genuine `tx:` reports — a rarity in a protocol that answers nothing.
 **But they belong to the archive machinery, not to `ccStore`.** `ccStore` has no
 `tx:` counterpart anywhere in the header, and neither does `curGloToFlash`. A
 front-panel save has no wire signal at all. So the answer to *"does the save path
@@ -181,9 +173,9 @@ have a success/failure signal?"* is: **on the archive path yes, on every other
 path no** — and §3 shows the archive path is the one we cannot use.
 
 **Two more values that must never be sent**, both in the `ccTask` block:
-`storeFactSetup` = 51, *"rx: copy calib/global/userPre to factory setup backup"*;
-and `Empty1..Empty8` = 115..122, *"rx: Empty to first/last set-of-16 user
-presets"* — **eight messages that each erase sixteen user presets.** `Demo1..8`
+`storeFactSetup` = 51, a copy to the factory setup backup [header wording removed 2026-09-29 — HakenMidi.h 10.52:784];
+and `Empty1..Empty8` = 115..122, which empty a set-of-16 of user presets
+[header wording removed 2026-09-29 — HakenMidi.h 10.52:848-851] — **eight messages that each erase sixteen user presets.** `Demo1..8`
 = 107..114 overwrite the same sixteen with a demo assortment. §8 is the list.
 
 ### 1.3 Where user presets live — and the vendor's own doubt
@@ -349,7 +341,7 @@ re-reads the device and files the new user preset in the local library.
 
 ### B — send `ccStore`
 
-Three messages on ch16: `ccBankH category; ccBankL presetHi; ccStore presetLo`.
+Three messages on ch16: `ccBankH` (the category), `ccBankL` (presetHi), `ccStore` (presetLo).
 The encoding exists, is tested, and is byte-identical to the header.
 
 - **Cost.** Almost none to build. `store_preset` is already written.
@@ -548,8 +540,8 @@ against them and must never report IDENTICAL for a truncated pair.
 
 ### R1 — `ccTask` 32 `userToMidi`. One message. Reads only.
 
-Header: *"rx: request sSys, and analysis names, and uPreset names with their
-cats, and current preset definition"* (6.19, 10.41), framed by `tx` markers
+Header: a request for sSys, the analysis names, the user preset names with their
+categories, and the current preset definition [header wording removed 2026-09-29 — HakenMidi.h 10.52:767-768] (6.19, 10.41), framed by `tx` markers
 `beginUserNames` (54) and `endUserNames` (55). Never sent by this project.
 
 **What it settles.** Whether a user-preset name list is readable at all, and
@@ -576,8 +568,8 @@ must be opened before the request leaves.
 
 ### R1b — `ccDInfo cfCreateArch0` (ch16 CC 110 = 100). One message. Reads only.
 
-*"rx: start archive creation (preset to archive) — value 100 selects edit buffer
-(userPreset0) as source."* The device transmits; we record. Framed by `tx`
+Start an archive creation with the edit buffer as the source [header wording removed 2026-09-29 — HakenMidi.h 10.52:841-842].
+The device transmits; we record. Framed by `tx`
 `edRecordArchive` (120) and `cfRetrieveArch` (121), terminated by `archiveEof`
 (123) and `archiveToFile` (124), with `ccArchCnt` (119) carrying the count and
 `archiveOk` (5) / `archiveFail` (6) as the verdict.

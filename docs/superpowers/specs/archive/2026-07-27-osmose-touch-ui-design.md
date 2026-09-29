@@ -37,9 +37,8 @@ deployment target.
 
 ## What research established
 
-**The protocol is published, not secret.** `HakenMidi.h` — *"Haken Audio Midi Protocol by Lippold
-Haken, (C) Copyright 1999-2026. These definitions are used by the Haken Editor, as well as
-third-party EaganMatrix Overlays."* — ships verbatim in the MIT-licensed
+**The protocol is published, not secret.** `HakenMidi.h` — Lippold Haken's protocol header
+[header wording removed 2026-09-29 — HakenMidi.h 10.52:1-2] — ships verbatim in the MIT-licensed
 [Paul-Dempsey/pachde-CHEM](https://github.com/Paul-Dempsey/pachde-CHEM) at `src/em/HakenMidi.h`
 (1,852 lines). Every constant below was read out of that header directly, not inferred.
 
@@ -49,7 +48,7 @@ third-party EaganMatrix Overlays."* — ships verbatim in the MIT-licensed
 > a dated snapshot.]*
 
 **There is no SysEx anywhere in the EaganMatrix protocol.** The header annotates
-`SysEx = 0xF0` as *"sysex for old Preset files: now use sData"*. Bulk data rides on **channel-16
+`SysEx = 0xF0` as [header wording removed 2026-09-29 — HakenMidi.h 10.52:110]. Bulk data rides on **channel-16
 polyphonic key pressure (`0xAF`), repurposed as `sData`** — two 7-bit bytes per message —
 with `ccStream` (CC 56, ch16) selecting which stream. This is a completely different engineering
 shape from the Opcode 128X work next door: a CC/stream state machine, not a SysEx codec.
@@ -86,7 +85,7 @@ Access pattern: `ch16 CC56 = <stream>` then `0xAF` pairs of `(id, value)`.
 
 | Target | Address | Header symbol |
 |---|---|---|
-| Comp vs Drive switch | stream 20, id 16 (0=compressor, 1=masterTanh) | `idCompOpt` |
+| Comp vs Drive switch | stream 20, id 16 (0 compressor, 1 tanh) | `idCompOpt` |
 | FX algorithm select | stream 20, id 62 | `ReciType` |
 | FX disable | stream 20, id 15 | `RecircDisab` |
 | **Voice** — bend range | stream 20, id 40 | `idBendRange` |
@@ -97,8 +96,8 @@ Access pattern: `ch16 CC56 = <stream>` then `0xAF` pairs of `(id, value)`.
 | Extended macros m7–m90 | CC 40–63 / 102–119, bank chosen by preceding LSB CC 86 or CC 97 | `ccFracIM48`, `ccFracM49M90` |
 | Full config dump | `ch16 CC109 = 16` | `ccTask` = `configToMidi` |
 
-`ccCoThMix = 93` is annotated *"Compressor Mix / Master tanh Mix"* and `ccThrDrv = 90` as
-*"Compressor Thresh / Master tanh Drive"* — so **drive amt and drive mix share CC 90 and CC 93
+`ccCoThMix = 93` and `ccThrDrv = 90` each carry a compressor meaning and a tanh meaning
+[header wording removed 2026-09-29 — HakenMidi.h 10.52:504-507] — so **drive amt and drive mix share CC 90 and CC 93
 with their compressor counterparts**, switched by `idCompOpt`. That resolves a gap Expressive E's
 docs leave open.
 
