@@ -115,8 +115,8 @@ whole dump to confirm. That asymmetry should drive the order the editor is
 built in, and it is the second reason §3 leads with the CCs.
 
 **CC 9 is very probably mislabelled, and the header says so.** `osmose.yaml`
-calls it `pressure_glide`; the header calls it **`ccMonoSwitch` — "mono
-footswitch, enable mono interval"**. Across the two captures it moves with
+calls it `pressure_glide`; the header calls it **`ccMonoSwitch` — a mono
+footswitch that enables the mono interval**. Across the two captures it moves with
 `idMonoInt` (48), which the surface draws as `glide_interval`:
 
 | | CC 9 | id 48 `idMonoInt` |
@@ -210,8 +210,8 @@ worth more than the reassurance.** All five committed wire captures report
 `idReciType` in 0..3, inside the map's seven options, and 262 of the 325
 archives that state it hold 61 or 64..69, which read as a value this instrument
 could one day report and no option could name. It is the documented 0..6 with a
-flag bit above it: `HakenMidi.h`:1338 gives **`R_mask = 0x7`** — *"this must be
-> R_lastone, for switch optimization"* — so the firmware masks it the same way,
+flag bit above it: `HakenMidi.h`:1338 gives **`R_mask = 0x7`** — placed above the last
+type for the firmware's switch — so the firmware masks it the same way,
 and `alenvers` (archive 65) and `ambiant analog 1` (archive 67) are measured
 against the device's own `idReciType` 1 and 3. Nothing on the wire can carry
 64..69; the flag is an archive-format thing and what it means is still unknown.
@@ -285,24 +285,24 @@ reports **84 channel-1 CCs** in every dump, of which 42 are macro MSBs (§5)
 and 42 are ordinary controls. Twenty-five of those 42 are on the panel. These
 seventeen are not:
 
-| CC | header name | header's words | A | B | verdict |
+| CC | header name | what the header says | A | B | verdict |
 |---:|---|---|---:|---:|---|
-| 8 | `ccOctShift` | "octave pedal: 60=normal, 48/72=oct down/up" | 60 | 60 | **candidate** — a DSP-side octave transpose |
-| 10 | `ccFineTune` | "fine tune 4..124 = −60..+60 cents" | 64 | 64 | **candidate** — the most obviously useful thing on this list |
-| 19 | `ccAudIn` | "audio in level" | 0 | 0 | **17 of the 529 factory presets set it, 1..87** — see below |
-| 25 | `ccRoundRate` | "round rate" | 0 | 0 | **candidate** — pairs with `idRoundMode` (10) |
-| 27 | `ccAtten` | "output attenuation, only saved on Slim" | 127 | 127 | **do not** — pachde-CHEM records that this does not work on Osmose; use CC 18 |
-| 28 | `ccRndIni` | "Round Initial" | 0 | 0 | **candidate** — the other half of rounding |
-| 31 | `ccAdvance` | "advance to next upreset" | 0 | 0 | a command, not a value |
+| 8 | `ccOctShift` | the octave pedal: 60 normal, 48 and 72 an octave down or up | 60 | 60 | **candidate** — a DSP-side octave transpose |
+| 10 | `ccFineTune` | fine tune, 4..124 for −60..+60 cents | 64 | 64 | **candidate** — the most obviously useful thing on this list |
+| 19 | `ccAudIn` | the audio-in level | 0 | 0 | **17 of the 529 factory presets set it, 1..87** — see below |
+| 25 | `ccRoundRate` | the round rate | 0 | 0 | **candidate** — pairs with `idRoundMode` (10) |
+| 27 | `ccAtten` | output attenuation, saved only on the Slim | 127 | 127 | **do not** — pachde-CHEM records that this does not work on Osmose; use CC 18 |
+| 28 | `ccRndIni` | round initial | 0 | 0 | **candidate** — the other half of rounding |
+| 31 | `ccAdvance` | advance to the next user preset | 0 | 0 | a command, not a value |
 | 64 | `ccSus` | sustain pedal | 0 | 0 | transient pedal state, not a setting |
-| 65 | `ccStretch` | "0..127 = normal..twice stretched intervals" | 0 | 0 | **candidate** — stretched tuning |
+| 65 | `ccStretch` | 0..127 from normal to twice-stretched intervals | 0 | 0 | **candidate** — stretched tuning |
 | 66 | `ccSos` | sostenuto 1 | 0 | 0 | transient |
 | 69 | `ccSos2` | sostenuto 2 | 0 | 0 | transient |
-| 76 | `ccMin1` | "minimum data value for pedal 1" | 0 | 0 | **candidate** |
-| 77 | `ccMax1` | "max data value for pedal 1" | 127 | 127 | **candidate** |
-| 78 | `ccMin2` | "minimum data value for pedal 2" | **1** | **1** | **candidate** — and note it is not 0 |
-| 79 | `ccMax2` | "max data value for pedal 2" | 127 | 127 | **candidate** |
-| 82 | `ccLoopDetect` | "random pattern for loopback detect" | 91 | 86 | diagnostic; it moves between any two dumps |
+| 76 | `ccMin1` | pedal 1's minimum data value | 0 | 0 | **candidate** |
+| 77 | `ccMax1` | pedal 1's maximum data value | 127 | 127 | **candidate** |
+| 78 | `ccMin2` | pedal 2's minimum data value | **1** | **1** | **candidate** — and note it is not 0 |
+| 79 | `ccMax2` | pedal 2's maximum data value | 127 | 127 | **candidate** |
+| 82 | `ccLoopDetect` | a random pattern for loopback detection | 91 | 86 | diagnostic; it moves between any two dumps |
 | 127 | `ccMpe` | "taken over by MPE: data is polyphony, or 0 to end MPE" | 1 | 1 | encoding, and dangerous to guess at |
 
 **Eight candidates**, and they fall into three groups a touch panel could hold
@@ -357,8 +357,9 @@ back to.
 
 **Measured.** Both captures report exactly **72** `s_Mat_Poke` ids, the same 72
 in each. Ten are drawn. The other 62 are listed in full by
-`scripts/gen_matrix_names.py`'s table and rendered, read-only and
-un-named, by the patch detail's matrix view.
+`osmose/wire/matrix_names.py`'s table (read from the derived header since
+2026-09-29; `scripts/gen_matrix_names.py` is retired) and rendered, read-only
+and un-named, by the patch detail's matrix view.
 
 ### 4.1 The mechanism is proven; individual ids are not
 
@@ -477,9 +478,9 @@ is. The two captures above remain the only thing that can.
 This matters because an editor of these is useless without words. `idBankA = 5`
 is not a control anybody can operate; `Bank A: WaveBank` is.
 
-**Measured** by running `gen_matrix_names.py`'s own harvester over the
-`s_Mat_Poke` block, which it has never been pointed at (it currently harvests
-value words for the *formula* block only):
+**Measured** by running the then-generator `gen_matrix_names.py`'s own harvester
+(retired 2026-09-29) over the `s_Mat_Poke` block, which it had never been pointed
+at (at the time it harvested value words for the *formula* block only):
 
 - **31 matrix ids have a nested value block** in the header.
 - **14 of those blocks enumerate 0, 1, 2 … complete**, which is the generator's

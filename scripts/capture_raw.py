@@ -400,7 +400,7 @@ class Link:
         self.send(haken.control(haken.CC.FORM_SEL, FORM_SEL,
                                 channel=haken.CH_CONFIG))
         if refresh:
-            # `matRefresh` — "rx: retransmit matrix, current formula, text".
+            # `matRefresh` — resend the matrix, the current formula and the text.
             # The request the formulas were discovered with; configToMidi is
             # what the app uses and carries stream 19 once the cursor is set.
             self.send(haken.control(haken.CC.MAT_OP, int(haken.MatOp.REFRESH),

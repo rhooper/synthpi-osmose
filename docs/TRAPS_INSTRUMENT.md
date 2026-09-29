@@ -309,8 +309,8 @@ against which firmware, and what the measurement does not cover.
   and the commit would land there. Two cautions. `cursor_echo` fed a DUMP
   reports the last patch point transmitted and looks perfectly well-formed, so
   it answers a short window and `Dump.cells` answers a dump. And **never send
-  `matBegPos` (116)**: `matSelPos` means *"if matBegPos elsewhere and valid,
-  drag value to here"*, so a stray one turns the next selection into a MOVE.
+  `matBegPos` (116)**: `matSelPos` becomes a DRAG of the value whenever a valid
+  `matBegPos` stands elsewhere, so a stray one turns the next selection into a MOVE.
 
 - **...AND THE OSMOSE DOES NOT ANSWER IT. The only handshake in this protocol
   is one this instrument does not have.** Asked twice on 2026-08-02, both ports
@@ -775,8 +775,10 @@ against which firmware, and what the measurement does not cover.
 ### TWENTY-FOUR STREAM-20 IDS WORE STREAM-24 NAMES
 
 - **TWENTY-FOUR STREAM-20 IDS WORE STREAM-24 NAMES, AND THE HEADER SAID SO ALL
-  ALONG.** `gen_matrix_names.py` harvested the `s_Mat_Poke` block from its
-  banner to the END OF THE FILE. `s_Kinet_Poke` follows it — a stream of its
+  ALONG.** `gen_matrix_names.py` (retired 2026-09-29 for
+  `scripts/gen_haken_header.py`, which parses the whole file into its
+  sections) harvested the `s_Mat_Poke` block from its banner to the END OF
+  THE FILE. `s_Kinet_Poke` follows it — a stream of its
   own, number 24 — and numbers from zero, so it filled every gap in the
   stream-20 table: ids 0, 8, 17..34, 37, 38, 43 and 47 came out `id_k_P`,
   `id_k2_nn`, `id_k2_not5`. **The vendor writes all twenty-four as `(n)`**,
@@ -819,8 +821,8 @@ against which firmware, and what the measurement does not cover.
 ### CC 9 IS ccMonoSwitch, AND THE PLAYING PAGE DREW IT AS pressure_glide FOR THE…
 
 - **CC 9 IS `ccMonoSwitch`, AND THE PLAYING PAGE DREW IT AS `pressure_glide`
-  FOR THE WHOLE LIFE OF THIS PROJECT.** The vendor's shipped header says "mono
-  footswitch, enable mono interval"; 529 factory presets say the same thing
+  FOR THE WHOLE LIFE OF THIS PROJECT.** The vendor's shipped header names it a mono
+  footswitch that enables the mono interval; 529 factory presets say the same thing
   from the other direction — CC 9 is set by 133 of them and takes two values in
   129, 127 (91) and 1 (38), which is a switch and not an amount, and 126 of the
   133 also set poke 48 `idMonoInt` to a musical interval. **The wrong name
@@ -868,8 +870,8 @@ against which firmware, and what the measurement does not cover.
 
 - **...and THAT WARNING WAS FALSE, from files that could not have settled it.**
   `idReciType` in an archive is the documented 0..6 with a FLAG BIT above it,
-  not 7.x-era numbering. `HakenMidi.h`:1338 gives `R_mask = 0x7` — *"this must
-  be > R_lastone, for switch optimization"* — so the firmware masks it exactly
+  not 7.x-era numbering. `HakenMidi.h`:1338 gives `R_mask = 0x7` — placed above the
+  last type for the firmware's switch — so the firmware masks it exactly
   the way our decoder now does, and two presets held in both forms measure it:
   archive 65 against the device's `idReciType` 1, archive 67 against 3. Nothing
   on the WIRE can carry 64..69. **The alarm was raised from the vendor's files
@@ -1153,8 +1155,8 @@ against which firmware, and what the measurement does not cover.
   found 2026-08-03 with no instrument:
 
   ```
-  HakenMidi.h:1231-6   maxBendRange = 96, "max bend always used internally
-                       independent of ccBendRange"; values > 96 select MPE+
+  HakenMidi.h:1231-6   maxBendRange = 96 — the maximum is always used internally,
+                       whatever ccBendRange says; values above 96 select MPE+
                        ch1's bend range;  #define ch1Bend(b) MAX(1,(b)-96+1)
   Haken Editor umenu   1..7, 12, 24, 36, 48, "96 (maximum)"  |  "96 : 2
                        (MPE+ : ch1)", "96 : 5", "96 : 7", "96 : 12"
@@ -1529,8 +1531,8 @@ is its successor), `probe_favourite.py`,
   `refuse_unless_read_only` enumerates the four questions and refuses
   everything else, in `send`, where every byte the script transmits already
   passes one refusal. **Manufacturer sysex is refused with the writes**:
-  `HakenMidi.h`:110 annotates `SysEx = 0xf0` as *"sysex for old Preset files:
-  now use sData"*, so this family's legacy sysex carries A PRESET, nobody here
+  `HakenMidi.h`:110 annotates `SysEx = 0xf0` as the old preset-file sysex,
+  superseded by sData, so this family's legacy sysex carries A PRESET, nobody here
   knows its layout, and a malformed one is indistinguishable from a good one at
   the wire. Universal Real Time (`0x7F`) is refused entire — every form of it
   this device might parse is a write. Watched refuse: a tuning write, master
@@ -1865,7 +1867,7 @@ is its successor), `probe_favourite.py`,
   The `ccTask` list was recorded here and in the protocol doc as `configToMidi`,
   `userToMidi`, `sysToMidi`, `loadsToMidi` and nothing else. The copy of
   `HakenMidi.h` that ships with the Haken Editor has **`contTxtToMidi` = 22,
-  *"rx: preset's control text to Midi"***, which asks for the six macro labels,
+  the preset's control text to MIDI**, which asks for the six macro labels,
   the tags and the author on their own — most of what the preset panel draws,
   for one message instead of ~605 and ~1.4 s. Nothing here has ever sent it.
   Also new in that list: `anlysToMidi` (50), `decPreset`/`incPreset` (52/53) and

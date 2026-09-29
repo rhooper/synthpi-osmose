@@ -8,19 +8,22 @@ own terms or as cited quotation, and it does not relicense anything it names.
 Where a document quotes one of these sources it says so at the quotation.
 
 1. Haken Audio — the EaganMatrix MIDI protocol header, HakenMidi.h
-   "Haken Audio Midi Protocol by Lippold Haken, (C) Copyright 1999-2026".
-   The header carries a copyright notice and NO licence grant. This project
-   reads it as a description of how the instrument behaves: the protocol
-   facts — ids, byte layouts, device behaviour — are used throughout
-   osmose/wire/ and osmose/core/, and the header's own wording is quoted
-   where a document or a comment says so (docs/OSMOSE_MIDI_PROTOCOL.md,
-   osmose/wire/haken.py's column and row notes, osmose/core/config_fields.py's
-   cited descriptions). The header itself is not redistributed; it lives
-   under the gitignored ref/. Haken Audio's permission for the quoted wording
-   is PENDING — docs/OSMOSE_MIDI_PROTOCOL.md § Licensing of HakenMidi.h is the
-   full account and this project's own rule about it. The copy this project
-   read is the one bundled in pachde-CHEM (item 5); bundling does not
-   relicense it.
+   (Lippold Haken, copyright 1999-2025; version 10.52). The header carries
+   a copyright notice and NO licence grant. It is NOT in this repository
+   and NOT in the wheel: whoever installs this project obtains their own
+   copy (INSTALL.md § 1a names the two known sources, the Haken Editor
+   download and pachde-CHEM's boneyard, by sha256), and
+   scripts/gen_haken_header.py derives a gitignored data file from it that
+   osmose/wire/haken_header.py reads at start. The protocol FACTS — its
+   identifiers, numbers and byte layouts — are used throughout osmose/wire/
+   and osmose/core/, which name them by the header's own identifiers; the
+   header's WORDING is quoted nowhere in the tree, and
+   tests/test_haken_header.py fails if any line of it reappears. Where a
+   document once quoted it, it now cites the line and says
+   `gen_haken_header.py --show <name>`, which prints that line from the
+   reader's copy. Haken Audio's position on third-party use of the header
+   is unresolved — docs/OSMOSE_MIDI_PROTOCOL.md § Licensing of HakenMidi.h
+   is the full account and this project's own rule about it.
 
 2. Haken Audio — the Haken Editor, build 1052 (Max/MSP patches), proprietary.
    Short excerpts — comment boxes and message-box text, each cited to the

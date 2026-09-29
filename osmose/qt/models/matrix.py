@@ -487,9 +487,9 @@ class Matrix(QObject):
         `points` is bipartite — rows into columns, nothing joining a column to
         anything — and that is a property of the MATRIX rather than of the
         instrument: a block's input columns and its output row are the two ends
-        of one signal chain, and Haken's own tables say so (`OscFilF1` is "1st
-        oscillator/filter's frequency", `OscFil1` is "1st oscillator/filter's
-        output row"). See `patch_points.chains`, which derives the join from
+        of one signal chain, and Haken's own tables say so (`OscFilF1` is the
+        1st oscillator/filter's frequency input, `OscFil1` its output row).
+        See `patch_points.chains`, which derives the join from
         those names and fails safe where there is none.
 
         A SECOND LIST RATHER THAN A FLAG ON A POINT, because a chain is not a

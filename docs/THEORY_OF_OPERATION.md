@@ -279,7 +279,7 @@ config arrived.
 **"`ccTask` HAS EXACTLY FOUR VALUES" WAS WRONG, and this was the third place it
 was written down.** The list recorded here was `configToMidi`, `userToMidi`,
 `sysToMidi`, `loadsToMidi`. `HakenMidi.h` also has **`contTxtToMidi` = 22**,
-*"rx: preset's control text to Midi"* — sent to the instrument on 2026-08-02
+the preset's control text to MIDI — sent to the instrument on 2026-08-02
 and answered in **73 messages against 661**, text identical to the full dump's
 byte for byte. Also in that list: `anlysToMidi` (50), `decPreset`/`incPreset`
 (52/53) and `numDecMat`/`numIncMat` (88/89), all since used.

@@ -197,7 +197,7 @@ UNRESOLVED_CH16 = {34, 35, 36, 37, 39}
 
 # `idReciType`'s value in an archive carries an extra flag above it, and the
 # low three bits are the type. HakenMidi.h:1338 gives `R_mask = 0x7` with the
-# comment "this must be > R_lastone, for switch optimization" — the firmware
+# comment that it sits above the last type, for the firmware's switch — the firmware
 # masks it too. MEASURED on two of the six pairs: `alenvers` 65 -> the device's
 # idReciType 1, `ambiant analog 1` 67 -> 3. The other four omit the id and the
 # device reports 0 in three of them; `fat model d` reports 2, and that capture

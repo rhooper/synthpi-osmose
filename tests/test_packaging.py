@@ -101,10 +101,22 @@ def test_the_parameter_map_and_the_migrations_ship(wheel):
 
 
 def test_nothing_generated_or_cached_ships(wheel):
-    """The gitignored stamp must not ride along stale, and bytecode never."""
+    """The gitignored stamp must not ride along stale, and bytecode never.
+
+    AND THE DERIVED HEADER TABLES, NEVER: `osmose/wire/haken-header.json` is
+    a full derivative of Haken's copyrighted header, gitignored, and sits IN
+    THE TREE after every deploy (scripts/deploy.sh stages it for the Pi).
+    `include-package-data` is on and setuptools re-reads a stale
+    `*.egg-info/SOURCES.txt`, so "package-data does not name it" is a
+    configuration and this is the check.
+    """
     names = _names(wheel)
     assert "osmose/_version.txt" not in names, (
         "a stale version stamp shipped; the deploy writes its own")
+    assert "osmose/wire/haken-header.json" not in names, (
+        "the derived HakenMidi.h tables shipped in the wheel — they are Haken's "
+        "text and are obtained per install, never distributed")
+    assert "osmose/wire/haken_header.py" in names, "the loader itself must ship"
     stray = [n for n in names if "__pycache__" in n or n.endswith(".pyc")]
     assert not stray, f"bytecode in the wheel: {stray[:5]}"
 

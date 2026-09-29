@@ -17,7 +17,7 @@ everything else is read from sources, not observed.
 
 | Source | What it gives |
 |---|---|
-| [`HakenMidi.h`](https://raw.githubusercontent.com/Paul-Dempsey/pachde-CHEM/main/src/em/HakenMidi.h) | **The primary source.** 1,852 lines, header comment: *"Haken Audio Midi Protocol by Lippold Haken, (C) Copyright 1999-2026. These definitions are used by the Haken Editor, as well as third-party EaganMatrix Overlays."* That is a bare copyright notice with no license grant — see [Licensing](#licensing-of-hakenmidih), below, before quoting it anywhere public. Bundled inside the MIT-licensed pachde-CHEM repo, which is a different claim from the file itself being MIT. Every symbol below was read out of it directly. |
+| [`HakenMidi.h`](https://raw.githubusercontent.com/Paul-Dempsey/pachde-CHEM/0558c20feaaa590a302e214de2ac54c1c57e7419/boneyard/HakenMidi-10.52.h) | **The primary source.** 1,701 lines (10.52, the firmware this instrument runs; that repository's `src/em/HakenMidi.h` is 10.7x and is not what this project reads), Lippold Haken's protocol header, copyright 1999-2025, used by the Haken Editor and by third-party overlays. Not in this tree — obtained per install, INSTALL.md § The header. That is a bare copyright notice with no license grant — see [Licensing](#licensing-of-hakenmidih), below, before quoting it anywhere public. Bundled inside the MIT-licensed pachde-CHEM repo, which is a different claim from the file itself being MIT. Every symbol below was read out of it directly. |
 | [Expressive E KB 259](https://expressivee.happyfox.com/kb/article/259-midi-cc-messages-recognized-by-the-eaganmatrix/) | The 20 CCs Expressive E commits to for the Osmose |
 | [Expressive E KB 241](https://expressivee.happyfox.com/kb/article/241-synth-menu/) / [251](https://expressivee.happyfox.com/kb/article/251-playing-menu/) / [262](https://expressivee.happyfox.com/kb/article/262-triggering-osmose-s-sound-engine-the-eaganmatrix-from-an-external-device/) | Menu structure and external-control setup |
 | [Paul-Dempsey/pachde-CHEM](https://github.com/Paul-Dempsey/pachde-CHEM) | Reference implementation. Note its `osmose_target` flag — the Osmose diverges from other EaganMatrix devices in several places. |
@@ -26,7 +26,7 @@ everything else is read from sources, not observed.
 ### Licensing of `HakenMidi.h`
 
 **Checked directly 2026-08-10, not assumed.** `HakenMidi.h` carries a bare copyright
-notice — *"Haken Audio Midi Protocol by Lippold Haken, (C) Copyright 1999-2026"* — and
+notice — Lippold Haken's, 1999-2025 in the 10.52 copy this project reads — and
 no license grant anywhere in the file. It comes from Haken Audio's own private firmware
 repo; a Haken Audio staffer ("Anckorage") confirmed as much on the community developer
 forum. **This project's own code used to claim the header itself was "MIT, via
@@ -49,14 +49,19 @@ version of the protocol header has since been shared inside that same private fo
 under an explicit instruction to keep it there until Haken Audio publishes it —
 i.e. the live state, not a historical one.
 
-**What this means for THIS project**: reverse-engineering the protocol itself (the wire
-format, byte layouts — facts about how the device behaves) sits on different legal
-footing than reproducing Haken's own written expression (the header's exact comments and
-wording) verbatim. `ref/` (the raw header and `ascii_vendor.py`'s derived ASCII copies)
-is gitignored and would not publish with this repo — but committed files, including this
-one, quote the header's own prose directly in places. **Before any public or open-source
-release of this project, get Haken Audio's explicit permission or an actual IP lawyer's
-opinion — this document is neither.**
+**What this means for THIS project, as of 2026-09-29**: reverse-engineering the protocol
+itself (the wire format, byte layouts — facts about how the device behaves) sits on
+different legal footing than reproducing Haken's own written expression (the header's
+exact comments and wording). So the tree holds neither the header nor its wording: the
+file is obtained per install (`INSTALL.md` § 1a), `scripts/gen_haken_header.py` derives a
+gitignored data file from it, `osmose/wire/haken_header.py` reads that at start — refusing
+with the instructions and exit status 3 without it — and `tests/test_haken_header.py`
+fails if any line of the header's text reappears in a tracked file. What the tree commits
+is its own reading — which identifier each enum member stands for, which value blocks are
+honest vocabularies — and the header's identifiers and numbers as protocol facts. Until
+2026-09-29 committed files, including this one, quoted the header's prose directly.
+**Whether the present arrangement is enough for a public or open-source release is still
+a question for Haken Audio or an actual IP lawyer — this document is neither.**
 
 ## Transport and addressing
 
@@ -114,8 +119,8 @@ keybed has ever sent — so a voice really can land on the configuration channel
 `0xAF` there is `sData`; a note-on, a channel pressure or a CC 74 on channel 16 is a
 voice, and `osmose/core/keyboard.py` excludes exactly that one status byte for this reason.
 
-**There is no SysEx** *in the protocol*. The header annotates `SysEx = 0xF0` as *"sysex for old
-Preset files: now use sData"*. Bulk data instead rides on **channel-16 polyphonic key pressure
+**There is no SysEx** *in the protocol*. The header annotates `SysEx = 0xF0` as the old
+preset-file sysex, superseded by sData. Bulk data instead rides on **channel-16 polyphonic key pressure
 (`0xAF`), repurposed as `sData`** — two 7-bit bytes per message.
 
 **THAT IS A STATEMENT ABOUT THE PROTOCOL AND NOT A MEASUREMENT OF THE INSTRUMENT, and the two
@@ -242,9 +247,9 @@ smeared every comparison.
 
 | Parameter | CC | Header symbol | Note |
 |---|---:|---|---|
-| Compressor threshold / Drive amount | 90 | `ccThrDrv` | *"Compressor Thresh / Master tanh Drive"* |
-| Compressor attack | 91 | `ccAtkCut` | *"Compressor Attack / Master tanh not used"* |
-| Compressor ratio / Drive makeup | 92 | `ccRatMkp` | *"Compressor Ratio / Master tanh Makeup"* |
+| Compressor threshold / Drive amount | 90 | `ccThrDrv` | threshold, or the tanh drive |
+| Compressor attack | 91 | `ccAtkCut` | attack; unused by the tanh |
+| Compressor ratio / Drive makeup | 92 | `ccRatMkp` | ratio, or the tanh makeup |
 | Global FX dial 5 | 95 | `ccReci5` | Not in Expressive E's list |
 | Global FX dial 6 | 96 | `ccReci6` | Not in Expressive E's list |
 
@@ -334,21 +339,21 @@ once. Only `ccMatVal` commits anything.
 | Value | Name | Dir | Meaning |
 |---:|---|---|---|
 | 115 | `matSelPosAlt` | rx | `matSelPos` with Alt down — the editor's copy-drag |
-| 116 | `matBegPos` | rx | "user mousedown at ccRow,ccCol". **See the warning below.** |
-| 117 | `matHiliteWide` | **tx** | "wide highlight current position" |
-| 118 | `matHilite` | **tx** | "normal highlight current position" |
-| 119 | `matNoHilite` | **tx** | "no highlighted position in matrix" |
-| 120 | `matAtHilite` | **tx** | "at matrix data for highlit point" — the cell's contents follow |
+| 116 | `matBegPos` | rx | the mouse went down at ccRow,ccCol. **See the warning below.** |
+| 117 | `matHiliteWide` | **tx** | the cursor, drawn wide |
+| 118 | `matHilite` | **tx** | the cursor, drawn normally |
+| 119 | `matNoHilite` | **tx** | no cursor anywhere |
+| 120 | `matAtHilite` | **tx** | the cursor's cell — its contents follow |
 | 121 | `matTogMute` | rx | toggle mute on the ccRow,ccCol point |
 | 122 | `matSetMute` | rx | **set** mute on the ccRow,ccCol point (10.33) |
 | 123 | `matClrMute` | rx | **clear** mute on the ccRow,ccCol point (10.33) |
 | 124 | `matRefresh` | rx | retransmit matrix, current formula, text |
 | 125 | `matClear` | rx,tx | clear matrix; sent TO an editor at every preset load |
 | 126 | `matStart` | rx,tx | matrix data follows |
-| 127 | `matSelPos` | rx | "user mouseup in matrix, select it" |
+| 127 | `matSelPos` | rx | the mouse came up: select this cell |
 
-**Never send `matBegPos` (116) unless a drag is what you mean.** `matSelPos`'s own header line is
-*"if matBegPos elsewhere and valid, drag value to here"* — so a `matBegPos` standing from earlier
+**Never send `matBegPos` (116) unless a drag is what you mean.** `matSelPos`'s own header line makes
+the select a DRAG of the value whenever a valid `matBegPos` stands elsewhere — so a `matBegPos` standing from earlier
 in the session silently turns the next selection into a MOVE, and the value leaves the cell it was
 in. `wire/haken.py` names it in `MatOp` so it can be recognised and deliberately builds no message
 for it.
@@ -546,9 +551,9 @@ UI is written.
 
 | Value | Name | Effect | tried? |
 |---:|---|---|---|
-| 22 | `contTxtToMidi` | *"rx: preset's control text to Midi"* (10.36) | **YES — it works. 73 messages. See below** |
-| 50 | `anlysToMidi` | *"rx: request analysis names (subset of userToMidi)"* (10.43) | **YES — answers, 162 messages, 40 blank slots** |
-| 52 / 53 | `decPreset` / `incPreset` | *"rx: go to prev/next sysPreset"* | no — they LOAD A PRESET; `probe_partial_dump.py preset` asks, under an opt-in flag |
+| 22 | `contTxtToMidi` | the preset's control text to MIDI (10.36) | **YES — it works. 73 messages. See below** |
+| 50 | `anlysToMidi` | the analysis names, a subset of userToMidi's (10.43) | **YES — answers, 162 messages, 40 blank slots** |
+| 52 / 53 | `decPreset` / `incPreset` | previous / next system preset | no — they LOAD A PRESET; `probe_partial_dump.py preset` asks, under an opt-in flag |
 | 88 / 89 | `numDecMat` / `numIncMat` | decrement / increment the numeric matrix point (9.70) | no — but `haken.nudge_cell` builds it |
 
 ### THERE IS A PARTIAL DUMP. Measured 2026-08-02, firmware 10.52
@@ -714,8 +719,8 @@ used to say the ambiguity was "unresolved, and recorded rather than reconciled"
 — that CC 9 is `pressure_glide` in the parameter table while *pressure glide* is
 also in the Tier C list below as a mainboard feature, and that both statements
 stood because both were measured. **Resolved 2026-08-02, twice over and from two
-directions.** The vendor's shipped header calls CC 9 `ccMonoSwitch` — "mono
-footswitch, enable mono interval" — and across 529 factory presets it is set by
+directions.** The vendor's shipped header calls CC 9 `ccMonoSwitch` — a mono
+footswitch that enables the mono interval — and across 529 factory presets it is set by
 133 and takes only two values in 129 of them, 127 and 1. An *amount* of glide
 would be continuous; that is a switch. 126 of the 133 also carry poke 48
 `idMonoInt` at a musical interval. What survives from the old paragraph is the
@@ -796,15 +801,15 @@ the macro's own CC, which supplies the high seven:
 value14 = (msb << 7) | lsb
 ```
 
-The header's worked example pins the arithmetic exactly — `(4) ch1 cc86 108, ch1 cc14 57 ==>
-iii = 0.45446 = 0x1CEC/0x3F80`, and `(57 << 7) | 108 == 0x1CEC`, which is what
-`haken.set_macro` computes. The design reason is in the header too: *"Avoids Midi 14' glitch
-because cc86 and cc97 values not applied until subsequent macro cc arrives."* The fraction is
+The header's worked example pins the arithmetic exactly — cc86 108 then cc14 57 gives iii as
+0x1CEC over 0x3F80, and `(57 << 7) | 108 == 0x1CEC`, which is what
+`haken.set_macro` computes. The design reason is in the header too: the prefix is held until
+the macro cc arrives, so a 14-bit value never glitches half-updated. The fraction is
 **held, not applied**, so a macro never passes through an intermediate value on its way to the
 one you meant.
 
-**A missing prefix is not an error — it means zero.** *"If there is no preceding cc86
-ccFracIM48 (low 7') then low 7' are zero."* So anything that ignores the prefix entirely still
+**A missing prefix is not an error — it means zero.** The header states that a macro cc
+with no cc86 before it has a low seven bits of zero. So anything that ignores the prefix entirely still
 reads an ordinary 7-bit write and never notices there was more on the wire, which is exactly
 how this went unremarked here for the life of the project.
 
@@ -1401,8 +1406,9 @@ half of finding the instrument and then holds it until the cable is pulled.
 identification.** `HakenMidi.h`:901-908:
 
 ```
-cc_txUsg_rxDis = 114    Tx: Processing usage; Rx: Utility sensor-display mode
-                        Tx: 32*dsp# + 4%units (0-25)                9.08
+cc_txUsg_rxDis = 114    transmitted: the processing usage, thirty-two times the DSP
+                        number plus the load in 4% units (0-25); received: the
+                        utility sensor-display mode                     9.08
 ```
 
 Transmitted BY the DSP on channel 16 it is processing usage; **received by it,

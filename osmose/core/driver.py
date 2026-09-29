@@ -405,8 +405,8 @@ class Driver:
     def enable_change_reports(self) -> bool:
         """Ask the device to announce its own changes.
 
-        `ConfigToMidi` (stream 20, id 59) is documented as "true = output config
-        to Midi whenever it changes", and it does exactly that: change the
+        `ConfigToMidi` (stream 20, id 59) is the header's flag for emitting the
+        configuration whenever it changes, and it does exactly that: change the
         preset on the front panel and a full dump arrives unasked, terminated by
         bank-select + program-change reporting which preset loaded. This is what
         makes the surface able to follow the hardware; without it the Osmose is

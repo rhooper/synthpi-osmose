@@ -12,6 +12,70 @@ been built, and it does not describe open work.
 
 ---
 
+## 2026-09-29 — HakenMidi.h leaves the distribution: obtained per install, derived by script
+
+### What changed
+
+`HakenMidi.h` — Haken Audio's copyrighted protocol header, no licence grant —
+is no longer in the tree in any form. Until now the tree carried a generated
+module of its id names and value words (`osmose/wire/matrix_names.py`, 359
+lines), the enums typed out by hand in `osmose/wire/haken.py`, and its
+sentences quoted in help text, scripts, tests and fifteen documents. Now
+whoever installs the project obtains the 10.52 header themselves
+(`INSTALL.md` § 1a: the Haken Editor download or pachde-CHEM's boneyard
+copy, both pinned by sha256), `scripts/gen_haken_header.py` derives one
+gitignored data file from it (`~/.osmose/haken-header.json` by default),
+and `osmose/wire/haken_header.py` reads that at start. `haken.py`'s 185
+enum members read `_H.value("ccStream")`-style through it; `matrix_names.py`
+is thirty lines of the project's own decisions over the loader's
+vocabularies; `patch_points.py`, `config_fields.py` and `matrix_view.py`
+read their numbers and the header's glosses through it too. Without the
+file the app, every script and pytest print the obtaining instructions and
+exit 3 — one message, no traceback. The owner chose the scope (everything,
+prose included) and the behaviour (refuse to start).
+
+### What was measured
+
+- **Two 10.52 copies, one canonical text.** The editor's copy is Windows-1252
+  with CRLF; pachde-CHEM's boneyard copy is UTF-8, LF, with its two curly
+  quotes lost to U+FFFD upstream. Decoded, transliterated and LF-ended they
+  are the same 1,701 lines — canonical sha256 `5c97aa465dc5…` — so the pin is
+  on that text and the raw hash is provenance. pachde-CHEM's `src/em/` copy
+  is 10.7x and fails the pin; the protocol doc had linked it as the primary
+  source.
+- **The old generator lost a vocabulary.** Its matrix VALUE harvest ran
+  past `s_Kinet_Poke`; `s_Conv_Poke`'s `id_c_dat3 = 7` merged into matrix
+  id 7 (`idSwTogInst`) and the density check threw the real
+  `octPedSw`/`octPedTog`/`octPedInst` block away. The tables are otherwise
+  byte-identical to the committed module's; the fixtures that draw a value
+  for id 7 changed by one value each; both tables are pinned by hash.
+- **The gate.** `test_no_header_wording_is_in_the_tree` normalises every
+  comment of the loaded header (1,073 phrases of 24+ characters) and
+  searches every tracked file: 171 hits in 42 files the day it was written,
+  zero after the sweep. No allow-list.
+- **The wheel.** A `.py` cannot be kept out of a setuptools wheel; a data
+  file can, and `test_packaging.py` asserts the JSON's absence rather than
+  trusting `package-data`.
+- **The Pi** gets the derived file by rsync — `deploy.sh` stages it before
+  the transfer, checks it against the header, aborts with nothing to stage,
+  and no longer carries `ref/` (183 MB, header included) to the appliance.
+  `install.sh` checks the tables; `session.sh` backs off a minute on exit 3.
+- **CI** fetches the boneyard copy at the pinned commit, checks its sha256,
+  and derives before `pip install`; the generator is stdlib-only.
+- **`ascii_vendor.py --check`** had said STALE for every current copy since
+  2026-08-02: it compared `read_text()` — universal newlines — against text
+  that kept the vendor's CRLF. It compares bytes now.
+
+### What did not change
+
+The header's identifiers and numbers are still used as protocol facts, by
+name, throughout `osmose/wire/` and `osmose/core/` — and in `osmose.yaml`,
+the fixture generator and the docs' line citations, which is why deriving
+`haken.py`'s numbers was a choice about that one file's provenance rather
+than about what the tree states. Whether the arrangement suffices for a
+public release stays Haken Audio's or an IP lawyer's call (`CLAUDE.md`
+§ Status; the repository is still private on the owner's word).
+
 ## 2026-08-10 — the CONFIG editor's write gate opens; a licensing correction
 
 ### The gate opens on a cited real run
@@ -1396,8 +1460,8 @@ this project has made was made BLIND, and anything resting on them says so.
 **The panel draws it**: the GRID view (`MATRIX` on the panel, `points` in the
 code), a navigator across all 61 columns with the window marked on it, source
 rows against 12 destination columns at 28px a cell, and a band spelling out
-whatever is selected — `Direct1 → OscFilF1`, `1st Direct Row → 1st
-Oscillator/Filter Frequency`, `X (pitch)`, `row 13 · col 13`, open or muted.
+whatever is selected — `Direct1 → OscFilF1`, then the row's and the column's
+own descriptions, `X (pitch)`, `row 13 · col 13`, open or muted.
 **Every row and column says what it IS, in Haken's own words**, transcribed
 from the `ccRow`/`ccCol` blocks; the three banks stop where the header stops.
 **And the grid SCROLLS**, so no source row is dropped — it dropped the
@@ -1456,8 +1520,8 @@ deferral queue rather than by timing it**.
 ### CC 9 is `ccMonoSwitch`
 
 The Playing page had drawn it as `pressure_glide` for the whole life of this
-project. The vendor's shipped header says "mono footswitch, enable mono
-interval"; 529 factory presets say the same from the other direction — CC 9
+project. The vendor's shipped header names it a mono footswitch that enables
+the mono interval; 529 factory presets say the same from the other direction — CC 9
 is set by 133 of them and takes two values in 129, which is a switch and not
 an amount, and 126 of the 133 also set poke 48 `idMonoInt` to a musical
 interval. **The wrong name survived because it named something REAL.**

@@ -265,8 +265,10 @@ def test_the_help_documents_the_MACROS_and_the_FORMULA_FIELDS(surface):
         "the 46/88 collision story is not in the help")
     assert any("THE FORMULA FIELDS" in t for t in texts), (
         "the formula fields are not documented")
-    assert any("must precede idHeightW" in t for t in texts), (
-        "the header's own W-shape precedence rule is not transcribed")
+    from osmose.wire import haken_header
+    precedence = haken_header.note("idSgW")
+    assert precedence and any(precedence in t for t in texts), (
+        "the header's own W-shape line, read from the derived copy, is not on screen")
     matrix.cancelHelp()
     surface.assert_quiet()
 

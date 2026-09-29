@@ -145,6 +145,15 @@ echo "using $PY -m $MODULE $*" >&2
 
 while true; do
     "$PY" -m "$MODULE" "$@"
-    echo "surface exited ($?) — restarting" >&2
-    sleep 2
+    status=$?
+    echo "surface exited ($status) — restarting" >&2
+    # Exit 3 is "no derived Haken header tables" (osmose/wire/haken_header.py,
+    # INSTALL.md § The header): nothing a restart fixes, and the instructions
+    # it just printed would repeat thirty times a minute in .xsession-errors.
+    # Wait a minute instead; a deploy that stages them still lands.
+    if [ "$status" -eq 3 ]; then
+        sleep 60
+    else
+        sleep 2
+    fi
 done

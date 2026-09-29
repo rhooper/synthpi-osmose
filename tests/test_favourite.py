@@ -384,7 +384,7 @@ def test_volunteered_traffic_is_reported_whatever_the_diff_said(probe):
 def test_ccEdState_IS_A_LIVE_STATE_CHANNEL_AND_NOT_A_CONSTANT_PING(probe):
     """ch16 CC 111, which this project's notes call the unidentified heartbeat.
 
-    The vendor header calls it `ccEdState` — "Continuum state info (to Editor)"
+    The vendor header calls it `ccEdState` — state information for the editor
     — and its low four bits an LED colour. Measured off the corpus, it is not a
     ping: it carries 1 (`ledBlue`) throughout and exactly one 6 (`ledYellow`,
     "download, etc") inside every burst that contains a PRESET LOAD, and none

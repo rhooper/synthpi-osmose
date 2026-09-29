@@ -437,25 +437,25 @@ const el = (tag, attrs) => {
   return n;
 };
 
-// ── real data, transcribed ──────────────────────────────────────────────
+// ── the real rows and columns; the captions are this sketch's own ──────
 const SRC = [
-  {name:"Noise",     note:"noise samples source row"},
-  {name:"OscFil1",   note:"1st oscillator/filter's output row"},
-  {name:"OscFil2",   note:"2nd oscillator/filter's output row"},
-  {name:"OscFil3",   note:"3rd oscillator/filter's output row"},
-  {name:"OscFil4",   note:"4th oscillator/filter's output row"},
-  {name:"OscFil5",   note:"5th oscillator/filter's output row"},
-  {name:"BankA",     note:"Bank A output row"},
-  {name:"BankB",     note:"Bank B output row"},
-  {name:"BankC",     note:"Bank C output row"},
-  {name:"AudioL",    note:"external audio input signal L"},
-  {name:"AudioR",    note:"external audio input signal R"},
-  {name:"SubL",      note:"submix audio L"},
-  {name:"SubR",      note:"submix audio R"},
-  {name:"Direct1",   note:"1st Direct Row"},
-  {name:"Direct2",   note:"2nd Direct Row"},
-  {name:"NegDirect", note:"Negative Direct Row"},
-  {name:"Multiply",  note:"Multiply Row"},
+  {name:"Noise",     note:"the noise source"},
+  {name:"OscFil1",   note:"oscillator/filter 1's output"},
+  {name:"OscFil2",   note:"oscillator/filter 2's output"},
+  {name:"OscFil3",   note:"oscillator/filter 3's output"},
+  {name:"OscFil4",   note:"oscillator/filter 4's output"},
+  {name:"OscFil5",   note:"oscillator/filter 5's output"},
+  {name:"BankA",     note:"bank A's output"},
+  {name:"BankB",     note:"bank B's output"},
+  {name:"BankC",     note:"bank C's output"},
+  {name:"AudioL",    note:"external audio in, left"},
+  {name:"AudioR",    note:"external audio in, right"},
+  {name:"SubL",      note:"the submix, left"},
+  {name:"SubR",      note:"the submix, right"},
+  {name:"Direct1",   note:"direct row 1"},
+  {name:"Direct2",   note:"direct row 2"},
+  {name:"NegDirect", note:"the negative direct row"},
+  {name:"Multiply",  note:"the multiply row"},
 ];
 const DEST = [
   {name:"Master"}, {name:"Convolution 1"}, {name:"Convolution 2"}, {name:"Recirculator"},
@@ -466,16 +466,16 @@ const DEST = [
   {name:"Shape Gen 4"}, {name:"Shape Gen 5"},
 ];
 const PORT_NOTE = {
-  "Osc/Filter 2.In":"2nd Oscillator/Filter Input", "Osc/Filter 2.F":"2nd Oscillator/Filter Frequency",
-  "Osc/Filter 2.B":"2nd Oscillator/Filter Bandwidth",
-  "Osc/Filter 1.F":"1st Oscillator/Filter Frequency", "Osc/Filter 1.B":"1st Oscillator/Filter Bandwidth",
-  "Osc/Filter 3.F":"3rd Oscillator/Filter Frequency", "Osc/Filter 3.B":"3rd Oscillator/Filter Bandwidth",
-  "Osc/Filter 4.In":"4th Oscillator/Filter Input", "Osc/Filter 4.F":"4th Oscillator/Filter Frequency",
-  "Master.SL":"Master Section left input", "Master.SR":"Master Section right input",
-  "Bank C.1":"Bank C first column — idBankC selects the bank's function",
-  "Shape Gen 1.F":"1st Shape Generator Frequency", "Shape Gen 1.T":"1st Shape Generator Trigger",
-  "Shape Gen 2.F":"2nd Shape Generator Frequency", "Shape Gen 2.T":"2nd Shape Generator Trigger",
-  "Shape Gen 3.F":"3rd Shape Generator Frequency", "Shape Gen 3.T":"3rd Shape Generator Trigger",
+  "Osc/Filter 2.In":"oscillator/filter 2, input", "Osc/Filter 2.F":"oscillator/filter 2, frequency",
+  "Osc/Filter 2.B":"oscillator/filter 2, bandwidth",
+  "Osc/Filter 1.F":"oscillator/filter 1, frequency", "Osc/Filter 1.B":"oscillator/filter 1, bandwidth",
+  "Osc/Filter 3.F":"oscillator/filter 3, frequency", "Osc/Filter 3.B":"oscillator/filter 3, bandwidth",
+  "Osc/Filter 4.In":"oscillator/filter 4, input", "Osc/Filter 4.F":"oscillator/filter 4, frequency",
+  "Master.SL":"master section, left in", "Master.SR":"master section, right in",
+  "Bank C.1":"bank C, first column (idBankC selects its function)",
+  "Shape Gen 1.F":"shape generator 1, frequency", "Shape Gen 1.T":"shape generator 1, trigger",
+  "Shape Gen 2.F":"shape generator 2, frequency", "Shape Gen 2.T":"shape generator 2, trigger",
+  "Shape Gen 3.F":"shape generator 3, frequency", "Shape Gen 3.T":"shape generator 3, trigger",
 };
 // {row, mod, port, kind: 'formula'|'const'|'axis', v}
 const CELLS = [

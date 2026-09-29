@@ -78,10 +78,10 @@ surface area.
 `HakenMidi.h`:718-732 and the shipped header's `ccVersHi`/`ccVersLo`:
 
 ```
-ccVersHi = 102,   // firmware version top 7 bits (tx only, precedes ccVersLo)
-ccVersLo = 103,   // firmware version low 7 bits
-ccCVCHigh = 104,  // 5/hardw,2/cvcSerialMsb
-    hw_Mini=5, hw_o49=6,   // hardw field: ContinuuMini and Osmose
+ccVersHi  = 102   the firmware version's top 7 bits (transmit only; precedes ccVersLo)
+ccVersLo  = 103   ...its low 7 bits
+ccCVCHigh = 104   5 bits of hardware type, 2 bits of the CVC serial's MSB
+    hw_Mini = 5, hw_o49 = 6    the ContinuuMini and the Osmose, in the hardware field
 ```
 
 Run against **captures already committed to this repository**, with no hardware
@@ -128,7 +128,7 @@ unprompted `ch16 CC 111 = 1` every ten seconds and says, explicitly: *"What woul
 settle it: find 111 in `HakenMidi.h`."* Found — `HakenMidi.h`:876:
 
 ```
-ccEdState = 111,     // Continuum state info (to Editor)
+ccEdState = 111      the instrument's state, sent to the editor
     sLedBits = 0x0f,     ledOff=0, ledBlue=1, ledRed=2, ...
     sAesBits = 0x70,     aesInputNone=0, aesInput44p1=2, ...
 ```
@@ -151,8 +151,9 @@ hypothesis, not a signal."*
 `HakenMidi.h`:900:
 
 ```
-cc_txUsg_rxDis = 114,  // Tx: Processing usage; Rx: Utility sensor-display mode
-                       // Tx: 32*dsp# + 4%units (0-25)
+cc_txUsg_rxDis = 114   transmitted: the processing usage, thirty-two times the DSP
+                       number plus the load in 4% units (0-25); received: the
+                       utility sensor-display mode
 ```
 
 **It is a signal, and it is already in our captures.** Decoded across the corpus:
@@ -212,7 +213,7 @@ for next block"*), because a CEE has three DSPs.
 
 **`ccEditor` (116) and `ccEditorReply` (118) appear in neither file, and neither
 does `ccTask` (109).** The actual editor handshake is the CC 116 → CC 118 pair
-(`HakenMidi.h`:404-411, *"Continuum input: Continuum Editor is out there"*), and
+(`HakenMidi.h`:404-411, the editor announcing itself to the instrument), and
 it is nowhere near these files.
 
 **Therefore: nothing here explains why the Osmose does not answer the editor
@@ -235,7 +236,7 @@ costs the entire configuration."*
 `HakenMidi.h`:760:
 
 ```
-contTxtToMidi = 22,   // rx: preset's control text to Midi        10.36
+contTxtToMidi = 22    the preset's control text to MIDI            10.36
 ```
 
 and `anlysToMidi = 50` alongside it. **`ch16 CC 109 = 22` asks for the control
@@ -337,7 +338,7 @@ project does not have:
 > flash**"
 
 — and the same line for 57 and 58. `CC109 = 8` is `curGloToFlash`,
-*"rx: write global/calib/Map/current to flash"* (`HakenMidi.h`:747).
+the write of globals, calibration, Map and current preset to flash (`HakenMidi.h`:747).
 
 `probe_preserve.py` sets the flags and verifies them **across a recall**, which is
 the right test for the documented failure and answers a narrower question than
@@ -357,8 +358,10 @@ that survives a power cycle.*
 
 The single most valuable file in the territory, and the good news is that **this
 project was already using it.** Running `scripts/gen_matrix_names.py`
-against the shipped copy regenerates `osmose/wire/matrix_names.py`
-**byte-identical** except for the source-filename comment.
+(retired 2026-09-29 for `scripts/gen_haken_header.py`, which derives from
+the reader's own copy) against the shipped copy regenerated
+`osmose/wire/matrix_names.py` **byte-identical** except for the
+source-filename comment.
 
 So: the 177-id matrix and formula vocabulary this project reads a config dump
 with is **confirmed against the vendor's shipped header**, not merely against a

@@ -120,11 +120,11 @@ GROUPS_UNDER_TEST = ("OSCILLATORS & FILTERS", "ROWS, SHAPES & TIME")
 
 #: The flag ids among the 24 — `matrix_view._FLAGS`' own members, restated
 #: here because that set is module-private and covers ids outside this probe.
-#: idFilEx1..5 ("true to enable audio-rate coef update", HakenMidi.h:1386)
-#: and idAliasDelay ("true to disable nyquist filtering on delay", :1433).
+#: idFilEx1..5 (the audio-rate coefficient update, HakenMidi.h:1386) and
+#: idAliasDelay (the delay's nyquist filter, :1433).
 FLAG_IDS = frozenset({82, 83, 84, 85, 86, 108})
 
-#: `idTimeSel` — "select time delay  50 ms * 2^n" (HakenMidi.h:1466). The
+#: `idTimeSel` — the delay time, 50 ms times a power of two (HakenMidi.h:1466). The
 #: header names the FORMULA and never the range, so the only honest bound is
 #: the wire's own 7 bits; the alternate stays within one step of the current
 #: value so the restore is never far away.

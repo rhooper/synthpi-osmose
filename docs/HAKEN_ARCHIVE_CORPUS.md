@@ -481,8 +481,8 @@ reported it as taking "61 and 64..69" — read as more 7.x-era numbering, and
 recorded in CLAUDE.md as a live hazard: *"if this instrument ever reported one
 the FX page would have bracketed Short Reverb and dropped every dial off the
 row"*. It is the documented 0..6 with a flag bit above it. `HakenMidi.h`:1338
-gives **`R_mask = 0x7`** with the comment *"this must be > R_lastone, for
-switch optimization"* — the firmware masks it the same way. Measured:
+gives **`R_mask = 0x7`**, placed above the last type for the firmware's
+switch — so the firmware masks it the same way. Measured:
 `alenvers` 65 → the device's `idReciType` 1, `ambiant analog 1` 67 → 3. What
 bit 6 IS remains unknown (261 of 325 archives set it) and it is reported rather
 than read.

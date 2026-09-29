@@ -71,8 +71,8 @@ with the operation being, per the message boxes feeding inlet 0:
 
 | op | box | gesture | header |
 |---:|---|---|---|
-| 116 | obj-44 | mouse **down** | `matBegPos` — *"rx: user mousedown at ccRow,ccCol"* |
-| 127 | obj-36 | mouse **up** | `matSelPos` — *"rx: user mouseup in matrix, select it; if matBegPos elsewhere and valid, drag value to here"* |
+| 116 | obj-44 | mouse **down** | `matBegPos` — the mouse went down at ccRow,ccCol |
+| 127 | obj-36 | mouse **up** | `matSelPos` — the mouse came up: select the cell, or drag the value to it when a valid matBegPos stands elsewhere |
 | 115 | obj-63 | **Alt**-click (obj-54 `modifiers` → obj-64 `sel 1`) | `matSelPosAlt` |
 
 **So drag-to-move and Alt-drag-to-copy are implemented in the DSP, not in the
@@ -108,8 +108,8 @@ out1 -> obj-32  % 100   -> obj-7 `sel 0`    ch16 cc42 (ccMatDecLo) = value % 100
 out0 -> 49              -> append 44 16     ch16 cc44 (ccMatVal)   = 49 (matDec)
 ```
 
-`sel 0` is what omits `ccMatDecLo`, exactly as the header says (*"omit if value
-0; precedes ccMatVal, follows ccMatDecHi"*). **Order is Hi, then Lo, then the
+`sel 0` is what omits `ccMatDecLo`, exactly as the header says (omitted when
+zero; it precedes ccMatVal and follows ccMatDecHi). **Order is Hi, then Lo, then the
 commit** — and that is the order the device transmits in too:
 `tests/fixtures/config-dump-fat-model-d.json` (off the tree since 2026-09-28 — the private osmose-data repository's fixtures/, and git history) carries `(41,14) (43,40) (44,49)`
 and contains **no cc42 at all**, because every one of its fractions is a round
@@ -183,7 +183,7 @@ keycode for left/right arrow"*) and adds auto-repeat — `del 200` then
 Point — Right Arrow / Left Arrow"*, so **left is 88 `numDecMat` and right is 89
 `numIncMat`**.
 
-Header 10.52: `numDecMat = 88, // rx: decrement numeric matrix point 9.70` and
+Header 10.52: `numDecMat = 88` steps a numeric matrix point down (dated 9.70) and
 `numIncMat = 89`. **One message, no address, smallest possible change, and it
 operates on the confirmed selection.** If a probe is ever run, this is a gentler
 first experiment than `set_cell` — and note the auto-repeat means the editor
@@ -220,7 +220,7 @@ Three things say it does:
    loader, with no `ccMatOp` anywhere near it.
 
 And one thing counsels care: **do not send `matSelPos` casually.** Its header
-line is *"if matBegPos elsewhere and valid, drag value to here"*. A stray
+line makes a select a drag of the value whenever a valid matBegPos stands elsewhere. A stray
 `matBegPos` left over from an earlier message would turn a selection into a
 **move**. If `probe_matrix_write.py` ever uses the selection handshake, it must
 send `matSelPos` with no preceding `matBegPos` in the same session, or it can
@@ -344,7 +344,7 @@ code where the editor uses them.
 ### 3.1 **`contTxtToMidi` — ccTask 22 — "preset's control text to Midi"** [?]
 
 ```
-ccTask value 22:  contTxtToMidi = 22,  // rx: preset's control text to Midi   10.36
+ccTask value 22:  contTxtToMidi = 22 — the preset's control text to MIDI (10.36)
 ```
 
 **`docs/OSMOSE_MIDI_PROTOCOL.md` and `CLAUDE.md` both state flatly that "there
@@ -363,8 +363,8 @@ preset NAME, and it is not terminated by a program change, so `Dump.complete`
 is False for a good reply. `scripts/probe_partial_dump.py text`.
 
 Also newly visible in the same list and not in ours: `anlysToMidi` (50,
-*"rx: request analysis names (subset of userToMidi)"*, dated 10.43) and
-`decPreset` (52) / `incPreset` (53), *"rx: go to prev/next sysPreset"* — which
+a request for the analysis names, a subset of userToMidi's, dated 10.43) and
+`decPreset` (52) / `incPreset` (53), previous and next system preset — which
 would be a preset change costing one message instead of a bank-select plus a
 program change, if the Osmose's mainboard honours them. **[?]** for the same
 reason everything preset-related is: Osmose presets moved to the mainboard at
@@ -373,8 +373,8 @@ firmware 2.0.
 ### 3.2 **`ccMacrUses` — CC 36 on ch16 — the editor really uses it** [EM]
 
 `HE Controller Macro.maxpat` obj-47: `sprintf %s %d 36 16` → `s ctlout`, fired
-when a macro is clicked (obj-60 `t b 1`). Header: *"request list of formulas
-using specified macro (via s_MacrUses)"*, answered on stream 18.
+when a macro is clicked (obj-60 `t b 1`). Header: a request for the list of formulas
+using the given macro, answered on stream 18.
 
 `docs/WHAT_IS_ADJUSTABLE.md` §6.2 lists this as *"never been tried"* and *"the
 cheapest unexplored thing in the protocol"*. Now known: **the editor sends it
@@ -456,8 +456,8 @@ with a literal channel of 16.
 The header 10.52 documents the *mechanism* and not the *convention*:
 
 ```
-ccStat1 = ccStat+ch1,  // NB: Continuum echoes absolute ch1 for relative rx'ed on ch2
-ccStat2 = ccStat+ch2,  // rx only: relative position, echo absolute on ch1      8.67
+ccStat1 = ccStat+ch1   the Continuum echoes, absolute on ch1, what it received relative on ch2
+ccStat2 = ccStat+ch2   receive only: a relative position, echoed absolute on ch1      8.67
 ```
 
 and there is **no statement anywhere in the header about what delta means "no

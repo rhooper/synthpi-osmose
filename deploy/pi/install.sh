@@ -667,6 +667,10 @@ if ! $DRY_RUN; then
     check "Qt binding"       "cd $APP_DIR && $PY -c 'import PySide6.QtQuick'"
     check "Qt version"       "cd $APP_DIR && $PY -c 'from PySide6.QtCore import qVersion; print(qVersion())'"
     check "parameter map"    "cd $APP_DIR && $PY -c 'from osmose.params import loader; loader.load()'"
+    # The DERIVED HakenMidi.h tables, which deploy.sh stages into the tree and
+    # without which the app exits 3 with instructions nobody on the panel can
+    # read. INSTALL.md § The header.
+    check "haken header tables" "cd $APP_DIR && $PY -c 'from osmose.wire import haken_header; haken_header.load()'"
     # THE FLOOR, AND THE ONE MODULE THAT PROVES IT: presets.py is where the
     # unquoted forward reference lives, so importing it is the whole question.
     check "python >= 3.14"   "$PY -c 'import sys; sys.exit(sys.version_info < (3, 14))'"

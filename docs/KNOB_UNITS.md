@@ -145,8 +145,8 @@ from the day the display mechanism existed, on the note:
 > the manual gives the range as 120 Hz - 15 kHz; frequency is perceived
 > logarithmically, so the readout interpolates that way.
 
-The first half is sourced — `HakenMidi.h`:504 is
-`ccEqFreq = 84, // Eq Frequency 0..127 = 120Hz..15kHz` — and it gives the
+The first half is sourced — `HakenMidi.h`:504 glosses
+`ccEqFreq = 84` with its two endpoints, 120 Hz and 15 kHz — and it gives the
 **endpoints and nothing else**. The second half was a guess, labelled honestly
 as one, and wrong.
 
@@ -253,10 +253,10 @@ Everything about this one is now known, and none of it fits a scalar readout.
 **The formula is doubly attested.** `HakenMidi.h`:1231-1236:
 
 ```
-idBendRange  = 40,   // bend range
-  defBendRange = 96, // default bend range is max; good for surface display
-  maxBendRange = 96, // max bend always used internally independent of ccBendRange
-                     // values > 96 select MPE+ ch1's bend range         8.60
+idBendRange  = 40    the bend range
+  defBendRange = 96  the default is the maximum, good for the editor's surface display
+  maxBendRange = 96  the maximum is always used internally, whatever the bend-range value;
+                     values above 96 select MPE+ ch1's bend range           8.60
   #define  ch1Bend(b) MAX(1,(b)-maxBendRange+1)
 ```
 
@@ -428,7 +428,7 @@ Fast`, `Short Long`, `None PingPong` — which is Haken's substitute for a unit:
 a pair of words at the ends and a raw number in the middle. Not one of the six
 has a numerical style set.
 
-`HakenMidi.h`:483 does say `ccReci3 = 22, // recirc dial 3, in nn units`, and
+`HakenMidi.h`:483 does gloss `ccReci3 = 22` as recirculator dial 3 in note-number units, and
 it does not generalise: R3 is *Damping* for the reverbs and *Feedback* for
 every delay, so whatever "nn units" describes is true of one algorithm's dial
 and not of the control.

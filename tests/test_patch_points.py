@@ -354,8 +354,8 @@ def test_the_summary_counts_what_is_stated_as_well_as_what_is_wired(cells):
 def test_a_chain_joins_a_blocks_INPUT_COLUMNS_to_its_OUTPUT_ROW():
     """Derived from Haken's two name tables, and they say it in as many words.
 
-        ccCol 13  `OscFilF1`   "1st oscillator/filter's frequency"
-        ccRow  1  `OscFil1`    "1st oscillator/filter's OUTPUT row"
+        ccCol 13  `OscFilF1`   the 1st oscillator/filter's frequency input
+        ccRow  1  `OscFil1`    the 1st oscillator/filter's output
 
     All three of a block's columns land on the same row, and so do its two
     shape-generator columns, because a shape generator shapes one

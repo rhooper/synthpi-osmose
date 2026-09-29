@@ -54,6 +54,31 @@ cd "$REPO"
 python3 "$(dirname "$0")/version.py" stamp >/dev/null
 echo "==> deploying $(python3 "$(dirname "$0")/version.py")"
 
+# THE DERIVED HEADER TABLES, STAGED THE SAME WAY. The app refuses to start
+# without them (osmose/wire/haken_header.py; INSTALL.md § The header), and the
+# Pi has no HakenMidi.h of its own and never will: it gets the DERIVED file,
+# by this rsync, from wherever this machine keeps it — ~/.osmose/ by default.
+# Resolved through the loader's own search so deploy and app cannot disagree
+# about where it is; checked against the header when one is here, so a stale
+# derivation never ships; copied into the tree BEFORE the rsync, like the
+# stamp above. And an ABORT when there is nothing to stage, because `--delete`
+# below would otherwise strip the Pi's copy and leave a panel that says so.
+tables="$(python3 -m osmose.wire.haken_header 2>/dev/null | tail -1)"
+if [[ -z "$tables" || ! -f "$tables" ]]; then
+    python3 scripts/gen_haken_header.py --print-instructions >&2
+    echo "deploy.sh: no derived Haken header tables to stage — nothing deployed" >&2
+    exit 1
+fi
+if python3 -c 'import sys; from osmose.wire import haken_header as h; sys.exit(0 if h.find_header() else 1)'; then
+    python3 scripts/gen_haken_header.py --check >/dev/null || {
+        echo "deploy.sh: $tables is STALE against the header on this machine —" >&2
+        echo "           python3 scripts/gen_haken_header.py   # then deploy again" >&2
+        exit 1
+    }
+fi
+cp "$tables" osmose/wire/haken-header.json
+echo "==> staged $tables"
+
 # ── BYTECODE IS NOT PROTECTED BY BEING EXCLUDED ──────────────────────────────
 #
 # `--exclude` means "do not transfer" AND "do not delete on the receiver", so a
@@ -77,8 +102,13 @@ echo "==> deploying $(python3 "$(dirname "$0")/version.py")"
 # importable namespace package.
 ssh "${SSH_OPTS[@]}" "$HOST" "find $DEST -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null; true"
 
+# `ref` IS THE VENDOR'S OWN TREE — the Haken Editor and the header itself,
+# gitignored, 183 MB — and until 2026-09-29 every deploy carried it to the
+# appliance. The Pi reads the DERIVED tables staged above and nothing else of
+# it. An exclude does not delete what an earlier deploy already put there;
+# `rm -rf ~/osmose/ref` on the Pi, once, is the other half.
 rsync -az --delete -e "ssh ${SSH_OPTS[*]}" \
-    --exclude '.git' --exclude '.venv' --exclude '.worktrees' \
+    --exclude '.git' --exclude '.venv' --exclude '.worktrees' --exclude 'ref' \
     --exclude '__pycache__' --exclude '*.pyc' --exclude '.pytest_cache' \
     --exclude 'preset_database.json' --exclude 'preset_database.json.*' \
     --exclude '*.db' --exclude '*.db-wal' --exclude '*.db-shm' \

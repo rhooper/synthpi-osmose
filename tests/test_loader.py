@@ -616,7 +616,7 @@ def test_the_prefix_may_not_be_the_control_itself(tmp_path):
 # The owner's decision, 2026-08-03: the setting is PER-SESSION by intent, and
 # persisting one belongs to saving a user preset — which is not a capability
 # yet. So the panel SAYS the scope rather than spending `ccTask` 8, which the
-# header calls "write global/calib/Map/current to flash", takes the calibration
+# header has writing globals, calibration, map and current preset to flash, takes the calibration
 # and the tuning Map with it, and acknowledges nothing.
 ################################################################################
 

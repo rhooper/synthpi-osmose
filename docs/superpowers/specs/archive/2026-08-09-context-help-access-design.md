@@ -74,8 +74,7 @@ Two NEW content groups, both transcription and never invention:
   land on 117). This is the content the macro picker's two doors aim at.
 - **THE FORMULA FIELDS — what the editor writes** (right lane): one row
   per editable stream-19 id, the header's words transcribed from
-  `docs/EAGANMATRIX_FORMULAS.md` §3's table ("W shape generator selection,
-  must precede idHeightW"), `measured` marks from §10 stated as such
+  `docs/EAGANMATRIX_FORMULAS.md` §3's table ([header wording removed 2026-09-29 — HakenMidi.h 10.52:1022]), `measured` marks from §10 stated as such
   (`idSWMacr`/`idBlMacForm` zero-based), and honest gaps kept honest
   (`idScaleW` "the header gives the id itself no note"; `idBlend` "seven
   of its nine values have no header gloss and stay coded").

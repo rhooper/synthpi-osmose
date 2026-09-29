@@ -199,14 +199,14 @@ assert sum(len(ports) for _, ports in DESTINATION_MODULES) == COLUMNS - 1, \
 #: the same way: the word actually used in `MATRIX_ROW_NOTES` is what a row's
 #: icon may draw.
 #:
-#:   noise     "noise samples source row" — a scatter of dots.
-#:   out       "Nth oscillator/filter's OUTPUT row" — an arrow OUT, the mirror
+#:   noise     the noise source row — a scatter of dots.
+#:   out       an oscillator/filter's output row — an arrow OUT, the mirror
 #:             of a destination "in" port's arrow.
 #:   bank_X    "Bank X output row" — the owner's "distinct fills for
 #:             BankA/B/C", read here as distinct SHAPES (circle/square/
 #:             triangle): three near-identical fills are not reliably told
 #:             apart at a 14px monochrome glyph, and a shape is.
-#:   in_left/  "external audio input signal L/R" — the same arrow-in family
+#:   in_left/  the external audio input rows, L and R — the same arrow-in family
 #:   in_right  the destination Input ports wear, oriented per channel.
 #:   mix       "submix audio L/R" — "sub-MIX", the same family the two
 #:             Convolution ports wear.
