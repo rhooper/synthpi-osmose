@@ -44,6 +44,14 @@ env/
 osmose_ui/_version.txt
 osmose/_version.txt
 
+# DERIVED FROM HAKEN'S OWN HEADER, by scripts/gen_haken_header.py, from the
+# copy of HakenMidi.h the reader obtained themselves (INSTALL.md § The header).
+# It carries every enumerator and every comment of that copyrighted file, so it
+# is never committed and never in the wheel — tests/test_packaging.py asserts
+# the second and tests/test_haken_header.py the first. The default home is
+# ~/.osmose/; this in-tree path is what scripts/deploy.sh stages for the Pi.
+osmose/wire/haken-header.json
+
 # Subagent worktrees — created by the Agent tool, never part of the repo.
 .claude/worktrees/
 

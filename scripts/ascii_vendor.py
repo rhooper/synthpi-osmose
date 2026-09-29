@@ -42,6 +42,12 @@ name of fixing a search would be perfect.
 
 Created 2026-08-02, after grep silently answered "no matches" for a header that
 contained the answer.
+
+WHAT THIS IS NOT, since 2026-09-29: the way the app reads the header. That is
+`scripts/gen_haken_header.py`, which derives the protocol tables from the
+reader's own copy — canonicalised through the same TRANSLITERATE table this
+script now imports from `osmose/wire/haken_header.py`. This one still makes a
+greppable copy of every vendor text file, header included.
 """
 
 import argparse
@@ -49,21 +55,17 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+# THE ONE TABLE, since 2026-09-29: the loader that reads the DERIVED header
+# (scripts/gen_haken_header.py writes it, osmose/wire/haken_header.py reads
+# it) needs the same byte map to canonicalise a Windows-1252 copy, so it owns
+# the table and this script borrows it. Two copies would have drifted in the
+# one direction nothing checks.
+from osmose.wire.haken_header import TRANSLITERATE  # noqa: E402
+
 VENDOR = ROOT / "ref"
 DERIVED = VENDOR / "derived"
-
-#: Every non-ASCII byte we are willing to transliterate, and what it means.
-#: cp1252, which is what a Windows-authored C header carries. ANYTHING NOT IN
-#: HERE STOPS THE RUN — see the docstring.
-TRANSLITERATE = {
-    0x91: "'", 0x92: "'",          # curly single quotes
-    0x93: '"', 0x94: '"',          # curly double quotes
-    0x96: "-", 0x97: "--",         # en dash, em dash
-    0x85: "...",                   # ellipsis
-    0xA0: " ",                     # non-breaking space
-    0xB0: " deg",                  # degree sign
-    0xB5: "u",                     # micro sign
-}
 
 #: Which vendor files are worth a clean copy: HAKEN'S OWN DOCUMENTATION, and
 #: not the Max/C74 runtime the editor happens to be built on. The first run of
@@ -136,7 +138,10 @@ def main() -> int:
                 if replaced else "  pure ASCII already")
 
         if args.check:
-            current = out.is_file() and out.read_text() == text
+            # BYTES, not read_text(): the copies keep the vendor's CRLF, and
+            # read_text()'s universal newlines fold it away — so this said
+            # STALE for every current copy from 2026-08-02 to 2026-09-29.
+            current = out.is_file() and out.read_bytes() == text.encode("ascii")
             print(f"{'OK  ' if current else 'STALE'} {out.relative_to(ROOT)}\n{note}")
             stale += 0 if current else 1
             continue

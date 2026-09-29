@@ -50,6 +50,18 @@
 #                        `tests/surface.py`'s close leaking every window —
 #                        and that is the move to make if a hang comes back.
 #   PYTHONUNBUFFERED     so a killed step's log ends where the run did.
+#   Haken header         HakenMidi.h is Haken Audio's copyrighted protocol
+#                        header and is NOT in this repository (INSTALL.md
+#                        § The header): the suite refuses to run without
+#                        the tables scripts/gen_haken_header.py derives from
+#                        it. The runner fetches the 10.52 copy pachde-CHEM
+#                        keeps in its boneyard/, at a pinned commit, checks
+#                        its sha256, and derives — before pip install, since
+#                        the generator is stdlib-only. It stays under
+#                        ~/.osmose/ so the generator's own --check test can
+#                        regenerate from it. A moved file fails curl -f, a
+#                        changed one fails sha256sum, another version fails
+#                        the loader's canonical pin: all three by name.
 #
 # The first run on a new runner image is where a host Qt warning shows up as
 # an innocent-looking test failure: the assertion prints every message it
@@ -96,6 +108,15 @@ jobs:
               libdbus-1-3 nodejs libasound2-dev pkg-config
           mkdir -m 700 -p "$XDG_RUNTIME_DIR"
           node --version
+
+      - name: Haken header (obtained from pachde-CHEM, never from this repository)
+        run: |
+          mkdir -p ~/.osmose
+          curl -sSfL -o ~/.osmose/HakenMidi-10.52.h \
+            https://raw.githubusercontent.com/Paul-Dempsey/pachde-CHEM/0558c20feaaa590a302e214de2ac54c1c57e7419/boneyard/HakenMidi-10.52.h
+          echo "76bce1deb6060510dec99111ec72305e8dba0895b040547ceb00b5dac2b82ddc  $HOME/.osmose/HakenMidi-10.52.h" | sha256sum -c -
+          python scripts/gen_haken_header.py ~/.osmose/HakenMidi-10.52.h
+          python scripts/gen_haken_header.py --check
 
       - name: Install
         run: |
