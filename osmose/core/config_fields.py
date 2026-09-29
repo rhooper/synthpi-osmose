@@ -31,32 +31,35 @@
 # MEASURED (probe_formula.py F4, 2026-08-04) before Engine.write_formula
 # was built.
 #
-# WHAT EACH ID IS, sourced from HakenMidi.h (ref/derived/, lines cited):
+# WHAT EACH ID IS, read off HakenMidi.h 10.52 (`haken_header.note(...)` prints
+# the header's own line for any of them; lines cited):
 #
-#   idOscFilTyp1..5   72..76   "oscillator/filter type" — 20 named values,
-#                              in the GENERATED `matrix_names.MATRIX_VALUES`.
-#   idOscFilOpt1..5   77..81   "filterCascade/oscillatorOption/ladderVariant"
+#   idOscFilTyp1..5   72..76   the oscillator or filter type — 20 named
+#                              values, in `matrix_names.MATRIX_VALUES`.
+#   idOscFilOpt1..5   77..81   the type's option: a filter's cascade depth, an
+#                              oscillator's variant, a ladder's flavour
 #                              (:1369) — the vocabulary DEPENDS ON THE PAIRED
-#                              Typ id, which is why the generator suppresses
+#                              Typ id, which is why matrix_names suppresses
 #                              it (`MAT_VOCAB_SUPPRESS`) and why the CONFIG
 #                              band shows an honest digit. THIS table can do
 #                              what a flat one cannot: read the pair. See
 #                              `_opt_field` below.
-#   idFilEx1..5       82..86   "true to enable audio-rate coef update"
-#                              (:1386) — a flag.
-#   idSgTyp1..5      100..104  "two bits shape generator type" (:1457).
-#   idTimeSel         105      "select time delay  50 ms * 2^n" (:1466) —
-#                              the header names the FORMULA and never the
-#                              range, so the only honest bound is the wire's
-#                              own 7 bits, and the reading stays the digit.
-#   idRowTyp1/2      106/107   "matrix row type" (:1468/:1472).
-#   idAliasDelay      108      "true to disable nyquist filtering on delay"
+#   idFilEx1..5       82..86   audio-rate coefficient update, the vendor's
+#                              own nickname "extreme" (:1386) — a flag.
+#   idSgTyp1..5      100..104  the shape generator's two-bit type (:1457).
+#   idTimeSel         105      the delay time, 50 ms times a power of two
+#                              (:1466) — the header names the FORMULA and
+#                              never the range, so the only honest bound is
+#                              the wire's own 7 bits, and the reading stays
+#                              the digit.
+#   idRowTyp1/2      106/107   what the two row pairs carry (:1468/:1472).
+#   idAliasDelay      108      the delay's nyquist filter, off when true
 #                              (:1433) — a flag.
 ################################################################################
 
 from dataclasses import dataclass
 
-from ..wire import matrix_names
+from ..wire import haken_header, matrix_names
 from . import matrix_view
 
 #: ── THE GATE ──────────────────────────────────────────────────────────────
@@ -142,8 +145,8 @@ TIME_SEL = 105
 OPT_TO_TYP = {opt: opt - 5 for opt in range(77, 82)}
 
 #: `idOscFilTyp` values under which the paired Opt is the FILTER CASCADE —
-#: LP..HP1, HakenMidi.h:1373: "if oscFilTyp = LP..HP1, oscFilOpt=0, or 1..3
-#: to cascade filters". The header names the family and none of the four
+#: LP..HP1, HakenMidi.h:1373, where the option is 0 or a cascade of 1..3
+#: more filters. The header names the family and none of the four
 #: values individually, so the row is a COUNT 0..3 and the reading stays the
 #: digit — a per-value name here would be invented.
 OPT_CASCADE_TYPES = frozenset(range(5, 14))
@@ -189,10 +192,10 @@ OSC_FIL_OPT_CHOICES: dict[int, dict[int, str]] = {
 #: seven columns at 20px rows, where "Fil Ex1" is what fits) — this
 #: editor's own 3-column, 40px-row budget can afford the fuller word.
 #: "Extreme" is the vendor's OWN nickname for the audio-rate coefficient
-#: update (HakenMidi.h:1386, `idFilEx1 // true to enable audio-rate coef
-#: update for filter ("extreme")` — and the vendor editor's own comment,
-#: "extreme only for filters", confirms it is not meaningful for the
-#: non-filter oscillator types), kept rather than replaced.
+#: update (the parenthesis on `idFilEx1`'s own line, HakenMidi.h:1386 — and
+#: the vendor editor's own comment, "extreme only for filters", confirms it
+#: is not meaningful for the non-filter oscillator types), kept rather than
+#: replaced.
 FIELD_LABELS: dict[int, str] = {
     **{71 + n: f"Osc {n} Type" for n in range(1, 6)},
     **{76 + n: f"Osc {n} Option" for n in range(1, 6)},
@@ -338,44 +341,47 @@ def config_fields(matrix: dict[int, int] | None = None) -> list[dict]:
 # oscillator/shape-generator number and poke id so the topic still reads as
 # a statement about ONE control, never the family in the abstract.
 _FAMILY_NOTES: dict[str, str] = {
-    "typ": ('idOscFilTyp{n} · poke {p} — which of 20 oscillators or '
-            'filters slot {n} runs (HakenMidi.h\'s own "oscillator/filter '
-            'type"). The paired OPTION field\'s own meaning depends entirely '
-            'on this choice.'),
-    "opt": ('idOscFilOpt{n} · poke {p} — "filterCascade/'
-            'oscillatorOption/ladderVariant": a filter cascade count (1-4), '
-            'a named variant (PWM/Phase/Decay/Ladder types, the vendor '
+    "typ": ('idOscFilTyp{n} · poke {p} — {note}: which of 20 oscillators or '
+            'filters slot {n} runs. The paired OPTION field\'s own meaning '
+            'depends entirely on this choice.'),
+    "opt": ('idOscFilOpt{n} · poke {p} — {note}: a filter cascade count '
+            '(1-4), a named variant (PWM/Phase/Decay/Ladder types, the vendor '
             'editor\'s own menu words), or nothing at all — the row is '
             'omitted — for a type the header gives no option for.'),
-    "ex": ('idFilEx{n} · poke {p} — "true to enable audio-rate coef '
-           'update for filter", the vendor\'s own nickname ‘extreme’ '
-           'in the same comment. The vendor editor\'s own note: extreme only '
-           'for filters — not meaningful for a non-filter TYPE.'),
-    "sgtyp": ('idSgTyp{n} · poke {p} — how shape generator {n} '
+    "ex": ('idFilEx{n} · poke {p} — {note}. The vendor editor\'s own note: '
+           'extreme only for filters — not meaningful for a non-filter TYPE.'),
+    "sgtyp": ('idSgTyp{n} · poke {p} — {note}: how shape generator {n} '
               'cycles: continuous, single-shot, driven directly by an '
               'incoming phase, or paired as a dual generator (Na/Nb).'),
 }
 
+#: `{note}` above is the header's own line on the FIRST id of each family —
+#: the one it annotates — read from the derived copy at import, never
+#: transcribed here.
+_FAMILY_SOURCE: dict[str, str] = {
+    "typ": "idOscFilTyp1", "opt": "idOscFilOpt1", "ex": "idFilEx1", "sgtyp": "idSgTyp1"}
+
 #: The two Row ids and the two standalone ids each get their own note rather
 #: than a family template — there is only one of each.
 _SINGLE_NOTES: dict[int, str] = {
-    106: 'idRowTyp1 · poke 106 — which signal the AudioLR matrix '
+    106: 'idRowTyp1 · poke 106 — {note}: which signal the AudioLR matrix '
          'row carries: Audio L/R, Tap 1+2, or a mono mix of the two.',
-    107: 'idRowTyp2 · poke 107 — which signal the SubLR matrix row '
+    107: 'idRowTyp2 · poke 107 — {note}: which signal the SubLR matrix row '
          'carries: Submix Return L/R, Tap 3+4, Audio L/R, or a mono mix.',
-    TIME_SEL: 'idTimeSel · poke 105 — "select time delay, 50ms x '
-              '2^n" — the header names the formula and no ceiling, so '
-              'the reading stays the honest step number.',
-    108: 'idAliasDelay · poke 108 — "true to disable nyquist '
-         'filtering on delay".',
+    TIME_SEL: 'idTimeSel · poke 105 — {note} — the header names the formula '
+              'and no ceiling, so the reading stays the honest step number.',
+    108: 'idAliasDelay · poke 108 — {note}.',
 }
+_SINGLE_SOURCE: dict[int, str] = {
+    106: "idRowTyp1", 107: "idRowTyp2", TIME_SEL: "idTimeSel", 108: "idAliasDelay"}
 
 
 def _config_field_note(poke_id: int) -> str:
     """One editable id's help note — the family template for the 19 ids
     that have one, the standalone note for the 5 that do not."""
     if poke_id in _SINGLE_NOTES:
-        return _SINGLE_NOTES[poke_id]
+        return _SINGLE_NOTES[poke_id].format(
+            note=haken_header.note(_SINGLE_SOURCE[poke_id]))
     n = OSCILLATOR_OF.get(poke_id) or (poke_id - 99)   # SgTyp: 100->1 .. 104->5
     if 72 <= poke_id <= 76:
         family = "typ"
@@ -385,7 +391,8 @@ def _config_field_note(poke_id: int) -> str:
         family = "ex"
     else:
         family = "sgtyp"
-    return _FAMILY_NOTES[family].format(n=n, p=poke_id)
+    return _FAMILY_NOTES[family].format(
+        n=n, p=poke_id, note=haken_header.note(_FAMILY_SOURCE[family]))
 
 
 #: One topic per editable id — `#config-field-<pokeId>`, the numeric id

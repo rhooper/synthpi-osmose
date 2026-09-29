@@ -37,9 +37,9 @@ from .haken import (
 # ── The macro fraction prefix ─────────────────────────────────────────────────
 # Every macro the Osmose reports arrives as a PAIR: a prefix CC carrying the low
 # seven bits, immediately followed by the macro's own CC carrying the high seven
-# — `value14 = (msb << 7) | lsb`, 16384 steps rather than 128. HakenMidi.h:
-# "cc86 and cc97 values not applied until subsequent macro cc arrives", and
-# "if there is no preceding cc86 ccFracIM48 (low 7') then low 7' are zero".
+# — `value14 = (msb << 7) | lsb`, 16384 steps rather than 128. HakenMidi.h
+# holds cc86/cc97's low seven bits until the macro cc arrives, and a macro
+# cc with no prefix before it has a low seven bits of zero (10.52:429-441).
 #
 # It is not optional in practice: in the committed capture CC 86 appears exactly
 # 48 times and CC 97 exactly 42, each immediately before one of the CC numbers
@@ -368,13 +368,12 @@ def formula_macros(block: dict[int, int]) -> dict[str, int]:
 #: idHeightW"), `idHeightW` (42, "height for W"), `idNegW` (13, "true for
 #: -idHeightW; no effect until idHeightW received" — the sign, decoded
 #: 2026-08-06, see below), `idMultW`/`idMultX`/`idMultY`/`idMultZ`
-#: (41/1/2/3, "multiplier for W/X/Y/Z (order-of-magnitude:
-#: m0p001..m1000p0)"), `idShapeW` (50, "accessory for idSgW: select delay
-#: tap# or sg shape" — decoded 2026-08-06, context-dependent, see below),
-#: `idScaleW` (66, no header note beyond its own value names) and `idSWMacr`
-#: (67, "accessory for idScaleW: macro select (0..95)" — decoded 2026-08-06,
-#: see below), `idBlMacForm` (68, "accessory for idBlend: macro 0..95 or
-#: formula 0..44" — the MACRO half decoded 2026-08-06, the FORMULA half
+#: (41/1/2/3, the order-of-magnitude multipliers), `idShapeW` (50, the
+#: delay-tap-or-sg-shape accessory to idSgW — decoded 2026-08-06,
+#: context-dependent, see below), `idScaleW` (66, no header note beyond its
+#: own value names) and `idSWMacr` (67, its macro select — decoded
+#: 2026-08-06, see below), `idBlMacForm` (68, idBlend's macro-or-formula
+#: select — the MACRO half decoded 2026-08-06, the FORMULA half
 #: (idBlend == psForm) still not, see below).
 #:
 #: THREE IDS RESOLVED 2026-08-06 —

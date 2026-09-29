@@ -38,7 +38,7 @@ import re
 from dataclasses import dataclass
 from itertools import pairwise
 
-from ..wire import haken, matrix_names
+from ..wire import haken, haken_header, matrix_names
 from ..wire.dump import FORMULA_CONFIG_IDS, FORMULA_MACRO_AXES, Cell
 from . import config_fields
 from .ribbon import COLUMNS, SECTION_OF
@@ -405,24 +405,21 @@ def formula_selector(value: int) -> int:
     return value if 1 <= value <= int(haken.CellValue.FORMULA_V_PRIME) else 0
 
 
-#: `idFormOp`'s five values, as the header's own trailing comment on each —
-#: HakenMidi.h:1016-1020 (`fAdd = 0, // W+X+Y+Z`, down to `fPairAdd`).
-#: `matrix_names.FORMULA_VALUES` already carries the NAMES (generated, off the
-#: same header); this is the one further step the generator does not take —
-#: the retired `gen_matrix_names.py`'s `harvest_values()` kept only the enumerator name
-#: from a value line and drops its trailing comment, so the expression is
-#: transcribed here BY HAND, exactly as spec §3.4 asked for it to be shown
-#: (`fAdd — W+X+Y+Z`). Keyed by the NAME rather than the number so a header
-#: re-generation that renumbers `idFormOp`'s values cannot silently point an
-#: expression at the wrong one — `assert` below is what would catch it drifting
-#: the other way, a name this table does not have.
+#: `idFormOp`'s five values with the expression each computes — the
+#: header's own trailing comment on each enumerator (HakenMidi.h 10.52:
+#: 1016-1020), READ from the reader's derived copy at import rather than
+#: transcribed here; `matrix_names.FORMULA_VALUES` carries the NAMES the
+#: same way. Keyed by the name rather than the number so a header that
+#: renumbers `idFormOp`'s values cannot silently point an expression at the
+#: wrong one; the second assert is what would catch it drifting the other
+#: way, a name this table does not have. The first is what makes the
+#: expression safe to draw: five bare formulas over W, X, Y and Z, never a
+#: sentence.
 FORMULA_OPERATOR_EXPRESSIONS: dict[str, str] = {
-    "fAdd": "W+X+Y+Z",
-    "fWMul": "W*(X+Y+Z)",
-    "fZMul": "(W+X+Y)*Z",
-    "fPairMul": "(W+X)*(Y+Z)",
-    "fPairAdd": "(W*X)+(Y*Z)",
-}
+    e.name: e.note for e in haken_header.children("idFormOp")}
+assert all(re.fullmatch(r"[WXYZ()+*]+", expr)
+           for expr in FORMULA_OPERATOR_EXPRESSIONS.values()), \
+    "an idFormOp gloss is not a bare expression over W, X, Y and Z"
 assert (set(FORMULA_OPERATOR_EXPRESSIONS)
         == set(matrix_names.FORMULA_VALUES[FORMULA_CONFIG_IDS["operator"]].values())), \
     "idFormOp's names and its expressions have drifted apart"
@@ -438,17 +435,20 @@ def _pretty_expression(expression: str) -> str:
     return expression.replace("*", " × ").replace("+", " + ")
 
 
-#: The four multiplier ids share ONE vocabulary in the header
-#: (`#define FormMults .001,.01,.1,1,10,100,1000,1`, HakenMidi.h:1071) so
-#: they share one English table here. `mavail` is NOT an eighth magnitude:
-#: the header calls it "multiplier available (last one in 3-bit field)" and
-#: the define gives it the SAME multiplier as `m1p0` — "× 1 (spare)" states
-#: that plainly rather than implying a distinct value that does not exist
-#: (design §3b).
+#: The four multiplier ids share ONE vocabulary in the header (its
+#: `FormMults` define, HakenMidi.h:1071) so they share one English table
+#: here, checked against that define below. `mavail` is NOT an eighth
+#: magnitude: the header marks it as the spare last slot of a 3-bit field
+#: and the define gives it the SAME multiplier as `m1p0` — "× 1 (spare)"
+#: states that plainly rather than implying a distinct value that does not
+#: exist (design §3b).
 _MULTIPLIER_ENGLISH: dict[int, str] = {
     0: "× 0.001", 1: "× 0.01", 2: "× 0.1", 3: "× 1",
     4: "× 10", 5: "× 100", 6: "× 1000", 7: "× 1 (spare)",
 }
+_FORM_MULTS = [float(x) for x in haken_header.define("FormMults").split(",")]
+assert _FORM_MULTS == [0.001, 0.01, 0.1, 1, 10, 100, 1000, 1], \
+    "the header's FormMults and the English multiplier table disagree"
 
 #: THE ENGLISHIFIED VALUE LABELS — §3 of docs/superpowers/specs/
 #: 2026-08-09-formula-value-editor-redesign-design.md, keyed exactly like
@@ -461,10 +461,10 @@ _MULTIPLIER_ENGLISH: dict[int, str] = {
 #:
 #: IT LIVES HERE AND NOT IN `matrix_names.py`, the design's own suggested
 #: home, for the reason `FORMULA_OPERATOR_EXPRESSIONS` above already lives
-#: here: `matrix_names.py` is GENERATED wholesale ("Do not edit by hand"),
-#: and the generator's `harvest_values()` keeps only enumerator names — the
-#: glosses these labels transcribe are exactly what it drops. Same drift
-#: guards as the expressions table, asserted below.
+#: here: `matrix_names.py` is the header's NAMES read through the loader,
+#: and these labels are this project's English for what the header glosses
+#: — a different kind of thing. Same drift guards as the expressions table,
+#: asserted below.
 #:
 #: `idBlend` (39) carries ONLY `psForm`/`psMacro` — the two whose meaning is
 #: sourced from this file's own GATING logic (`psMacro` gates `blend_macro`
@@ -489,8 +489,9 @@ FORMULA_VALUE_ENGLISH: dict[int, dict[int, str]] = {
     FORMULA_CONFIG_IDS["z_multiplier"]: _MULTIPLIER_ENGLISH,
     FORMULA_CONFIG_IDS["w_multiplier"]: _MULTIPLIER_ENGLISH,
     # §3c idSgW — including "what even is SgConstant", answered: W is not
-    # generated by anything, it is pinned at 1 ("always 1", HakenMidi.h) and
-    # only does something once idMultW/idHeightW scale and sign it.
+    # generated by anything, it is pinned at 1 (the header's own gloss on
+    # wSgConstant) and only does something once idMultW/idHeightW scale and
+    # sign it.
     FORMULA_CONFIG_IDS["w_shape"]: {
         0: "Constant (fixed at 1)", 1: "Gate (on while pressed)",
         2: "Shape Generator 1", 3: "Shape Generator 2",
@@ -525,24 +526,21 @@ def _formula_config_value(config: dict[str, int], key: str) -> str:
     return matrix_names.formula_value_name(FORMULA_CONFIG_IDS[key], config[key])
 
 
-#: `idShapeW` (50)'s own "sg shape" vocabulary, 0..12 — the header's dense,
-#: UNCOLLIDED block (HakenMidi.h:1039-1052; `wLastTap`, the delay-tap bound
-#: that collides with `wPulseEnd` at value 3, belongs to the OTHER context
-#: below and is never in this table). Four more anchors are the header's own
-#: literal words (HakenMidi.h:1054-1057, "sample&hold formula A"/"...V"/
-#: "...A'"/"...V'"); the 21 values between each pair are never individually
-#: named in the header and stay digits — `idAncVal`'s own "header, partial"
-#: discipline (`docs/EAGANMATRIX_FORMULAS.md` §3), not a computed letter.
+#: `idShapeW` (50)'s own "sg shape" vocabulary — the header's block minus
+#: `wLastTap`, the delay-tap bound that collides with `wPulseEnd` at value 3
+#: and belongs to the OTHER context (HakenMidi.h:1039-1057), read from the
+#: reader's derived copy at import. Dense 0..12, then four far-apart anchors
+#: (13, 34, 35 and 56: sample-and-hold of formulas A, V, A′ and V′); the 21
+#: values between each pair are never individually named in the header and
+#: stay digits — `idAncVal`'s own "header, partial" discipline
+#: (`docs/EAGANMATRIX_FORMULAS.md` §3), not a computed letter.
 _SG_SHAPE_NAMES: dict[int, str] = {
-    0: "wRampUp", 1: "wRampDn", 2: "wPulse", 3: "wPulseEnd", 4: "wTriangle",
-    5: "wHann", 6: "wGentleUp", 7: "wSteepUp", 8: "wGentleDn", 9: "wSteepDn",
-    10: "wSquare", 11: "wSine", 12: "wSampHold",
-    13: "wSampHoldA", 34: "wSampHoldV", 35: "wSampHoldA_", 56: "wSampHoldV_",
-}
+    e.value: e.name for e in haken_header.children("idShapeW") if e.name != "wLastTap"}
+assert sorted(_SG_SHAPE_NAMES) == [*range(14), 34, 35, 56], \
+    "idShapeW's block is not the shape this file reads it as"
 
-#: ...and the same values, englishified off the header's own glosses
-#: ("ramp 0..1", "Hann (raised cosine)", "sample & hold formula A", ...) —
-#: design §3e. Beside `_SG_SHAPE_NAMES` rather than in `FORMULA_VALUE_ENGLISH`
+#: ...and the same values, englishified off the header's own per-value
+#: glosses (`haken_header.note("wHann")` prints one) — design §3e. Beside `_SG_SHAPE_NAMES` rather than in `FORMULA_VALUE_ENGLISH`
 #: below because id 50's sg-shape vocabulary is not in
 #: `matrix_names.FORMULA_VALUES` either — this file is where both halves of
 #: the id's context-dependent reading already live. Key-set equality is
@@ -1143,8 +1141,8 @@ def points(cells: dict[tuple[int, int], Cell]) -> list[Point]:
 # lands on a block's input columns comes back out as that block's output row,
 # and Haken's own two tables say so in as many words.
 #
-#     ccCol 13  `OscFilF1`   "1st oscillator/filter's frequency"
-#     ccRow  1  `OscFil1`    "1st oscillator/filter's OUTPUT row"
+#     ccCol 13  `OscFilF1`   the 1st oscillator/filter's frequency input
+#     ccRow  1  `OscFil1`    the 1st oscillator/filter's output
 #
 # So `Direct1 -> OscFilF1` and `OscFil1 -> SL` are two halves of one signal
 # chain, and until this existed nothing anywhere drew the join. Deriving it
@@ -1643,61 +1641,47 @@ MACRO_HELP: tuple[dict, ...] = (
 )
 
 
-#: THE FORMULA FIELDS — one row per editable stream-19 id, in the header's
-#: own words (`docs/EAGANMATRIX_FORMULAS.md` §3's table is the transcription
-#: source; `measured` marks are §10's). Keyed by `_FORMULA_FIELD_ROWS`' own
-#: keys so `#formula-field-<key>` — the formula editor's "?" chip — can
-#: never name a field this table forgot: the assert below is the drift
-#: guard, and it fails at import, not in a delegate.
-_FORMULA_FIELD_HELP_NOTES: dict[str, str] = {
-    "operator":
-        "idFormOp · poke 38 — \"formula's operator\": which expression "
-        "joins W, X, Y and Z (fAdd is W+X+Y+Z).",
-    "w_shape":
-        "idSgW · poke 40 — \"W shape generator selection, must precede "
-        "idHeightW.\" Constant, gate, sg 1-5, delay tap or row RMS.",
-    "w_shape_accessory":
-        "idShapeW · poke 50 — \"accessory for idSgW: select delay tap# or "
-        "sg shape.\" Which half applies depends on W SHAPE beside it.",
-    "w_height":
-        "idHeightW · poke 42 — \"height for W, with idNegW -1.00..1.27 in "
-        "0.01 steps.\" The one continuous magnitude on these pages.",
-    "w_negative":
-        "idNegW · poke 13 — \"true for -idHeightW; no effect until "
-        "idHeightW received.\" The sign W HEIGHT's magnitude wears.",
-    "w_multiplier":
-        "idMultW · poke 41 — \"multiplier for W (order-of-magnitude: "
-        "m0p001..m1000p0).\"",
-    "w_scale":
-        "idScaleW · poke 66 — the header names its values (wNone, wMacro, "
-        "wDivFings...) and gives the id itself no note.",
-    "w_scale_macro":
-        "idSWMacr · poke 67 — \"accessory for idScaleW: macro select "
-        "(0..95).\" Zero-based: raw N names idXMacr's N+1. Measured.",
-    "x_macro":
-        "idXMacr · poke 27 — \"macro assignment for X component of formula "
-        "(0 none, or 1..96).\" See THE MACROS, opposite.",
-    "x_multiplier":
-        "idMultX · poke 1 — \"multiplier for X\", the same order-of-"
-        "magnitude vocabulary as W's.",
-    "y_macro":
-        "idYMacr · poke 28 — \"macro assignment for Y component of "
-        "formula.\"",
-    "y_multiplier":
-        "idMultY · poke 2 — \"multiplier for Y\", the same vocabulary.",
-    "z_macro":
-        "idZMacr · poke 29 — \"macro assignment for Z component of "
-        "formula.\"",
-    "z_multiplier":
-        "idMultZ · poke 3 — \"multiplier for Z\", the same vocabulary.",
-    "blend":
-        "idBlend · poke 39 — \"blend control for primary/secondary formula "
-        "values.\" Seven of its nine values have no header gloss and stay "
-        "coded.",
-    "blend_macro":
-        "idBlMacForm · poke 68 — \"accessory for idBlend: macro 0..95 or "
-        "formula 0..44.\" Zero-based, like idSWMacr. Measured.",
+#: THE FORMULA FIELDS — one row per editable stream-19 id: the header's own
+#: line on the id, READ from the reader's derived copy at import, then this
+#: project's sentence. Keyed by `_FORMULA_FIELD_ROWS`' own keys so
+#: `#formula-field-<key>` — the formula editor's "?" chip — can never name a
+#: field this table forgot: the assert below is the drift guard, and it
+#: fails at import, not in a delegate. `measured` marks are §10's.
+_FORMULA_FIELD_SOURCES: dict[str, tuple[str, str]] = {
+    "operator": ("idFormOp",
+                 "Which expression joins W, X, Y and Z (fAdd is W+X+Y+Z)."),
+    "w_shape": ("idSgW", "Constant, gate, sg 1-5, delay tap or row RMS."),
+    "w_shape_accessory": ("idShapeW",
+                          "Which half applies depends on W SHAPE beside it."),
+    "w_height": ("idHeightW", "The one continuous magnitude on these pages."),
+    "w_negative": ("idNegW", "The sign W HEIGHT's magnitude wears."),
+    "w_multiplier": ("idMultW", ""),
+    "w_scale": ("idScaleW",
+                ("The header names its values (wNone, wMacro, wDivFings...) "
+                 "and gives the id itself no note.")),
+    "w_scale_macro": ("idSWMacr", "Zero-based: raw N names idXMacr's N+1. Measured."),
+    "x_macro": ("idXMacr", "See THE MACROS, opposite."),
+    "x_multiplier": ("idMultX", "The same order-of-magnitude vocabulary as W's."),
+    "y_macro": ("idYMacr", ""),
+    "y_multiplier": ("idMultY", "The same vocabulary."),
+    "z_macro": ("idZMacr", ""),
+    "z_multiplier": ("idMultZ", "The same vocabulary."),
+    "blend": ("idBlend",
+              "Seven of its nine values have no header gloss and stay coded."),
+    "blend_macro": ("idBlMacForm", "Zero-based, like idSWMacr. Measured."),
 }
+
+
+def _formula_field_note(identifier: str, sentence: str) -> str:
+    head = f"{identifier} · poke {haken_header.value(identifier)}"
+    gloss = haken_header.note(identifier)
+    text = f"{head} — {gloss}" if gloss else head
+    return f"{text}. {sentence}" if sentence else text
+
+
+_FORMULA_FIELD_HELP_NOTES: dict[str, str] = {
+    key: _formula_field_note(*source)
+    for key, source in _FORMULA_FIELD_SOURCES.items()}
 assert set(_FORMULA_FIELD_HELP_NOTES) == {f.key for f in _FORMULA_FIELD_ROWS}, \
     "the formula-field help and the editor's field table have drifted apart"
 

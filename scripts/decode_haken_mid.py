@@ -31,111 +31,34 @@ from pathlib import Path
 import mido
 
 # ---------------------------------------------------------------------------
-# Vocabularies, transcribed from HakenMidi.h (Haken Editor 1052 copy,
-# "User Guides/HakenMidi.h", (C) Lippold Haken 1999-2025).
-# Line numbers below are into that file with CRLF stripped.
+# Vocabularies, READ from the derived HakenMidi.h — the header's own SSL_*
+# lists and blocks through osmose/wire/haken_header.py (INSTALL.md § The
+# header), never transcribed here. Line numbers are into the 10.52 file.
 # ---------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from osmose.wire import haken_header
+from osmose.wire.haken import HARDWARE as HARDW
 
-# SSL_ch16, HakenMidi.h:185-211. Names in [brackets] there are aliases that the
-# DSP translates to ch1/ch2; kept here with the brackets so the distinction
-# survives into the output.
-CC16 = {
-    0: "BankH", 1: "[Mod]", 2: "[Breath]", 4: "[Foot]", 6: "[DataH]",
-    7: "[Vol]", 8: "[OctShift]", 9: "[MonoSw]", 10: "[FineTune]",
-    11: "[Express]", 12: "[i]", 13: "[ii]", 14: "[iii]", 15: "[iv]",
-    16: "[v]", 17: "[vi]", 18: "[Post]", 19: "[AudIn]",
-    20: "[Reci1]", 21: "[Reci2]", 22: "[Reci3]", 23: "[Reci4]",
-    24: "[ReciMix]", 25: "[RoundRate]", 26: "[Pre]", 27: "[Atten]",
-    28: "[RndIni]", 29: "[Jack1]", 30: "[Jack2]", 31: "[Advance]",
-    32: "BankL", 34: "FormSel", 35: "FormCopy", 36: "MacrUses", 37: "PedTyp",
-    38: "[DataL]",
-    40: "Row", 41: "Col", 42: "MatDecLo", 43: "MatDecHi", 44: "MatVal",
-    45: "MatOp", 46: "Neighbor", 47: "ModMatInd", 48: "ModMatVal",
-    51: "Grid",
-    56: "Stream", 57: "AnlysName", 59: "MiniMicro_LB",
-    67: "[HpLevel]", 68: "[LineLevel]", 69: "[Sos2]", 70: "[Actuatn]",
-    71: "PolyTrad", 72: "PolyDsp", 73: "PolyCvc", 74: "ccY",
-    75: "Test", 76: "Min1", 77: "Max1", 78: "Min2", 79: "Max2", 80: "QBias",
-    82: "LpDetect",
-    83: "[EqTilt]", 84: "[EqFrq]", 85: "[EqMix]", 86: "[FracPed]", 87: "Frac",
-    88: "[MSpL]", 89: "[MSpH]", 90: "[ThrDrv]", 91: "[AtkCut]",
-    92: "[RatMkp]", 93: "[CoThMix]", 95: "[Reci5]", 96: "[Reci6]",
-    97: "[FracPedEx]", 98: "NrpnL", 99: "NrpnH", 100: "RpnL", 101: "RpnH",
-    102: "VersHi", 103: "VersLo", 104: "CVCHi", 105: "CVCMed", 106: "CVCLo",
-    107: "Cont", 109: "Task",
-    110: "DInfo", 111: "LedAes", 112: "Store", 113: "SNBN", 114: "UsgDisp",
-    115: "LogDump", 116: "Editor", 118: "EdReply", 119: "ArcCnt",
-    120: "SoundOff",
-    122: "CRC0", 123: "CRC1", 124: "CRC2", 125: "CRC3", 126: "CRC4",
-    127: "MPE",
-}
+_H = haken_header.require()
 
-# SSL_ch1_ch2, HakenMidi.h:158-181, condensed to the names this script needs.
-CC1 = {
-    0: "BankH", 6: "DataH", 7: "Vol", 8: "OctShift", 11: "Express",
-    12: "i", 13: "ii", 14: "iii", 15: "iv", 16: "v", 17: "vi",
-    18: "Post", 19: "AudIn", 20: "Reci1", 21: "Reci2", 22: "Reci3",
-    23: "Reci4", 24: "ReciMix", 25: "RoundRate", 26: "Pre", 27: "Atten",
-    29: "Jack1", 30: "Jack2", 31: "Advance", 32: "BankL", 38: "DataL",
-    64: "Sus", 65: "Stretch", 66: "Sos", 69: "Sos2", 74: "ccY",
-    82: "LpDetect", 83: "EqTilt", 84: "EqFrq", 85: "EqMix",
-    86: "FracPed", 87: "Frac", 88: "MSpL", 89: "MSpH",
-    90: "ThrDrv", 91: "AtkCut", 92: "RatMkp", 93: "CoThMix",
-    95: "Reci5", 96: "Reci6", 97: "FracPedEx", 120: "SoundOff", 127: "MPE",
-}
 
-# SSL_streams, HakenMidi.h:213-217.
-STREAMS = [
-    "Name", "ConText", "Graph", "GraphO1", "GraphO2", "GraphT0", "GraphT1",
-    "Log", "UpdF2", "DemoAst", "Float", "Kinetic", "BiqSin", "Sys", "Conv",
-    "Thumbnail", "MacroH", "MacroL", "MacrUses", "Form_Poke", "Mat_Poke",
-    "Graph_Poke", "GraphO1_Poke", "GraphO2_Poke", "Kinet_Poke",
-    "BiqSin_Poke", "Conv_Poke", "AnlysName",
-]
+def _ssl_table(name: str) -> dict[int, str]:
+    """An SSL_* list as number -> name, skipping the `(n)` unnamed slots.
 
-# SSL_ccTask, HakenMidi.h:265-289. Only the values this script is likely to
-# meet are spelled out; the rest fall back to the positional list.
-# SIM905 offers to pre-split this into a list literal. Refused: the split
-# form is one 2,000-character line, and what makes this table checkable
-# against HakenMidi.h is that it wraps where the header wraps.
-_TASK_LIST = (  # noqa: SIM905
-    "downloadOkBoot downloadFail downloadOkChained doneCopy downloadOkData "
-    "archiveOk archiveFail value7available curGloToFlash reduceGain "
-    "reducePoly inFactCalib eraseMessage noSync cvcPower dspMismatch "
-    "configToMidi startFirmware startData burnUserArea endDataDownload "
-    "midiLoopbackDetected txtToMidi helloWorld begSync endSync doneSync "
-    "syncFail doUpdate2 createLed testBegin testErr userToMidi "
-    "PresetRequiresManualUpdate resetCalib refineCalib midiTxFullRate "
-    "midiTxOneThirdRate midiTx5PercentRate sysToMidi endSysNames factCalib "
-    "doUpdateFile1 burnUser489 dspReboot surfAlign addTrim delTrim resetTrim "
-    "beginSysNames anlysToMidi storeFactSetup decPreset incPreset "
-    "beginUserNames endUserNames clearTopo preEraseUpdF1 preEraseUpdF2 "
-    "preEraseUpdF3 remakeSRMahl doneFactProg failFactProg usbTxNoAck "
-    "MidiRxOver MidiTxOver MidiRxSyntax MidiRxBitErr sensComm nan dspSeq "
-    "burnUserMiniMicro MidiLog0 MidiLog1 MidiLog2 MidiLog3 burnRecov489 "
-    "burnRecov364 burnRecovMiniMicro loadsToMidi pitchGrid1 pitchGrid2 "
-    "pitchGrid3 pitchGrid4 pitchGrid5 pitchGrid6 pitchGrid7 pitchGrid8 "
-    "numDecMat numIncMat mendDisco rebootRecov stageUp stageDown stageDok1 "
-    "stageDok2 stageDok3 stageDfail1 stageDfail2 stageDfail3 rebootFinaliz "
-    "gridToFlash mendDiv startUpdF2 doneSRMahl pullConv pullSSet DemoUset1 "
-    "DemoUset2 DemoUset3 DemoUset4 DemoUset5 DemoUset6 DemoUset7 DemoUset8 "
-    "EmptyUset1 EmptyUset2 EmptyUset3 EmptyUset4 EmptyUset5 EmptyUset6 "
-    "EmptyUset7 EmptyUset8 burnUser593 burnRecov593 (125) (126) rebootUser"
-).split()
-TASKS = {i: n for i, n in enumerate(_TASK_LIST)}
+    Names in [brackets] in SSL_ch16 are aliases the DSP translates to
+    ch1/ch2; they keep their brackets so the distinction survives into the
+    output.
+    """
+    return {i: token for i, token in enumerate(_H.ssl(name))
+            if not token.startswith("(")}
 
-# ccCVCHigh top-5-bit "hardw" field, HakenMidi.h:722-727. This is the only
-# place in the header where the Osmose is enumerated as hardware.
-HARDW = {
-    1: "light action full", 2: "light action half",
-    3: "classic full", 4: "classic half",
-    5: "ContinuuMini", 6: "Osmose (hw_o49)",
-    7: "slim 22L6x", 8: "slim 46L6x", 9: "slim 70L6x",
-    10: "EaganMatrix Module", 11: "EaganMatrix Micro",
-}
 
-# ccDInfo, HakenMidi.h:838-... -- only the handful used at connect.
-DINFO = {0: "profileEnd"}
+CC16 = _ssl_table("ch16")          # SSL_ch16,    HakenMidi.h:185-211
+CC1 = _ssl_table("ch1_ch2")        # SSL_ch1_ch2, HakenMidi.h:158-181
+STREAMS = _H.ssl("streams")        # SSL_streams, HakenMidi.h:213-217
+TASKS = _ssl_table("ccTask")       # SSL_ccTask,  HakenMidi.h:265-289
+# ccDInfo, HakenMidi.h:838-... -- only the one used at connect.
+DINFO = {_H.value("profileEnd"): "profileEnd"}
 
 # Which ch16 CCs address the SHARED EaganMatrix engine, and which address the
 # host device's own hardware. This split is the point of the script: it is

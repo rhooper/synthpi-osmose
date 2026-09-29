@@ -45,7 +45,8 @@ as a fact about the enum. The copy of `HakenMidi.h` that ships inside the Haken
 Editor — `ref/Haken Editor 1052/HE/User Guides/HakenMidi.h`, line 760, READ
 ONLY — has:
 
-    contTxtToMidi = 22,   // rx: preset's control text to Midi          10.36
+    contTxtToMidi = 22 — the preset's control text to MIDI (HakenMidi.h:760,
+    dated 10.36)
 
 `rx:` is the header's own mark for something the DEVICE RECEIVES, so it is a
 request rather than a report. It is dated 10.36 and this instrument states 10.52

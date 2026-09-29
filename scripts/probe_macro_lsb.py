@@ -30,22 +30,13 @@ CC 86 appears exactly 48 times, each immediately before one of CC 12..17,
 40..63, 102..119 — that is macros i..vi plus m7..m48, 6 + 24 + 18 = 48. CC 97
 appears exactly 42 times, before the same CC numbers a second time — m49..m90.
 So the device TRANSMITS the prefix, always, once per macro, LSB first. The
-header agrees, in its own words (HakenMidi.h:509-549):
-
-    "Continuum MPE+ 14' macros incorporate preceding cc86 (ccFracIM48) or cc97
-     (ccFracM49M90) for low 7'. Avoids Midi 14' glitch because cc86 and cc97
-     values not applied until subsequent macro cc arrives."
-
-    "i..vi    are  0..1 (see max14  0x3F80) and are *optionally* 14' preceded
-              by cc86 ccFracIM48,
-     m7..m48  are -1..1 (see zero14 0x2000) and are   *always*   14' ...
-     m49..m90 are -1..1 ... *always* 14' preceded by cc97 ccFracM49M90."
-
-    "(4) ch1 cc86 108, ch1 cc14 57 ==> iii = 0.45446 = 0x1CEC/0x3F80"
-
-    "if there is no preceding cc86 ccFracIM48 (low 7') then low 7' are zero"
-
-That last example pins the arithmetic exactly: (57 << 7) | 108 == 0x1CEC. It is
+header agrees (HakenMidi.h:509-549): the 14-bit macros take their low seven
+bits from a preceding cc86 (ccFracIM48) or cc97 (ccFracM49M90), held until the
+macro cc itself arrives so a 14-bit value never glitches half-updated; i..vi
+are 0..1 and may go without the prefix, m7..m48 and m49..m90 are -1..1 and
+always carry it; a macro cc with no prefix has a low seven bits of zero. Its
+own worked example — cc86 108 then cc14 57 giving iii as 0x1CEC over 0x3F80 —
+pins the arithmetic exactly: (57 << 7) | 108 == 0x1CEC. It is
 what `haken.set_macro` already computes.
 
 WHAT IS NOT PROVEN, and is the only open part. Everything above is the RECEIVE

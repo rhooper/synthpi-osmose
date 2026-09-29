@@ -205,7 +205,7 @@ FLOOR_DUMPS = 3
 #
 # ch16 111 IS DELIBERATELY NOT HERE, and it is the one exclusion that could hide
 # the answer. This project's notes call it "the unidentified ~10 s heartbeat";
-# the vendor header calls it `ccEdState` — "Continuum state info (to Editor)",
+# the vendor header calls it `ccEdState` — state information for the editor,
 # whose low four bits are an LED colour. It moves on its own, so a measured
 # floor swallows it and the diff can never attribute it to anything.
 #

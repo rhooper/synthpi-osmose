@@ -272,7 +272,7 @@ def t_drive90(link: Link) -> None:
     banner("TIER B CC — 90 as DRIVE amount (output stage = drive)",
            "a clean reference C, then the same C through the drive stage, "
            "alternating. Same CC as the compressor threshold, but the header "
-           "names it 'Compressor Thresh / Master tanh Drive', and drive is far "
+           "gives it a tanh-drive meaning as well, and drive is far "
            "easier to hear than a threshold.\n\n"
            "            REF = stage bypassed (comp mix 0) — always identical\n"
            "            TEST = stage engaged at the stated drive amount")

@@ -139,8 +139,8 @@ def test_the_five_oscillator_slots_are_consecutive_ids_in_slot_order(archive):
 # ── The two bytes that are read narrowly on purpose ───────────────────────────
 
 def test_the_reci_type_mask_is_the_headers_own(archive):
-    """`R_mask = 0x7`, HakenMidi.h:1338, with the comment "this must be >
-    R_lastone, for switch optimization" — the firmware masks it too. The
+    """`R_mask = 0x7`, HakenMidi.h:1338, glossed as sitting above the last
+    type for the firmware's switch — the firmware masks it too. The
     archives' 64..69 are the documented 0..5 with a flag above them, and NOT
     the 7.x-era numbering this project recorded as a live hazard to the FX
     page's scale."""

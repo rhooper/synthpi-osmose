@@ -307,7 +307,7 @@ params:
       # as 120 Hz - 15 kHz; frequency is perceived logarithmically, so the
       # readout interpolates that way."* Both halves of that were honest and
       # only the first was sourced. `HakenMidi.h`:504 gives the ENDPOINTS —
-      # `ccEqFreq = 84, // Eq Frequency 0..127 = 120Hz..15kHz` — and says
+      # `ccEqFreq = 84` with its two endpoints, 120 Hz and 15 kHz — and says
       # nothing whatever about the shape between them.
       #
       # THE HAKEN EDITOR NEVER COMPUTES A FREQUENCY FOR THIS CC. Its readout
@@ -367,8 +367,8 @@ params:
   # published list includes CC 93 from this same contiguous block while omitting
   # these three, which is a warning sign rather than an oversight. Probe first.
   # CC 90 and CC 92 genuinely change meaning with the output stage — the header
-  # names them "Compressor Thresh / Master tanh Drive" and "Compressor Ratio /
-  # Master tanh Makeup". Showing the compressor name in drive mode is wrong.
+  # gives each a compressor meaning and a tanh meaning (threshold or drive,
+  # ratio or makeup). Showing the compressor name in drive mode is wrong.
   - { id: comp_threshold, label: Threshold, page: output, widget: knob, tier: B, category: dynamics,
       midi: { kind: cc, cc: 90 }, range: [0, 127], default: 64,
       alt_label: { when: output_stage, is: drive, label: Drive } }
@@ -518,8 +518,8 @@ params:
   # reference point and step size and direction all in one line —
   # `HakenMidi.h`:1293, with `nnMiddleC = 60` at :59:
   #
-  #     idMiddleC = 44,  // middle C transpose; nnMiddleC = normal,
-  #                      // 59 = sound half step lower
+  #     idMiddleC = 44 — the transpose, as a note number: nnMiddleC (60)
+  #                        is normal and 59 sounds a half step lower
   #
   # So one count is one semitone, 60 is the zero, and DOWN sounds lower. The
   # panel already committed to every part of that — `centred: true` and this
@@ -643,8 +643,9 @@ params:
     # with a plain poke already persisting. Only the third kills that.
     #
     # SO IT IS SAID RATHER THAN FIXED, decided by the owner 2026-08-03.
-    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header calls
-    # "write global/calib/Map/current to flash" — it takes the CALIBRATION and
+    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header has
+    # writing the globals, calibration, map AND current preset to flash — it
+    # takes the CALIBRATION and
     # the TUNING MAP with it, whatever they hold, and it acknowledges nothing:
     # it is `rx:` with no `tx:` counterpart, so the only confirmation a commit
     # landed is a power cycle, which no software here can verify happened.
@@ -744,8 +745,9 @@ params:
     # with a plain poke already persisting. Only the third kills that.
     #
     # SO IT IS SAID RATHER THAN FIXED, decided by the owner 2026-08-03.
-    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header calls
-    # "write global/calib/Map/current to flash" — it takes the CALIBRATION and
+    # Persisting it means `ccTask` 8 `curGloToFlash`, which the header has
+    # writing the globals, calibration, map AND current preset to flash — it
+    # takes the CALIBRATION and
     # the TUNING MAP with it, whatever they hold, and it acknowledges nothing:
     # it is `rx:` with no `tx:` counterpart, so the only confirmation a commit
     # landed is a power cycle, which no software here can verify happened.

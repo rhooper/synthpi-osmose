@@ -89,7 +89,7 @@ def refuse_unless_identity_request(message: list[int]) -> None:
 
     Not caution for its own sake, and not a deny list for a measured reason:
     the dangerous forms are not visibly dangerous. `HakenMidi.h`:110 annotates
-    `SysEx = 0xf0` as *"sysex for old Preset files: now use sData"*, so this
+    `SysEx = 0xf0` as the old preset-file sysex, superseded by sData, so this
     instrument's family has a legacy sysex whose payload is A PRESET — a
     malformed message here is a write, not a no-op. And under the universal
     header `F0 7E 7F 08 01 …` is a *bulk tuning dump*, one byte from the

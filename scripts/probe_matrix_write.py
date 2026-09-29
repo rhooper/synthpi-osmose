@@ -60,8 +60,8 @@ difference decides what this script sends.
     cell, commit a bare `ccMatVal` of a DIFFERENT formula, dump, restore — and
     it is a change to the sound, not merely to a flag.
 
-DO NOT SEND `matBegPos` (116). Its partner `matSelPos`'s header line is "if
-matBegPos elsewhere and valid, drag value to here", so a `matBegPos` standing
+DO NOT SEND `matBegPos` (116). Its partner `matSelPos`'s header line makes a
+select a DRAG whenever a valid `matBegPos` stands elsewhere, so one standing
 from earlier in the session turns the next selection into a MOVE and the value
 leaves the cell it was in. Nothing in `osmose.wire.haken` builds one; the risk
 is anything ELSE sharing the port, which is why `test` refuses to run beside

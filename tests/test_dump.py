@@ -447,7 +447,8 @@ def test_split_control_text_handles_a_single_line():
 def test_eq_freq_endpoints(param_map):
     """0 and 127 must land exactly on the header's 120 Hz and 15 kHz.
 
-    `HakenMidi.h`:504 — `ccEqFreq = 84, // Eq Frequency 0..127 = 120Hz..15kHz`.
+    `HakenMidi.h`:504 — `ccEqFreq = 84`, glossed with its two endpoints,
+    120 Hz and 15 kHz.
     These two were never in doubt and are DERIVED now rather than declared:
     they are the ends of the landmark list, so a `from` cannot come to
     disagree with `anchors[0]`.
@@ -512,8 +513,8 @@ def _scaled(param, value):
 def test_transpose_reads_the_offset_from_middle_C_at_every_position(param_map):
     """`idMiddleC` is a note number and the panel draws the TRANSPOSE.
 
-    `HakenMidi.h`:1293 — *"middle C transpose; nnMiddleC = normal, 59 = sound
-    half step lower"*, with `nnMiddleC = 60`. So one count is one semitone and
+    `HakenMidi.h`:1293 — the middle-C transpose: nnMiddleC is normal and 59
+    sounds a half step lower, with `nnMiddleC = 60`. So one count is one semitone and
     60 is the zero, and there is no curve to get wrong: the assertion is every
     one of the 49 positions, not the endpoints, because an off-by-one here
     would be worse than showing the raw note number.

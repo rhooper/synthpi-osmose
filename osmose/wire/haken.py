@@ -613,7 +613,7 @@ class Mat(IntEnum):
     TIME_SEL = _H.value("idTimeSel")      # idTimeSel    — delay time, 50 ms * 2^n
     ROW_TYP_1 = _H.value("idRowTyp1")     # idRowTyp1    — what the AudioL/R matrix rows carry
     ROW_TYP_2 = _H.value("idRowTyp2")     # idRowTyp2    — what the SubL/R rows carry
-    ALIAS_DELAY = _H.value("idAliasDelay")   # idAliasDelay — true to disable nyquist filtering on delay
+    ALIAS_DELAY = _H.value("idAliasDelay")   # idAliasDelay — the delay's nyquist filter, off when true
 
 
 class Task(IntEnum):
@@ -1072,9 +1072,9 @@ def select_cell(row: int, col: int) -> list[mido.Message]:
     `HE MatrixPlotter.maxpat` obj-4 (`buddy 3` fires right to left, so row
     first). Listen to what comes back with `cursor_echo`.
 
-    SEND NO `matBegPos` BEFORE THIS, EVER. `matSelPos`'s header line is *"user
-    mouseup in matrix, select it; if matBegPos elsewhere and valid, drag value
-    to here"* — so a `matBegPos` (116) left over from earlier in the session
+    SEND NO `matBegPos` BEFORE THIS, EVER. `matSelPos`'s header line makes the
+    select a DRAG of the value to here whenever a valid `matBegPos` stands
+    elsewhere — so a `matBegPos` (116) left over from earlier in the session
     turns this selection into a MOVE, and the value leaves the cell it was in.
     Nothing in this module builds one, and `MatOp.BEGIN_POS` carries the same
     warning; the risk is anything ELSE on the wire, which is why a probe should
@@ -1513,8 +1513,9 @@ def _check7(value: int) -> int:
 
 
 # ── Naming and storing ────────────────────────────────────────────────────────
-# The header documents the order plainly (HakenMidi.h:370): "Midi order for
-# preset store: (on ch16) ccBankH category; ccBankL presetHi; ccStore presetLo".
+# The header documents the order plainly (HakenMidi.h:370): on ch16, the
+# category on ccBankH, the preset's high bits on ccBankL, then ccStore with
+# the low bits.
 #
 # Three things are easy to get wrong here:
 #

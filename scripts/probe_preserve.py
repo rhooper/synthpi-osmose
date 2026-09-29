@@ -54,7 +54,8 @@ There is a further step nobody has taken, and it is a THIRD kind of lasting.
 `Task.CUR_GLO_TO_FLASH` = 8 is in `osmose/wire/haken.py` and `haken.flash_commit()`
 builds it. The vendor's own header is blunter than our comment:
 
-    curGloToFlash  = 8,   // rx: write global/calib/Map/current to flash    5.12
+    curGloToFlash = 8 — the header's write of globals, calibration, Map and
+    current preset to flash (HakenMidi.h:751, dated 5.12)
 
 Dated 5.12 against this unit's 10.52, so the firmware has had it for years.
 **Nothing in this repository has ever sent it.** Every preserve flag the panel
@@ -104,7 +105,7 @@ what was written, to what, under which preset, and what the value was before.
 
 ONE THING IT MIGHT SEE IN-SESSION, AND IT IS A BONUS RATHER THAN THE
 MEASUREMENT. `ccTask` is a `tx:` report channel as well as an `rx:` request one,
-and the header has `finalizing = 125, // tx: left msg "finalizing flash"`. If
+and the header has `finalizing = 125` as a transmitted message-bar report. If
 this firmware sends one back, that is the device saying it ACTED, with no power
 cycle — the only acknowledgement this protocol offers anywhere near a commit. If
 it does not, that proves NOTHING: `finalizing` is the Continuum's message bar
@@ -851,7 +852,8 @@ def cmd_flash(link: Link, args) -> int:
         return 4
 
     print("\n  2. COMMIT — ccTask 8, curGloToFlash. ONE message.")
-    print("     The header calls it 'write global/calib/Map/current to flash'.")
+    print("     The header has it writing globals, calibration, Map and current "
+          "preset to flash.")
     print("     It takes whatever is in RAM, the calibration and tuning Map "
           "included.")
     link.require_quiet("the flash commit")

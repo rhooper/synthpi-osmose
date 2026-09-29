@@ -41,18 +41,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 # them now (`Dump.hardware_name`, the startup banner, the canary's verdict), and
 # two transcriptions of one header disagreeing quietly is exactly the fault this
 # project keeps writing down. `haken.py` is where the protocol vocabulary lives.
+from osmose.wire import haken_header
 from osmose.wire.haken import HARDWARE as HARDW
 
-# HakenMidi.h:877-885 -- ccEdState low nibble.
-LED = {0: "off", 1: "blue", 2: "red", 3: "bright green", 4: "green",
-       5: "white (calibrating)", 6: "yellow (download)",
-       7: "purple (no AES sync / CVC power off)", 8: "blue-green (retired)"}
+_H = haken_header.require()
 
-# HakenMidi.h:887-896 -- ccEdState bits 4-6.
-AES = {0: "no AES input stream", 1: "AES input, nonstandard rate",
-       2: "AES input 44.1 kHz", 3: "AES input 48 kHz",
-       4: "AES input 88.2 kHz", 5: "AES input 96 kHz",
-       6: "AES input 176.4 kHz", 7: "AES input 192 kHz"}
+# HakenMidi.h:877-885 -- ccEdState low nibble: the header's led* identifiers,
+# read through the derived copy; the English is this project's.
+LED = {_H.value("ledOff"): "off", _H.value("ledBlue"): "blue",
+       _H.value("ledRed"): "red", _H.value("ledBrightGreen"): "bright green",
+       _H.value("ledGreen"): "green", _H.value("ledWhite"): "white (calibrating)",
+       _H.value("ledYellow"): "yellow (download)",
+       _H.value("ledPurple"): "purple (no AES sync / CVC power off)",
+       _H.value("ledBlueGreen"): "blue-green (retired)"}
+
+# HakenMidi.h:887-896 -- ccEdState bits 4-6, likewise.
+AES = {_H.value("aesInputNone"): "no AES input stream",
+       _H.value("aesInputNonStd"): "AES input, nonstandard rate",
+       _H.value("aesInput44p1"): "AES input 44.1 kHz",
+       _H.value("aesInput48"): "AES input 48 kHz",
+       _H.value("aesInput88p2"): "AES input 88.2 kHz",
+       _H.value("aesInput96"): "AES input 96 kHz",
+       _H.value("aesInput176p4"): "AES input 176.4 kHz",
+       _H.value("aesInput192"): "AES input 192 kHz"}
 
 CH16_CC = 0xBF
 

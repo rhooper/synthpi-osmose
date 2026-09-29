@@ -235,7 +235,7 @@ def refuse_unless_read_only(message: list[int]) -> None:
 
     **THE MANUFACTURER FORMS ARE REFUSED WITH THE WRITES, and that is not
     caution for its own sake.** `HakenMidi.h`:110 annotates `SysEx = 0xf0` as
-    *"sysex for old Preset files: now use sData"* — so this instrument's family
+    the old preset-file sysex, superseded by sData — so this instrument's family
     has a legacy sysex whose payload is A PRESET. Nobody here knows its layout,
     a malformed one is indistinguishable from a well-formed one at the wire,
     and the failure mode is writing a preset rather than being ignored.

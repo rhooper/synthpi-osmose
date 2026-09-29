@@ -229,9 +229,10 @@ def test_the_kinetic_ids_never_reach_the_matrix_section(header):
 
 
 def test_notes_carry_what_the_line_says_and_not_when(header):
-    assert header.note("ccThrDrv") == "Compressor Thresh / Master tanh Drive"
-    assert header.note("ccDataL") == "log dumps, utility disp, cvc verify, custom tuning"
-    assert header.note("useMPE").endswith("n+1"), "a trailing [7.44] is a version, not a word"
+    thr = header.note("ccThrDrv")           # a tab-separated pair on one line
+    assert thr.count("/") == 1 and "  " not in thr and "9.93" not in thr
+    assert "re-add" not in header.note("ccDataL") and "6.19" not in header.note("ccDataL")
+    assert not header.note("useMPE").endswith("]"), "a trailing [7.44] is a version, not a word"
     assert header.more("ccBankH")[0].startswith("Aliased")
     assert hh.strip_version_column("recirc dial 1 \t\t\t\t\t\t\t\t\t\t\t 6.14[BPK] 7.35") == "recirc dial 1"
     assert hh.strip_version_column("ancillary value is 0.25") == "ancillary value is 0.25"

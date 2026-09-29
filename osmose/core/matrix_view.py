@@ -50,7 +50,7 @@
 # decisions it informed are the explicit lists below.
 ################################################################################
 
-from ..wire import matrix_names
+from ..wire import haken_header, matrix_names
 
 # ── Metrics ───────────────────────────────────────────────────────────────────
 # These mirror the QML: DetailRow.implicitHeight, DetailCaption.height and
@@ -111,35 +111,39 @@ COLUMNS = 7
 # ── What the numbers mean ─────────────────────────────────────────────────────
 
 # Ids whose value is a flag. This is an explicit list rather than a sniff of
-# the header's descriptions for "true …", because the header annotates only the FIRST of
-# a numbered family: idFilEx1 says "true to enable audio-rate coef update" and
-# idFilEx2..5 say nothing at all, so sniffing would print one of the five as a
-# word and the other four as digits.
-_FLAGS = frozenset({
-    5,      # idOkIncComp  — allow increased computation rate
-    9,      # idReverse    — reverse pitches
-    11,     # idOkExpPoly  — use scaled-up base polyphony
-    14,     # idBigFontPop — large popup font in the Editor
-    15,     # idNoRecirc   — recirculator disabled
-    56, 57, 58,     # idPresSurf / idPresPed / idPresEnc — the preserve bits
-    59,     # idCfgOut     — output config to MIDI whenever it changes
-    82, 83, 84, 85, 86,     # idFilEx1..5 — audio-rate coefficient update
-    108,    # idAliasDelay — nyquist filtering disabled on the delay
-})
+# the header's glosses for the word "true", because the header annotates
+# only the FIRST of a numbered family: idFilEx1 is glossed as the flag it is
+# and idFilEx2..5 say nothing at all, so sniffing would print one of the five
+# as a word and the other four as digits. Named by the header's identifiers
+# and read through the derived copy, so a renumbered header moves them.
+_FLAGS = frozenset(haken_header.value(name) for name in (
+    "idOkIncComp",   # allow increased computation rate
+    "idReverse",     # reverse pitches
+    "idOkExpPoly",   # use scaled-up base polyphony
+    "idBigFontPop",  # large popup font in the Editor
+    "idNoRecirc",    # recirculator disabled
+    "idPresSurf", "idPresPed", "idPresEnc",     # the preserve bits
+    "idCfgOut",      # emit the configuration whenever it changes
+    "idFilEx1", "idFilEx2", "idFilEx3", "idFilEx4", "idFilEx5",  # audio-rate coefficient update
+    "idAliasDelay",  # nyquist filtering disabled on the delay
+))
 
 # Ids whose value IS a controller number, which is the one thing "64" on its
 # own does not say. The pedal assignments are the reason this matters: 64 is
 # sustain and 12 is macro i, and both look like magnitudes until they are
 # labelled.
-_CC_NUMBER = frozenset({41, 42, 52, 53})
+_CC_NUMBER = frozenset(haken_header.value(name) for name in (
+    "idFrontBack", "idPressure", "idPedal1", "idPedal2"))
 
 # Ids whose value is a MIDI note number — a split point, a transpose, the
 # centre of the touch area.
-_NOTE_NUMBER = frozenset({44, 45, 60})
+_NOTE_NUMBER = frozenset(haken_header.value(name) for name in (
+    "idMiddleC", "idSplitPoint", "idTArea"))
 
-# idPressure alone: the header says 127 selects channel pressure rather than a
-# controller, so "cc 127" would name a controller the device never sends.
-_PRESSURE, _CHANNEL_PRESSURE = 42, 127
+# idPressure alone: the header says its `useMPE` value selects channel
+# pressure rather than a controller, so "cc 127" would name a controller the
+# device never sends.
+_PRESSURE, _CHANNEL_PRESSURE = haken_header.value("idPressure"), haken_header.value("useMPE")
 
 # ── Englishified vocabularies, 2026-08-10 ───────────────────────────────────
 # The owner's own words: "OSCj? What is OSC illator j vs i etc." — the

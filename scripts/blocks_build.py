@@ -55,20 +55,21 @@ from osmose.core import matrix_view as MV
 from osmose.core import patch_points as PP
 from osmose.params import loader
 from osmose.wire import haken as HK
+from osmose.wire import haken_header as HH
 from osmose.wire.dump import Dump
 
 #: stream-20 ids this reads directly. Each is corroborated in the comment
 #: where it is used; ids with no source are not read at all.
-ID_BEND_RANGE = 40          # idBendRange   — HakenMidi.h:1231
-ID_PRESSURE = 42            # idPressure    — "select controller for finger
-#                                             pressure; 127 = channel pressure"
-ID_MIDDLE_C = 44            # idMiddleC     — stream 20. NOT stream 19's
-#                                             idZeroX, which is also 44.
-ID_PEDAL_1, ID_PEDAL_2 = 52, 53         # idPedal1/2  — HakenMidi.h:1316-7
-ID_RECI_TYPE = 62                        # idReciType
-ID_ROW_TYP1, ID_ROW_TYP2 = 106, 107      # idRowTyp1/2
-ID_OSC_TYPE = {s: 71 + s for s in range(1, 6)}
-ID_SG_MODE = {n: 99 + n for n in range(1, 6)}
+ID_BEND_RANGE = int(HK.Mat.BEND_RANGE)          # idBendRange — HakenMidi.h:1231
+ID_PRESSURE = HH.value("idPressure")            # a controller select; 127 means
+#                                                 channel pressure
+ID_MIDDLE_C = HH.value("idMiddleC")             # stream 20. NOT stream 19's
+#                                                 idZeroX, which is also 44.
+ID_PEDAL_1, ID_PEDAL_2 = int(HK.Mat.PEDAL_1), int(HK.Mat.PEDAL_2)   # HakenMidi.h:1316-7
+ID_RECI_TYPE = int(HK.Mat.RECI_TYPE)
+ID_ROW_TYP1, ID_ROW_TYP2 = int(HK.Mat.ROW_TYP_1), int(HK.Mat.ROW_TYP_2)
+ID_OSC_TYPE = {s: HH.value(f"idOscFilTyp{s}") for s in range(1, 6)}
+ID_SG_MODE = {n: HH.value(f"idSgTyp{n}") for n in range(1, 6)}
 
 #: `ccRow` -> the module whose OUTPUT that row carries.
 ROW_MODULE = {1: "OscFil1", 2: "OscFil2", 3: "OscFil3", 4: "OscFil4",
@@ -141,7 +142,7 @@ def _play(scene: Scene, dump: Dump, names: dict[str, str]) -> None:
     bend_txt = (f"±{bend} st" if bend <= 96
                 else f"±96 st (ch1 {bend - 95})")
     # id 42 is a CONTROLLER SELECT, not an "encoding": the header says
-    # "select controller for finger pressure; 127 to use channel pressure".
+    # the controller for finger pressure is chosen here, 127 meaning channel pressure.
     # `matrix_view.reading` is where that wording lives.
     pressure = MV.reading(ID_PRESSURE, dump.matrix[ID_PRESSURE]) \
         if ID_PRESSURE in dump.matrix else "?"
