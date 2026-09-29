@@ -357,8 +357,9 @@ back to.
 
 **Measured.** Both captures report exactly **72** `s_Mat_Poke` ids, the same 72
 in each. Ten are drawn. The other 62 are listed in full by
-`scripts/gen_matrix_names.py`'s table and rendered, read-only and
-un-named, by the patch detail's matrix view.
+`osmose/wire/matrix_names.py`'s table (read from the derived header since
+2026-09-29; `scripts/gen_matrix_names.py` is retired) and rendered, read-only
+and un-named, by the patch detail's matrix view.
 
 ### 4.1 The mechanism is proven; individual ids are not
 
@@ -477,9 +478,9 @@ is. The two captures above remain the only thing that can.
 This matters because an editor of these is useless without words. `idBankA = 5`
 is not a control anybody can operate; `Bank A: WaveBank` is.
 
-**Measured** by running `gen_matrix_names.py`'s own harvester over the
-`s_Mat_Poke` block, which it has never been pointed at (it currently harvests
-value words for the *formula* block only):
+**Measured** by running the then-generator `gen_matrix_names.py`'s own harvester
+(retired 2026-09-29) over the `s_Mat_Poke` block, which it had never been pointed
+at (at the time it harvested value words for the *formula* block only):
 
 - **31 matrix ids have a nested value block** in the header.
 - **14 of those blocks enumerate 0, 1, 2 … complete**, which is the generator's

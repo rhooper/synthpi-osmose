@@ -176,6 +176,25 @@ def test_post_merge_delegates_to_post_commit():
 
 SESSION = ROOT / "deploy" / "pi" / "session.sh"
 INSTALLER = ROOT / "deploy" / "pi" / "install.sh"
+DEPLOY = ROOT / "scripts" / "deploy.sh"
+
+
+def test_the_deploy_stages_the_derived_header_and_never_ships_the_vendor_tree():
+    """The Pi has no HakenMidi.h and runs on the DERIVED tables deploy.sh
+    copies into the tree before the rsync (the _version.txt precedent); a
+    deploy with nothing to stage must abort, since `--delete` would strip
+    the Pi's copy. `ref/` — the vendor's own tree, header included — was
+    rsynced to the appliance on every deploy until 2026-09-29. The
+    installer checks the tables, and the session loop backs off on exit 3
+    instead of reprinting the instructions every two seconds."""
+    deploy = DEPLOY.read_text()
+    assert "haken-header.json" in deploy
+    assert deploy.index('cp "$tables"') < deploy.index("rsync -az"), "staged BEFORE the rsync"
+    assert deploy.index("exit 1") < deploy.index("rsync -az"), "the abort precedes the rsync"
+    assert "--exclude 'ref'" in deploy
+    assert 'check "haken header tables"' in INSTALLER.read_text()
+    session = SESSION.read_text()
+    assert '"$status" -eq 3' in session and "sleep 60" in session
 
 
 def test_the_TCP_control_listener_is_opt_in():

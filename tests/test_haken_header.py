@@ -27,6 +27,7 @@
 # Created 2026-09-29.
 ################################################################################
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -86,7 +87,7 @@ def test_both_known_copies_canonicalise_to_the_pinned_text():
     two quotes lost to U+FFFD; `canonical_text` must bring both to one text.
     Exercised on synthetic bytes so it runs with neither copy present."""
     editor_like = b"// Do not use \x93MPE Strike Value\x94; instead\r\n\tccStream = 56,\r\n"
-    boneyard_like = "// Do not use �MPE Strike Value�; instead\n\tccStream = 56,\n".encode()
+    boneyard_like = "// Do not use \ufffdMPE Strike Value\ufffd; instead\n\tccStream = 56,\n".encode()
     a, enc_a, crlf_a = hh.canonical_text(editor_like)
     b, enc_b, crlf_b = hh.canonical_text(boneyard_like)
     assert a == b == '// Do not use "MPE Strike Value"; instead\n\tccStream = 56,\n'
@@ -272,6 +273,87 @@ def test_a_vocabulary_anchor_parses_where_it_was_read(header, number, name, valu
     assert header.value(name) == number
     vocab = header.vocabulary(name)
     assert vocab is not None and vocab[value] == word
+
+
+# ── What the tree reads through it ──────────────────────────────────────────
+
+#: sha256 of matrix_names' four tables, `json.dumps(sort_keys, compact)` — the
+#: PROJECT'S reading of the header, pinned so a change to the alias and
+#: suppression tables, or to the parse, is a visible edit here and not a
+#: quiet change to every name on the panel. Recompute with the block in this
+#: test's docstring. It differs from the 2026-09-28 generated module's tables
+#: in exactly one entry: matrix id 7 (`idSwTogInst`) has its three-word
+#: vocabulary, which the old generator lost to `id_c_dat3 = 7`.
+TABLES_SHA256 = "af8a7004f651f4f54db5c0dac8ffc7bbf885db1f3e9e62711d6998b14598106c"
+
+#: ...and the same over every enum in haken.py, member name -> value.
+ENUMS_SHA256 = "3ea217a2115b35220521165676c6ebc4c4b0422a7ef089e51cf0358b9c1d3662"
+
+
+def _tables_hash() -> str:
+    from osmose.wire import matrix_names as m
+    blob = json.dumps({"MATRIX": m.MATRIX, "MATRIX_VALUES": m.MATRIX_VALUES,
+                       "FORMULA": m.FORMULA, "FORMULA_VALUES": m.FORMULA_VALUES},
+                      sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def _enums_hash() -> str:
+    from osmose.wire import haken
+    blob = json.dumps({cls.__name__: {mem.name: int(mem) for mem in cls}
+                       for cls in (haken.CC, haken.CellValue, haken.MatOp, haken.Stream,
+                                   haken.Mat, haken.Task, haken.Category, haken.CompOpt,
+                                   haken.ReciType)}, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def test_matrix_names_is_the_pinned_reading_of_the_header():
+    """print(_tables_hash()) is how to recompute after a deliberate change."""
+    assert _tables_hash() == TABLES_SHA256
+
+
+def test_the_enums_are_the_pinned_reading_of_the_header():
+    assert _enums_hash() == ENUMS_SHA256
+
+
+def test_no_enum_member_silently_aliased_another():
+    from osmose.wire import haken
+    for cls in (haken.CC, haken.CellValue, haken.MatOp, haken.Stream, haken.Mat,
+                haken.Task, haken.Category, haken.CompOpt, haken.ReciType):
+        assert len(list(cls)) == len(cls.__members__), (
+            f"{cls.__name__}: two members resolved to one number")
+
+
+def test_the_members_read_the_identifiers_they_name(header):
+    from osmose.wire import haken
+    assert haken.CC.STREAM == header.value("ccStream") == 56
+    assert haken.CC.MACRO_46_88 == header.value("ccM88") == 117
+    assert haken.CellValue.CUBE == header.value("matCu") == 60
+    assert haken.CELL_MUTE_BIT == header.value("matDisBit") == 64
+    assert haken.Stream.STREAM_END == header.value("s_StreamEnd") == 127
+    assert haken.Mat.ALIAS_DELAY == header.value("idAliasDelay") == 108
+    assert haken.Task.NUM_INC_MAT == header.value("numIncMat") == 89
+    assert haken.HW_OSMOSE == header.value("hw_o49") == 6
+    assert haken.HARDWARE[haken.HW_OSMOSE] == "Osmose"
+
+
+def test_the_row_and_column_notes_are_the_headers_own_read_at_import(header):
+    from osmose.wire import haken
+    assert haken.row_note(13) == header.note("rDirect1")
+    assert haken.col_note(11) == header.note("cSep")
+    assert haken.col_note(27) == header.note("cA1")
+    assert haken.col_note(28) == "Bank A, column 2", "a blank note is a POSITION, never a guess"
+    assert len(haken.MATRIX_ROW_NOTES) == 17 and len(haken.MATRIX_COLUMN_NOTES) == 61
+
+
+def test_importing_the_codec_without_the_tables_exits_3(tmp_path):
+    done = subprocess.run(
+        [sys.executable, "-c", "import osmose.wire.haken"],
+        env={"PATH": "", hh.ENV_TABLES: str(tmp_path / "none.json"),
+             "PYTHONPATH": str(ROOT), "HOME": str(tmp_path)},
+        capture_output=True, text=True, cwd=ROOT, check=False)
+    assert done.returncode == 3, done.stderr
+    assert "Traceback" not in done.stderr and "gen_haken_header.py" in done.stderr
 
 
 # ── The tripwires ───────────────────────────────────────────────────────────

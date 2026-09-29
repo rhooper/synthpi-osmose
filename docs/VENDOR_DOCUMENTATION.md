@@ -357,8 +357,10 @@ that survives a power cycle.*
 
 The single most valuable file in the territory, and the good news is that **this
 project was already using it.** Running `scripts/gen_matrix_names.py`
-against the shipped copy regenerates `osmose/wire/matrix_names.py`
-**byte-identical** except for the source-filename comment.
+(retired 2026-09-29 for `scripts/gen_haken_header.py`, which derives from
+the reader's own copy) against the shipped copy regenerated
+`osmose/wire/matrix_names.py` **byte-identical** except for the
+source-filename comment.
 
 So: the 177-id matrix and formula vocabulary this project reads a config dump
 with is **confirmed against the vendor's shipped header**, not merely against a

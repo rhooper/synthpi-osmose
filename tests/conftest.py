@@ -94,6 +94,18 @@ from osmose.qt import graphics as _graphics  # noqa: E402,F401
 # lesser one still gets what it asked for.
 _app = QGuiApplication.instance() or QGuiApplication([])
 
+# THE DERIVED HEADER TABLES, ASKED FOR ONCE. `osmose.wire.haken`, which the
+# engine import below reaches, calls `haken_header.require()` and exits 3
+# without them — under pytest that would be one collection error per test
+# file, a hundred copies of the same instructions. Ask first, stop once, and
+# say what INSTALL.md § The header says.
+from osmose.wire import haken_header as _haken_header  # noqa: E402
+
+try:
+    _haken_header.load()
+except _haken_header.HeaderMissing as _missing:
+    pytest.exit(str(_missing), returncode=3)
+
 # AFTER the application, and E402 is right to notice: the arrangement is
 # deliberate, so the suppression states it rather than the imports moving.
 from osmose.core import engine as _engine  # noqa: E402

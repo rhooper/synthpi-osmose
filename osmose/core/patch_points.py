@@ -409,7 +409,7 @@ def formula_selector(value: int) -> int:
 #: HakenMidi.h:1016-1020 (`fAdd = 0, // W+X+Y+Z`, down to `fPairAdd`).
 #: `matrix_names.FORMULA_VALUES` already carries the NAMES (generated, off the
 #: same header); this is the one further step the generator does not take —
-#: `gen_matrix_names.py`'s `harvest_values()` keeps only the enumerator name
+#: the retired `gen_matrix_names.py`'s `harvest_values()` kept only the enumerator name
 #: from a value line and drops its trailing comment, so the expression is
 #: transcribed here BY HAND, exactly as spec §3.4 asked for it to be shown
 #: (`fAdd — W+X+Y+Z`). Keyed by the NAME rather than the number so a header
@@ -1153,7 +1153,7 @@ def points(cells: dict[tuple[int, int], Cell]) -> list[Point]:
 #
 # DERIVED FROM THE NAMES, NOT FROM INDEX ARITHMETIC. `12 + (n-1)*3` is the same
 # claim in a form that cannot be checked and that silently means something else
-# the day a table gains an entry — the `gen_matrix_names.py` fault, which
+# the day a table gains an entry — the old `gen_matrix_names.py` fault, which
 # harvested past the end of its block and gave twenty-four ids confident wrong
 # names. Matching the vendor's spelling FAILS SAFE: a column whose name does
 # not resolve to a row simply has no chain, which is the honest answer for the

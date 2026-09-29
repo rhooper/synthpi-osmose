@@ -4,15 +4,17 @@
 # Codec for the Haken Audio EaganMatrix MIDI protocol, as used by the
 # Expressive E Osmose.
 #
-# Constants are transcribed from HakenMidi.h — "Haken Audio Midi Protocol by
-# Lippold Haken, (C) Copyright 1999-2026", Haken's OWN copyrighted file, no
-# license grant in it. It is BUNDLED, not relicensed, inside the MIT-licensed
-# pachde-CHEM at src/em/HakenMidi.h — that project's own MIT covers Paul
-# Dempsey's code, and its README separately credits Haken's copyright on the
-# protocol doc rather than claiming to relicense it (checked directly
-# 2026-08-10). Constants here were read out of the header rather than
-# inferred. See docs/OSMOSE_MIDI_PROTOCOL.md, and its own licensing note,
-# before any public release of this project.
+# EVERY NUMBER HERE IS READ FROM HakenMidi.h AT IMPORT — the reader's own
+# copy of Haken Audio's protocol header (Lippold Haken, copyright 1999-2025,
+# no licence grant), derived once by `scripts/gen_haken_header.py` and read
+# by `haken_header.py` (INSTALL.md § The header). What this file commits is
+# the MAPPING: which of the header's identifiers each enum member stands for
+# (`STREAM = _H.value("ccStream")`), which is a protocol fact and this
+# project's own reading. The header itself, its numbers and its wording are
+# never in the tree; without the derived tables the import below refuses
+# with the obtaining instructions and exit status 3. Constants were read out
+# of the header rather than inferred, and docs/OSMOSE_MIDI_PROTOCOL.md's
+# licensing section is the account of what that does and does not settle.
 #
 # Two things about this protocol routinely surprise people:
 #
@@ -28,6 +30,12 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 import mido
+
+from . import haken_header as _hdr
+
+#: The derived header — or the instructions and exit 3. `require()` is what
+#: every importer of this module reaches first, which is the point.
+_H = _hdr.require()
 
 # ── Channels ──────────────────────────────────────────────────────────────────
 # Human-facing channel numbers are 1-16; mido and the wire use 0-15.
@@ -64,83 +72,84 @@ class CC(IntEnum):
     # the Osmose it is Expressive E's preset BANK, and the two schemes collide
     # in the same CC. Measured: Haken's cat33 is `EM`, and none of bank 33's 128
     # presets carries that tag. docs/VENDOR_DOCUMENTATION.md §1.5.
-    BANK_H = 0        # bank select, precedes ProgramChange
+    BANK_H = _H.value("ccBankH")        # bank select, precedes ProgramChange
 
-    # "mono footswitch, enable mono interval". NOT pressure glide, which is
+    # The header's mono footswitch, which enables the mono interval. NOT
+    # pressure glide, which is
     # what osmose.yaml called it until 2026-08-02 — see the parameter map's own
     # note, and docs/HAKEN_ARCHIVE_CORPUS.md §3 for the 529 presets that settle
     # it. The interval it enables is stream-20 poke 48, `idMonoInt`.
-    MONO_SWITCH = 9   # ccMonoSwitch
+    MONO_SWITCH = _H.value("ccMonoSwitch")   # ccMonoSwitch
 
     # Macros i-vi, the six on the Osmose's front panel.
     # `I` reads as ambiguous to E741 and is Haken's own name for the
     # first front-panel macro (`ccI`). Renaming it would put this file
     # out of step with the header everything here is checked against.
-    I = 12            # ccI  # noqa: E741
-    II = 13
-    III = 14
-    IV = 15
-    V = 16
-    VI = 17
+    I = _H.value("ccI")            # ccI  # noqa: E741
+    II = _H.value("ccII")
+    III = _H.value("ccIII")
+    IV = _H.value("ccIV")
+    V = _H.value("ccV")
+    VI = _H.value("ccVI")
 
-    POST = 18         # ccPost    — output level after the master section
+    POST = _H.value("ccPost")         # ccPost    — output level after the master section
 
     # Recirculator == the Osmose's "global fx".
-    RECI_1 = 20       # ccReci1
-    RECI_2 = 21
-    RECI_3 = 22
-    RECI_4 = 23
-    RECI_MIX = 24     # ccReciMix
+    RECI_1 = _H.value("ccReci1")       # ccReci1
+    RECI_2 = _H.value("ccReci2")
+    RECI_3 = _H.value("ccReci3")
+    RECI_4 = _H.value("ccReci4")
+    RECI_MIX = _H.value("ccReciMix")     # ccReciMix
 
-    PRE = 26          # ccPre     — level before the master section
+    PRE = _H.value("ccPre")          # ccPre     — level before the master section
 
-    # ccBankL. *"optional preset# MSB; omit when zero"* is the header, and it is
-    # the high bits of a preset number WITHIN A CATEGORY — so it is [CONTINUUM]
+    # ccBankL. The header has it as the optional high bits of a preset number,
+    # omitted when zero — WITHIN A CATEGORY — so it is [CONTINUUM]
     # for the same reason BANK_H's comment is. `Osmose Preset Cookbook` p.596:
     # *"Categories are no longer supported ... CC32 is no longer used"*, and
     # every bank on this device is 128 programs with nothing above 127
     # (`tests/test_address_space.py`). `select_preset` does not send it, which
     # is correct rather than an omission. Kept because `store_preset` addresses
     # Haken's own catUser/catEdBuf/catSSlot, where the byte is live.
-    BANK_L = 32
-    FORM_SEL = 34     # ccFormSel
+    BANK_L = _H.value("ccBankL")
+    FORM_SEL = _H.value("ccFormSel")     # ccFormSel
 
-    SUSTAIN = 64
-    SOSTENUTO_1 = 66
-    SOSTENUTO_2 = 69
+    SUSTAIN = _H.value("ccSus")
+    SOSTENUTO_1 = _H.value("ccSos")
+    SOSTENUTO_2 = _H.value("ccSos2")
 
-    LOOP_DETECT = 82  # ccLoopDetect
-    EQ_TILT = 83      # ccEqTilt  — 64 = flat
-    EQ_FREQ = 84      # ccEqFreq  — 0..127 maps to 120 Hz .. 15 kHz
-    EQ_MIX = 85       # ccEqMix   — 0 = dry
+    LOOP_DETECT = _H.value("ccLoopDetect")  # ccLoopDetect
+    EQ_TILT = _H.value("ccEqTilt")      # ccEqTilt  — 64 = flat
+    EQ_FREQ = _H.value("ccEqFreq")      # ccEqFreq  — 0..127 maps to 120 Hz .. 15 kHz
+    EQ_MIX = _H.value("ccEqMix")       # ccEqMix   — 0 = dry
 
-    FRAC_I_M48 = 86   # ccFracIM48    — 7-bit LSB for a following macro i..m48
-    FRAC_XYZ = 87     # ccFracXYZ     — MPE+ LSB for the next bend/y/z
+    FRAC_I_M48 = _H.value("ccFracIM48")   # ccFracIM48    — 7-bit LSB for a following macro i..m48
+    FRAC_XYZ = _H.value("ccFracXYZ")     # ccFracXYZ     — MPE+ LSB for the next bend/y/z
 
     # The compressor and the tanh drive are the same block, switched by the
     # CompOpt poke. Hence the doubled meanings.
-    THR_DRV = 90      # ccThrDrv  — "Compressor Thresh / Master tanh Drive"
-    ATK_CUT = 91      # ccAtkCut  — "Compressor Attack / Master tanh not used"
-    RAT_MKP = 92      # ccRatMkp  — "Compressor Ratio / Master tanh Makeup"
-    CO_TH_MIX = 93    # ccCoThMix — "Compressor Mix / Master tanh Mix"
+    THR_DRV = _H.value("ccThrDrv")      # ccThrDrv  — threshold, or the tanh drive
+    ATK_CUT = _H.value("ccAtkCut")      # ccAtkCut  — attack; unused by the tanh
+    RAT_MKP = _H.value("ccRatMkp")      # ccRatMkp  — ratio, or the tanh makeup gain
+    CO_TH_MIX = _H.value("ccCoThMix")    # ccCoThMix — mix, for either
 
-    RECI_5 = 95       # ccReci5   — not in Expressive E's published list
-    RECI_6 = 96       # ccReci6
-    FRAC_M49_M90 = 97 # ccFracM49M90  — 7-bit LSB for a following macro m49..m90
+    RECI_5 = _H.value("ccReci5")       # ccReci5   — not in Expressive E's published list
+    RECI_6 = _H.value("ccReci6")       # ccReci6
+    FRAC_M49_M90 = _H.value("ccFracM49M90") # ccFracM49M90  — 7-bit LSB for a following macro m49..m90
 
     # ── Channel 16 ────────────────────────────────────────────────────────────
     # The matrix's PATCH POINTS. Not a stream — a patch point is addressed by
     # sending a row, then a column, then a value, as three ordinary CCs. That is
     # why they hid in plain sight for so long: `Dump.ch16_cc` is keyed by CC
     # number, so twenty-five connections all landed on cc 44 and the last won.
-    ROW = 40          # ccRow         — select row 0..16 (the sources)
-    COL = 41          # ccCol         — select column 0..60 (the destinations)
-    MAT_DEC_LO = 42   # ccMatDecLo    — .00xx digits; omitted when zero
-    MAT_DEC_HI = 43   # ccMatDecHi    — tenths and hundredths
-    MAT_VAL = 44      # ccMatVal      — what sits at (row, col); commits the cell
-    MAT_OP = 45       # ccMatOp       — mute, refresh, clear; see MatOp
+    ROW = _H.value("ccRow")          # ccRow         — select row 0..16 (the sources)
+    COL = _H.value("ccCol")          # ccCol         — select column 0..60 (the destinations)
+    MAT_DEC_LO = _H.value("ccMatDecLo")   # ccMatDecLo    — .00xx digits; omitted when zero
+    MAT_DEC_HI = _H.value("ccMatDecHi")   # ccMatDecHi    — tenths and hundredths
+    MAT_VAL = _H.value("ccMatVal")      # ccMatVal      — what sits at (row, col); commits the cell
+    MAT_OP = _H.value("ccMatOp")       # ccMatOp       — mute, refresh, clear; see MatOp
 
-    STREAM = 56       # ccStream      — select the stream that following sData belongs to
+    STREAM = _H.value("ccStream")       # ccStream      — select the stream that following sData belongs to
 
     # ── WHAT THE DEVICE SAYS ABOUT ITSELF, UNASKED ────────────────────────────
     # THE OSMOSE ANSWERS NO DISCOVERY REQUEST — not Haken's editor handshake and
@@ -155,18 +164,19 @@ class CC(IntEnum):
     # `ccVersHi` was already here, alone and unread, for the whole life of this
     # project. Its partner and the hardware byte are what make it mean
     # something.
-    VERS_HI = 102     # ccVersHi      — firmware version, top 7 bits (tx only)
-    VERS_LO = 103     # ccVersLo      — firmware version, low 7 bits
-    CVC_HIGH = 104    # ccCVCHigh     — 5 bits hardware type, 2 bits cvc serial msb
-    CVC_MED = 105     # ccCVCMed      — cvc serial, middle 7 bits
-    CVC_LOW = 106     # ccCVCLow      — cvc serial, low 7 bits
+    VERS_HI = _H.value("ccVersHi")     # ccVersHi      — firmware version, top 7 bits (tx only)
+    VERS_LO = _H.value("ccVersLo")     # ccVersLo      — firmware version, low 7 bits
+    CVC_HIGH = _H.value("ccCVCHigh")    # ccCVCHigh     — 5 bits hardware type, 2 bits cvc serial msb
+    CVC_MED = _H.value("ccCVCMed")     # ccCVCMed      — cvc serial, middle 7 bits
+    CVC_LOW = _H.value("ccCVCLow")     # ccCVCLow      — cvc serial, low 7 bits
 
-    TASK = 109        # ccTask        — task request / report
-    STORE = 112       # ccStore       — store to flash
+    TASK = _H.value("ccTask")        # ccTask        — task request / report
+    STORE = _H.value("ccStore")       # ccStore       — store to flash
 
     #: `cc_txUsg_rxDis` — the vendor's own name states the hazard: ONE NUMBER,
     #: TWO MEANINGS BY DIRECTION. Transmitted BY the DSP it is processing
-    #: usage, `32*dsp# + 4%units (0-25)` (HakenMidi.h:901-902, since 9.08);
+    #: usage — thirty-two times the DSP number plus the load in 4% units
+    #: (HakenMidi.h:901-902, since 9.08);
     #: received BY the DSP it selects a utility sensor-display mode
     #: (`drawAttacks`..`drawDualHist14`), so a message that would be a reading
     #: coming out is a MODE SWITCH going in. `router.py` therefore refuses
@@ -183,20 +193,20 @@ class CC(IntEnum):
     #: — `cc118, cc111=1, cc114 ×3, cc111=6, cc109` before the announcement's
     #: first `ccStream` — and in NO front-panel change and NO idle-poll
     #: answer. See `dump.Dump.dsp_usage`.
-    TX_USAGE = 114    # cc_txUsg_rxDis
+    TX_USAGE = _H.value("cc_txUsg_rxDis")    # cc_txUsg_rxDis
 
-    EDITOR = 116      # ccEditor      — "an editor is out there"
-    EDITOR_REPLY = 118 # ccEditorReply
+    EDITOR = _H.value("ccEditor")      # ccEditor      — an editor announces itself
+    EDITOR_REPLY = _H.value("ccEditorReply") # ccEditorReply
 
-    #: `ccEdState` — "Continuum state info (to Editor)" (HakenMidi.h:876), a
-    #: bitfield of `sLedBits` (LED colour) and `sAesBits` (AES rate), which is
+    #: `ccEdState` — the instrument's state, sent to the editor
+    #: (HakenMidi.h:876), a bitfield of `sLedBits` (LED colour) and `sAesBits` (AES rate), which is
     #: why the ch16 display table at :204 calls cc111 `LedAes`.
     #:
     #: THIS IS THE ONLY UNPROMPTED TRAFFIC THE OSMOSE PRODUCES — every ~10.05 s
     #: on the Haken port, and the thing this project called "the DSP ping" for
     #: its whole life while pointing at a different number. Measured across all
     #: ten committed captures: **ch16 cc111 × 32, ch16 cc117 × 0.**
-    ED_STATE = 111
+    ED_STATE = _H.value("ccEdState")
 
     # NEVER SEND CC 117 TO THE OSMOSE: it is reported to silently disable
     # `haken local control` when it arrives on Port 2, and `router.py` refuses
@@ -219,11 +229,16 @@ class CC(IntEnum):
     # STILL UNSOURCED as of 2026-08-04: Expressive E's own
     # "MIDI CC messages recognized by the EaganMatrix" KB article does not
     # mention CC 117 or local control at all. See TODO.md.
-    MACRO_46_88 = 117
+    MACRO_46_88 = _H.value("ccM46")   # ...and ccM88 is the same number, asserted below
 
 
-# The 5-bit `hardw` field of `ccCVCHigh`, transcribed from HakenMidi.h:722-727.
-# This is the one place in Haken's protocol where the Osmose is enumerated as a
+assert CC.MACRO_46_88 == _H.value("ccM88"), "m46 and m88 must share the CC the header gives both"
+assert len(list(CC)) == len(CC.__members__), "a CC member silently aliased another"
+
+
+# The 5-bit `hardw` field of `ccCVCHigh` — its `hw_*` block, HakenMidi.h
+# 10.52:722-727, keyed by the header's own identifiers and read at import; the
+# English is this project's. This is the one place in Haken's protocol where the Osmose is enumerated as a
 # hardware type at all — everything else in the header speaks of the EaganMatrix
 # DSP, which several instruments share.
 #
@@ -234,18 +249,19 @@ class CC(IntEnum):
 # device settles both halves in one message pair, and it does so
 # retrospectively: every capture ever taken here carries it.
 HARDWARE = {
-    1: "Continuum, light action, full size",
-    2: "Continuum, light action, half size",
-    3: "Continuum, classic action, full size",
-    4: "Continuum, classic action, half size",
-    5: "ContinuuMini",
-    6: "Osmose",
-    7: "Slim Continuum 22L6x",
-    8: "Slim Continuum 46L6x",
-    9: "Slim Continuum 70L6x",
-    10: "EaganMatrix Module",
-    11: "EaganMatrix Micro",
+    _H.value("hw_fL"): "Continuum, light action, full size",
+    _H.value("hw_hL"): "Continuum, light action, half size",
+    _H.value("hw_fC"): "Continuum, classic action, full size",
+    _H.value("hw_hC"): "Continuum, classic action, half size",
+    _H.value("hw_Mini"): "ContinuuMini",
+    _H.value("hw_o49"): "Osmose",
+    _H.value("hw_s22"): "Slim Continuum 22L6x",
+    _H.value("hw_s46"): "Slim Continuum 46L6x",
+    _H.value("hw_s70"): "Slim Continuum 70L6x",
+    _H.value("hw_EMM"): "EaganMatrix Module",
+    _H.value("hw_Micro"): "EaganMatrix Micro",
 }
+assert len(HARDWARE) == 11, "two hw_* identifiers resolved to one number"
 
 
 # `matDisBit` — set in a ccMatVal to say the patch point is muted. It rides
@@ -268,7 +284,7 @@ HARDWARE = {
 # of our decoder: `HE MatrixPlotter.maxpat` obj-4 takes the ccMatVal it was
 # sent, splits it `& 63` into the value and `>> 6` into `s Mute`, and the
 # comment beside it (obj-5) reads *"Mute bit before CVN"*.
-CELL_MUTE_BIT = 0x40
+CELL_MUTE_BIT = _H.value("matDisBit")
 
 
 class CellValue(IntEnum):
@@ -282,20 +298,20 @@ class CellValue(IntEnum):
     docs/EAGANMATRIX_FORMULAS.md.
     """
 
-    NONE = 0              # matNC  — no connection
-    FORMULA_A = 1         # matA   — the first formula
-    FORMULA_V = 22        # matV
-    FORMULA_A_PRIME = 23  # matA_
-    FORMULA_V_PRIME = 44  # matV_  — the last user-definable formula
-    W = 45                # matW   — gated W
-    X = 46                # matX   — concert pitch
-    Y = 47                # matY
-    Z_SQUARED = 48        # matZZ
-    DECIMAL = 49          # matDec — 0.0001..0.9999, digits in ccMatDecHi/Lo
-    ONE = 50              # mat1   — the constant 1
-    NINE = 58             # mat9   — ...through to 9
-    SQUARE = 59           # matSq  — the row value squared
-    CUBE = 60             # matCu  — cubed
+    NONE = _H.value("matNC")              # matNC  — no connection
+    FORMULA_A = _H.value("matA")         # matA   — the first formula
+    FORMULA_V = _H.value("matV")        # matV
+    FORMULA_A_PRIME = _H.value("matA_")  # matA_
+    FORMULA_V_PRIME = _H.value("matV_")  # matV_  — the last user-definable formula
+    W = _H.value("matW")                # matW   — gated W
+    X = _H.value("matX")                # matX   — concert pitch
+    Y = _H.value("matY")                # matY
+    Z_SQUARED = _H.value("matZZ")        # matZZ
+    DECIMAL = _H.value("matDec")          # matDec — 0.0001..0.9999, digits in ccMatDecHi/Lo
+    ONE = _H.value("mat1")              # mat1   — the constant 1
+    NINE = _H.value("mat9")             # mat9   — ...through to 9
+    SQUARE = _H.value("matSq")           # matSq  — the row value squared
+    CUBE = _H.value("matCu")             # matCu  — cubed
 
 
 # ── What a row and a column ARE ───────────────────────────────────────────────
@@ -313,7 +329,7 @@ class CellValue(IntEnum):
 # `—` in one and `Sep` in the other. Nothing failed, because nothing compared
 # them — two readings of one header, each correct-looking, disagreeing about
 # what a printed patch point is called. Both scripts import these now, and
-# `tests/test_matrix_names.py` is what fails if a third copy appears.
+# the asserts below are what fail if the names and the header ever disagree.
 #
 # The regular tails are BUILT rather than typed: sixty-one names by hand invites
 # exactly the error nothing would flag. The head is written out because it is
@@ -344,73 +360,44 @@ MATRIX_COLUMNS: tuple[str, ...] = tuple(
     + [f"{bank}{n}" for bank in "ABC" for n in range(1, 9)]
     + [f"Sg{part}{n}" for n in range(1, 6) for part in ("F", "T")])
 
-#: What each row IS, in HAKEN'S OWN WORDS — the trailing comment on every
-#: `rXxx` line of the `ccRow` block (HakenMidi.h:546-562), transcribed.
-#:
-#: TRANSCRIBED AND NOT GENERATED, for the reason the names above are: this is
-#: one block of one header and a generator that harvested it would be the third
-#: in this repository, after `gen_matrix_names.py` — which ran off the end of
-#: `s_Mat_Poke` into `s_Kinet_Poke` and gave twenty-four ids confident wrong
-#: names. A table typed once and compared against the file is the smaller risk.
-#:
-#: THE VENDOR'S WORDING, NOT AN IMPROVEMENT ON IT. `1st Direct Row` says less
-#: than a paragraph would and it says exactly what Haken says, which is the
-#: whole value of putting it on the panel — a description this project invented
-#: would be this project's guess with the authority of a caption.
-MATRIX_ROW_NOTES: tuple[str, ...] = (
-    "noise samples source row",
-    "1st oscillator/filter's output row",
-    "2nd oscillator/filter's output row",
-    "3rd oscillator/filter's output row",
-    "4th oscillator/filter's output row",
-    "5th oscillator/filter's output row",
-    "Bank A output row",
-    "Bank B output row",
-    "Bank C output row",
-    "external audio input signal L",
-    "external audio input signal R",
-    "submix audio L",
-    "submix audio R",
-    "1st Direct Row",
-    "2nd Direct Row",
-    "Negative Direct Row",
-    "Multiply Row")
+#: `ccRow`'s and `ccCol`'s own identifiers, in the header's order — what the
+#: display names above are checked against, just below.
+_ROW_IDS: tuple[str, ...] = tuple(
+    e.name for e in _H.children("ccRow") if e.name.startswith("r"))
+_COL_IDS: tuple[str, ...] = tuple(
+    e.name for e in _H.children("ccCol") if e.name.startswith("c"))
 
-#: ...and the same for the columns (HakenMidi.h:565-625).
-#:
-#: THE THREE BANKS ARE BUILT, and that is where the header STOPS SPEAKING: it
-#: annotates `cA1` as "BankA first column, idBankA selects bankA function" and
-#: leaves `cA2`..`cA8` with an empty comment — the same convention `SSL_Mat_Poke`
-#: uses when it writes an id as its own number. So what is built here is the
-#: POSITION and nothing else ("Bank A, 2nd column"), and the note about what
-#: selects the bank's function rides on the first column only, where Haken put
-#: it. Filling the other seven with a guess at what bank A's columns DO would be
-#: an invention in the vendor's voice.
-MATRIX_COLUMN_NOTES: tuple[str, ...] = tuple(
-    ["Master Section left input",
-     "Master Section right input",
-     "1st convolution index",
-     "1st convolution mix",
-     "recirculator first column",
-     "recirculator second column",
-     "2nd convolution index",
-     "2nd convolution mix",
-     "Master / Dry mix",
-     "Dry left",
-     "Dry right",
-     "separator column — no column selected"]
-    + [f"{n}{'st' if n == 1 else 'nd' if n == 2 else 'rd' if n == 3 else 'th'} "
-       f"Oscillator/Filter {part}"
-       for n in range(1, 6)
-       for part in ("Input", "Frequency", "Bandwidth")]
-    + [f"Bank {bank} first column — id{bank == 'C' and 'BankC' or 'Bank' + bank} "
-       f"selects the bank's function" if n == 1
-       else f"Bank {bank}, column {n}"
-       for bank in "ABC" for n in range(1, 9)]
-    + [f"{n}{'st' if n == 1 else 'nd' if n == 2 else 'rd' if n == 3 else 'th'} "
-       f"Shape Generator {part}"
-       for n in range(1, 6) for part in ("Frequency", "Trigger")])
+#: What each row IS, in the header's own words — the comment beside every
+#: `rXxx` line of the `ccRow` block (HakenMidi.h 10.52:546-562), READ from the
+#: reader's derived copy at import and never transcribed here. Until
+#: 2026-09-29 it was, and that transcription was the reason this table could
+#: not be published. The vendor's wording and not an improvement on it: a
+#: description this project invented would be this project's guess with the
+#: authority of a caption.
+MATRIX_ROW_NOTES: tuple[str, ...] = tuple(_H.note(name) for name in _ROW_IDS)
 
+
+def _col_note(name: str) -> str:
+    """The header's comment on a column, or its POSITION where there is none.
+
+    The header annotates `cA1` and leaves `cA2`..`cA8` blank — the same
+    convention `SSL_Mat_Poke` uses for an unnamed id — so a blank is filled
+    with "Bank A, column 2" and never with a guess at what the column does.
+    """
+    note = _H.note(name)
+    if note:
+        return note
+    return f"Bank {name[1]}, column {name[2:]}"
+
+
+#: ...and the same for the columns (HakenMidi.h 10.52:565-625).
+MATRIX_COLUMN_NOTES: tuple[str, ...] = tuple(_col_note(name) for name in _COL_IDS)
+
+assert tuple(n[1:] for n in _COL_IDS) == MATRIX_COLUMNS, \
+    "the column display names and the header's cXxx identifiers disagree"
+assert all(row == ident[1:] or row == "Bank" + ident[1:]
+           for row, ident in zip(MATRIX_ROWS, _ROW_IDS, strict=True)), \
+    "the row display names and the header's rXxx identifiers disagree"
 assert len(MATRIX_ROWS) == 17, "the row table must cover ccRow's whole range"
 assert len(MATRIX_COLUMNS) == 61, "the column table must cover ccCol's whole range"
 assert len(MATRIX_ROW_NOTES) == len(MATRIX_ROWS), "a row is named and unexplained"
@@ -462,38 +449,40 @@ class MatOp(IntEnum):
     listen for, and `cursor_echo` below is what listens. Sending a `tx:` value
     is asking the device a question in its own answering voice.
 
-    Quoted from HakenMidi.h 10.52 lines 673-686, which ships with the editor.
+    Read from HakenMidi.h 10.52 lines 673-686; `_H.note(...)` prints any
+    member's own line from the reader's copy.
     """
 
     # ── rx: things this project may send ─────────────────────────────────────
-    SELECT_ALT = 115      # matSelPosAlt — "matSelPos with Alt key down"; the
-                          #                editor's Alt-click, which COPIES
-    BEGIN_POS = 116       # matBegPos    — "user mousedown at ccRow,ccCol"
+    SELECT_ALT = _H.value("matSelPosAlt")      # matSelPosAlt — a select with the Alt key
+                          #                held: the editor's Alt-click, which COPIES
+    BEGIN_POS = _H.value("matBegPos")       # matBegPos    — the mouse went DOWN at ccRow,ccCol
                           #
                           # NEVER SEND THIS UNLESS A DRAG IS WHAT YOU MEAN.
                           # It arms the other half of `matSelPos` (127), whose
-                          # header line is "if matBegPos elsewhere and valid,
-                          # drag value to here". A stray `matBegPos` earlier in
+                          # header line says that a valid matBegPos elsewhere
+                          # makes the select a DRAG of the value to here. A
+                          # stray `matBegPos` earlier in
                           # the session silently turns the next selection into
                           # a MOVE: the value leaves the cell it was in. It is
                           # named here so that it can be recognised, and there
                           # is deliberately no builder for it.
-    TOGGLE_MUTE = 121     # matTogMute — "toggle mute on ccRow,ccCol matrix point"
-    SET_MUTE = 122        # matSetMute — "set mute on ccRow,ccCol matrix point"
-    CLEAR_MUTE = 123      # matClrMute — "clear mute on ccRow,ccCol matrix point"
-    REFRESH = 124         # matRefresh — retransmit matrix, current formula, text
-    SELECT_POS = 127      # matSelPos  — "user mouseup in matrix, select it".
+    TOGGLE_MUTE = _H.value("matTogMute")     # matTogMute — toggle the mute at ccRow,ccCol
+    SET_MUTE = _H.value("matSetMute")        # matSetMute — mute it
+    CLEAR_MUTE = _H.value("matClrMute")      # matClrMute — unmute it
+    REFRESH = _H.value("matRefresh")         # matRefresh — resend the matrix, the current formula, the text
+    SELECT_POS = _H.value("matSelPos")      # matSelPos  — the mouse came UP: select this cell.
                           #              See BEGIN_POS. Safe on its own.
 
     # ── tx: what the device says back ────────────────────────────────────────
-    HILITE_WIDE = 117     # matHiliteWide — "wide highlight current position"
-    HILITE = 118          # matHilite     — "normal highlight current position"
-    NO_HILITE = 119       # matNoHilite   — "no highlighted position in matrix"
-    AT_HILITE = 120       # matAtHilite   — "at matrix data for highlit point"
+    HILITE_WIDE = _H.value("matHiliteWide")     # matHiliteWide — the cursor, drawn wide
+    HILITE = _H.value("matHilite")          # matHilite     — the cursor, drawn normally
+    NO_HILITE = _H.value("matNoHilite")       # matNoHilite   — no cursor anywhere
+    AT_HILITE = _H.value("matAtHilite")       # matAtHilite   — the data that follows is the cursor's cell
 
     # ── rx,tx: both directions ───────────────────────────────────────────────
-    CLEAR = 125           # matClear   — sent TO the editor at every preset load
-    START = 126           # matStart   — "matrix data follows"
+    CLEAR = _H.value("matClear")           # matClear   — sent TO the editor at every preset load
+    START = _H.value("matStart")           # matStart   — the matrix data follows
 
 
 class Stream(IntEnum):
@@ -514,40 +503,40 @@ class Stream(IntEnum):
     number is never enough; what it is an id OF has to travel with it.
     """
 
-    NAME = 0            # s_Name       — ASCII preset name
-    CON_TEXT = 1        # s_ConText    — ASCII preset control text
-    GRAPH = 2           # s_Graph      — main graph, 48 values of 0..96
-    GRAPH_O1 = 3        # s_GraphO1    — 1st offset graph
-    GRAPH_O2 = 4        # s_GraphO2    — 2nd offset graph
-    GRAPH_T0 = 5        # s_GraphT0    — pitch trim points at Y=0
-    GRAPH_T1 = 6        # s_GraphT1    — pitch trim points at Y=1
-    LOG = 7             # s_Log        — hardware log line, to the Editor
-    UPD_F2 = 8          # s_UpdF2      — precedes Update File 2
-    DEMO_ASSORT = 9     # s_DemoAssort — demo assortment, ends Update File 2
-    FLOAT = 10          # s_Float      — floating debug value
-    KINET = 11          # s_Kinet      — kinetic properties, bulk
-    BIQ_SIN = 12        # s_BiqSin     — BiqBank/SineBank properties, bulk
-    SYS = 13            # s_Sys        — system info, tx
-    CONV = 14           # s_Conv       — convolution parameters, bulk
-    THUMBNAIL = 15      # s_Thumbnail
-    MACRO_HI = 16       # s_MacroHi    — high 7' of ALL ninety macros
-    MACRO_LO = 17       # s_MacroLo    — low 7' of the same
-    MACR_USES = 18      # s_MacrUses   — answers ccMacrUses (ch16 CC 36)
-    FORM_POKE = 19      # s_Form_Poke  — 128 per-formula parameters
-    MAT_POKE = 20       # s_Mat_Poke   — global/preset matrix configuration
-    GRAPH_POKE = 21     # s_Graph_Poke    — id 0..47, value 0..96
-    GRAPH_O1_POKE = 22  # s_GraphO1_Poke
-    GRAPH_O2_POKE = 23  # s_GraphO2_Poke
-    KINET_POKE = 24     # s_Kinet_Poke    — id 0..47, its OWN id space (:1499)
-    BIQ_SIN_POKE = 25   # s_BiqSin_Poke   — its own id space (:1554)
-    CONV_POKE = 26      # s_Conv_Poke     — its own id space (:1613)
-    # "Ascii name of Additive Analysis", max 32 sData, dated 10.41
-    # (HakenMidi.h:1005). CONFIRMED ON THE WIRE 2026-08-02: `ccTask` 50
+    NAME = _H.value("s_Name")            # s_Name       — ASCII preset name
+    CON_TEXT = _H.value("s_ConText")        # s_ConText    — ASCII preset control text
+    GRAPH = _H.value("s_Graph")           # s_Graph      — main graph, 48 values of 0..96
+    GRAPH_O1 = _H.value("s_GraphO1")        # s_GraphO1    — 1st offset graph
+    GRAPH_O2 = _H.value("s_GraphO2")        # s_GraphO2    — 2nd offset graph
+    GRAPH_T0 = _H.value("s_GraphT0")        # s_GraphT0    — pitch trim points at Y=0
+    GRAPH_T1 = _H.value("s_GraphT1")        # s_GraphT1    — pitch trim points at Y=1
+    LOG = _H.value("s_Log")             # s_Log        — hardware log line, to the Editor
+    UPD_F2 = _H.value("s_UpdF2")          # s_UpdF2      — precedes Update File 2
+    DEMO_ASSORT = _H.value("s_DemoAssort")     # s_DemoAssort — demo assortment, ends Update File 2
+    FLOAT = _H.value("s_Float")          # s_Float      — floating debug value
+    KINET = _H.value("s_Kinet")          # s_Kinet      — kinetic properties, bulk
+    BIQ_SIN = _H.value("s_BiqSin")        # s_BiqSin     — BiqBank/SineBank properties, bulk
+    SYS = _H.value("s_Sys")            # s_Sys        — system info, tx
+    CONV = _H.value("s_Conv")           # s_Conv       — convolution parameters, bulk
+    THUMBNAIL = _H.value("s_Thumb")      # s_Thumbnail
+    MACRO_HI = _H.value("s_MacroHi")       # s_MacroHi    — high 7' of ALL ninety macros
+    MACRO_LO = _H.value("s_MacroLo")       # s_MacroLo    — low 7' of the same
+    MACR_USES = _H.value("s_MacrUses")      # s_MacrUses   — answers ccMacrUses (ch16 CC 36)
+    FORM_POKE = _H.value("s_Form_Poke")      # s_Form_Poke  — 128 per-formula parameters
+    MAT_POKE = _H.value("s_Mat_Poke")       # s_Mat_Poke   — global/preset matrix configuration
+    GRAPH_POKE = _H.value("s_Graph_Poke")     # s_Graph_Poke    — id 0..47, value 0..96
+    GRAPH_O1_POKE = _H.value("s_GraphO1_Poke")  # s_GraphO1_Poke
+    GRAPH_O2_POKE = _H.value("s_GraphO2_Poke")  # s_GraphO2_Poke
+    KINET_POKE = _H.value("s_Kinet_Poke")     # s_Kinet_Poke    — id 0..47, its OWN id space (:1499)
+    BIQ_SIN_POKE = _H.value("s_BiqSin_Poke")   # s_BiqSin_Poke   — its own id space (:1554)
+    CONV_POKE = _H.value("s_Conv_Poke")      # s_Conv_Poke     — its own id space (:1613)
+    # The name of an additive analysis, 32 sData at most, dated 10.41 in the
+    # header (HakenMidi.h:1005). CONFIRMED ON THE WIRE 2026-08-02: `ccTask` 50
     # `anlysToMidi` answers with 162 messages carrying this stream and no
     # other. It is what `sysToMidi` was already known to bracket — the analysis
     # slots, which are empty on this instrument — reached directly.
-    ANLYS_NAME = 27     # s_AnlysName
-    STREAM_END = 127    # s_StreamEnd
+    ANLYS_NAME = _H.value("s_AnlysName")     # s_AnlysName
+    STREAM_END = _H.value("s_StreamEnd")    # s_StreamEnd
 
 
 class Mat(IntEnum):
@@ -576,55 +565,55 @@ class Mat(IntEnum):
     generated from the header.
     """
 
-    RECIRC_DISAB = 15   # disable the global FX
-    COMP_OPT = 16       # 0 = compressor, 1 = masterTanh (drive)
-    PROGRAM = 35
-    ROUTING = 36
-    POLY = 39
-    BEND_RANGE = 40     # the Voice tab's pitch-slider bend range
-    PEDAL_1 = 52        # the Assign tab, pedal 1
-    PEDAL_2 = 53        # the Assign tab, pedal 2
-    JACK_SHIFT = 54     # octave shift amount, when a pedal is assigned to it
+    RECIRC_DISAB = _H.value("idNoRecirc")   # disable the global FX
+    COMP_OPT = _H.value("idCompOpt")       # 0 = compressor, 1 = masterTanh (drive)
+    PROGRAM = _H.value("idProgram")
+    ROUTING = _H.value("idRouting")
+    POLY = _H.value("idPoly")
+    BEND_RANGE = _H.value("idBendRange")     # the Voice tab's pitch-slider bend range
+    PEDAL_1 = _H.value("idPedal1")        # the Assign tab, pedal 1
+    PEDAL_2 = _H.value("idPedal2")        # the Assign tab, pedal 2
+    JACK_SHIFT = _H.value("idJackShift")     # octave shift amount, when a pedal is assigned to it
 
     # The preserve flags decide what a preset load is ALLOWED to overwrite.
     # They are the reason a poke can be accepted, verified, stable — and gone
-    # a moment later. The header's own words:
-    PRES_SURF = 56      # true = preserve surface processing (round, split, mono)
-    PRES_PED = 57       # true = preserve Pedal assignments (Ped1/2, jackShift, min, max)
-    PRES_ENC = 58       # true = preserve encoding (Bend, Ycc, Zcc, routing)
+    # a moment later. `_H.note(...)` has the header's own line on each.
+    PRES_SURF = _H.value("idPresSurf")      # keep the surface processing: rounding, split, mono
+    PRES_PED = _H.value("idPresPed")       # keep the pedal assignments, jack shift, min and max
+    PRES_ENC = _H.value("idPresEnc")       # keep the encoding: bend, the Y and Z ccs, routing
 
-    CONFIG_TO_MIDI = 59 # true = emit the configuration whenever it changes
-    RECI_TYPE = 62      # global FX algorithm
+    CONFIG_TO_MIDI = _H.value("idCfgOut") # true = emit the configuration whenever it changes
+    RECI_TYPE = _H.value("idReciType")      # global FX algorithm
 
     # ── The sound engine's own structure ─────────────────────────────────────
     # Named here because `scripts/archive.py` now has to address them:
     # the vendor's 529 shipped presets state every one of these, and each is a
     # 10.52 id number rather than the archive's own byte. HakenMidi.h:1364-1487.
-    SSET_A = 64         # idSSetA      — spectral set, bank A  (0..37, nSSet=38)
-    SSET_B = 65         # idSSetB      — spectral set, bank B/C
-    BQ_EXT_A = 70       # idBqExtA     — biquad bank A size; 0..5 = 8..48 modes, 6 = variable
-    BQ_EXT_B = 71       # idBqExtB     — biquad bank B size
-    OSC_FIL_TYP_1 = 72  # idOscFilTyp1 — oscillator/filter slot 1's type, 0..19
-    OSC_FIL_TYP_5 = 76  # idOscFilTyp5 — ...slot 5's; 73/74/75 are 2/3/4
-    OSC_FIL_OPT_1 = 77  # idOscFilOpt1 — slot 1's variant; MEANING DEPENDS ON THE TYPE
-    OSC_FIL_OPT_5 = 81  # idOscFilOpt5
-    FIL_EXTRM_1 = 82    # idFilEx1     — audio-rate coefficient update ("extreme")
-    FIL_EXTRM_5 = 86    # idFilEx5
-    BANK_A = 91         # idBankA      — BiqBank / WaveBank / HarMan / Kinetic / ...
-    BANK_B = 92         # idBankB
-    BANK_C = 93         # idBankC      — 0..3 mean DELAYS here, not bank types
-    COL_MODE_B1 = 94    # idColModeB1
-    COL_MODE_A1 = 95    # idColModeA1
-    COL_MODE_B2 = 96    # idColModeB2
-    COL_MODE_A2 = 97    # idColModeA2
-    BANK_PARAM_B = 98   # idBankParamB — deflate (biq) or wave (WaveBank), bank B/C
-    BANK_PARAM_A = 99   # idBankParamA — ...bank A.  NOTE THE ORDER: B is 98, A is 99
-    SG_TYP_1 = 100      # idSgTyp1     — shape generator 1's cycle mode, 0..3
-    SG_TYP_5 = 104      # idSgTyp5
-    TIME_SEL = 105      # idTimeSel    — delay time, 50 ms * 2^n
-    ROW_TYP_1 = 106     # idRowTyp1    — what the AudioL/R matrix rows carry
-    ROW_TYP_2 = 107     # idRowTyp2    — what the SubL/R rows carry
-    ALIAS_DELAY = 108   # idAliasDelay — true to disable nyquist filtering on delay
+    SSET_A = _H.value("idSSetA")         # idSSetA      — spectral set, bank A  (0..37, nSSet=38)
+    SSET_B = _H.value("idSSetB")         # idSSetB      — spectral set, bank B/C
+    BQ_EXT_A = _H.value("idBqExtA")       # idBqExtA     — biquad bank A size; 0..5 = 8..48 modes, 6 = variable
+    BQ_EXT_B = _H.value("idBqExtB")       # idBqExtB     — biquad bank B size
+    OSC_FIL_TYP_1 = _H.value("idOscFilTyp1")  # idOscFilTyp1 — oscillator/filter slot 1's type, 0..19
+    OSC_FIL_TYP_5 = _H.value("idOscFilTyp5")  # idOscFilTyp5 — ...slot 5's; 73/74/75 are 2/3/4
+    OSC_FIL_OPT_1 = _H.value("idOscFilOpt1")  # idOscFilOpt1 — slot 1's variant; MEANING DEPENDS ON THE TYPE
+    OSC_FIL_OPT_5 = _H.value("idOscFilOpt5")  # idOscFilOpt5
+    FIL_EXTRM_1 = _H.value("idFilEx1")    # idFilEx1     — audio-rate coefficient update ("extreme")
+    FIL_EXTRM_5 = _H.value("idFilEx5")    # idFilEx5
+    BANK_A = _H.value("idBankA")         # idBankA      — BiqBank / WaveBank / HarMan / Kinetic / ...
+    BANK_B = _H.value("idBankB")         # idBankB
+    BANK_C = _H.value("idBankC")         # idBankC      — 0..3 mean DELAYS here, not bank types
+    COL_MODE_B1 = _H.value("idColModeB1")    # idColModeB1
+    COL_MODE_A1 = _H.value("idColModeA1")    # idColModeA1
+    COL_MODE_B2 = _H.value("idColModeB2")    # idColModeB2
+    COL_MODE_A2 = _H.value("idColModeA2")    # idColModeA2
+    BANK_PARAM_B = _H.value("idBankParamB")   # idBankParamB — deflate (biq) or wave (WaveBank), bank B/C
+    BANK_PARAM_A = _H.value("idBankParamA")   # idBankParamA — ...bank A.  NOTE THE ORDER: B is 98, A is 99
+    SG_TYP_1 = _H.value("idSgTyp1")      # idSgTyp1     — shape generator 1's cycle mode, 0..3
+    SG_TYP_5 = _H.value("idSgTyp5")      # idSgTyp5
+    TIME_SEL = _H.value("idTimeSel")      # idTimeSel    — delay time, 50 ms * 2^n
+    ROW_TYP_1 = _H.value("idRowTyp1")     # idRowTyp1    — what the AudioL/R matrix rows carry
+    ROW_TYP_2 = _H.value("idRowTyp2")     # idRowTyp2    — what the SubL/R rows carry
+    ALIAS_DELAY = _H.value("idAliasDelay")   # idAliasDelay — true to disable nyquist filtering on delay
 
 
 class Task(IntEnum):
@@ -641,15 +630,15 @@ class Task(IntEnum):
     `tx:` message-bar chatter.
     """
 
-    CUR_GLO_TO_FLASH = 8  # commit the current preset and globals to flash
-    CONFIG_TO_MIDI = 16   # dump the entire current configuration
-    USER_TO_MIDI = 32     # dump hardware/version info and user preset names
-    SYS_TO_MIDI = 39      # dump system preset names
-    LOADS_TO_MIDI = 79    # auto-dump on every subsequent preset load
+    CUR_GLO_TO_FLASH = _H.value("curGloToFlash")  # commit the current preset and globals to flash
+    CONFIG_TO_MIDI = _H.value("configToMidi")   # dump the entire current configuration
+    USER_TO_MIDI = _H.value("userToMidi")     # dump hardware/version info and user preset names
+    SYS_TO_MIDI = _H.value("sysToMidi")      # dump system preset names
+    LOADS_TO_MIDI = _H.value("loadsToMidi")    # auto-dump on every subsequent preset load
 
     # ── The narrow read — CONFIRMED ON HARDWARE 2026-08-02 ───────────────────
-    # "rx: preset's control text to Midi", dated 10.36 (HakenMidi.h:760). It
-    # asks for `s_ConText` ALONE — the six macro labels, the `C=` tag list and
+    # The header (10.52:760, dated 10.36) has it sending the preset's control
+    # text to MIDI: it asks for `s_ConText` ALONE — the six macro labels, the `C=` tag list and
     # the `A=` author.
     #
     # IT WORKS. Measured on the Pi against firmware 10.52, twice: **73 messages
@@ -670,10 +659,10 @@ class Task(IntEnum):
     #   none, so a collection around it closes on QUIET alone. Anything wiring
     #   this up inherits that, and `Dump.complete` is False for a perfectly
     #   good reply.
-    CONT_TXT_TO_MIDI = 22
+    CONT_TXT_TO_MIDI = _H.value("contTxtToMidi")
 
-    # "rx: request analysis names (subset of userToMidi)", dated 10.43
-    # (HakenMidi.h:783).
+    # The header (10.52:783, dated 10.43) has it requesting the analysis
+    # names, a subset of what `userToMidi` returns.
     #
     # IT ANSWERS — 162 messages, carrying `Stream.ANLYS_NAME` (27) and no
     # other: 40 slots, every one of them a single space. That is the same
@@ -681,10 +670,10 @@ class Task(IntEnum):
     # agreeing, and the fact worth having is the narrower one — the task number
     # is LIVE. "Answered with an empty list" and "ignored" are different facts
     # about the firmware and they look identical if nobody asks.
-    ANLYS_TO_MIDI = 50
+    ANLYS_TO_MIDI = _H.value("anlysToMidi")
 
     # ── The two that CHANGE THE LOADED PRESET ───────────────────────────────
-    # "rx: go to prev/next sysPreset", both dated 8.59 (HakenMidi.h:785-786).
+    # Previous and next system preset, both dated 8.59 (HakenMidi.h:785-786).
     # NAMED SO THEY CAN BE RECOGNISED, exactly as `MatOp.BEGIN_POS` is, and
     # given NO BUILDER for the same reason: everything else in this enum is a
     # question, and these two are a preset load. That puts them on the wrong
@@ -697,11 +686,11 @@ class Task(IntEnum):
     # instrument will end up; only its own idea of "next" does. Restoring means
     # sending the inverse and CHECKING THE NAME CAME BACK, which is what
     # `probe_partial_dump.py preset` does under an explicit opt-in flag.
-    DEC_PRESET = 52
-    INC_PRESET = 53
+    DEC_PRESET = _H.value("decPreset")
+    INC_PRESET = _H.value("incPreset")
 
     # ── The one-message matrix edit ──────────────────────────────────────────
-    # "rx: decrement / increment numeric matrix point", both dated 9.70
+    # Step a numeric matrix point down or up, both dated 9.70
     # (HakenMidi.h:824-825). NO ADDRESS AND NO VALUE: they act on whatever the
     # device's own cursor is selecting, which is what makes them the smallest
     # mutation this protocol has and the gentlest first thing to try on an
@@ -713,8 +702,8 @@ class Task(IntEnum):
     # "Numeric" is load-bearing: they step a cell holding a CONSTANT. What they
     # do to a cell naming a formula is not stated anywhere and has not been
     # tried. See `nudge_cell`.
-    NUM_DEC_MAT = 88      # numDecMat — left arrow
-    NUM_INC_MAT = 89      # numIncMat — right arrow
+    NUM_DEC_MAT = _H.value("numDecMat")      # numDecMat — left arrow
+    NUM_INC_MAT = _H.value("numIncMat")      # numIncMat — right arrow
 
 
 class Category(IntEnum):
@@ -723,29 +712,29 @@ class Category(IntEnum):
     A store may only target one of these three — not an arbitrary bank number.
     """
 
-    USER = 0            # catUser  — the 128 user preset slots
-    EDIT_BUFFER = 126   # catEdBuf — what is loaded right now
-    SYSTEM_SLOT = 127   # catSSlot
+    USER = _H.value("catUser")            # catUser  — the 128 user preset slots
+    EDIT_BUFFER = _H.value("catEdBuf")   # catEdBuf — what is loaded right now
+    SYSTEM_SLOT = _H.value("catSSlot")   # catSSlot
 
 
 class CompOpt(IntEnum):
-    COMPRESSOR = 0
-    DRIVE = 1             # "masterTanh"
+    COMPRESSOR = _H.value("masComp")
+    DRIVE = _H.value("masTanh")             # the header's master tanh
 
 
 class ReciType(IntEnum):
     """Values for Mat.RECI_TYPE — the global FX algorithm."""
 
-    SHORT_REVERB = 0
-    MOD_DELAY = 1
-    SWEPT_ECHO = 2
-    ANALOG_ECHO = 3
-    LPF_ECHO = 4
-    HPF_ECHO = 5
-    LONG_REVERB = 6
+    SHORT_REVERB = _H.value("R_shortRev")
+    MOD_DELAY = _H.value("R_modDel")
+    SWEPT_ECHO = _H.value("R_swepEcho")
+    ANALOG_ECHO = _H.value("R_anaEcho")
+    LPF_ECHO = _H.value("R_digEchoLPF")
+    HPF_ECHO = _H.value("R_digEchoHPF")
+    LONG_REVERB = _H.value("R_longRev")
 
 
-HW_OSMOSE = 6  # hw_o49 — the Osmose's hardware-type field value
+HW_OSMOSE = _H.value("hw_o49")  # the Osmose's hardware-type field value
 
 
 # ── Message construction ──────────────────────────────────────────────────────

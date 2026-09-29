@@ -209,7 +209,7 @@ def reading(number: int, value: int) -> str:
     numbered list, so `MATRIX_VALUES` has no block for any of them.
     `_ENGLISH_BY_ID` answers next, for the families sourced into plain
     English above. Everything else falls through to `matrix_names.
-    matrix_value_name`, the GENERATED table (`gen_matrix_names.py`, off the
+    matrix_value_name`, the table read off the derived header (the
     same header this file's other names come from) rather than a second,
     hand-maintained copy of Haken's vocabulary. It is honest either way: an
     id with a real vocabulary block gets its name (`idOscFilTyp1` ->

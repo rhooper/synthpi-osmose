@@ -775,8 +775,10 @@ against which firmware, and what the measurement does not cover.
 ### TWENTY-FOUR STREAM-20 IDS WORE STREAM-24 NAMES
 
 - **TWENTY-FOUR STREAM-20 IDS WORE STREAM-24 NAMES, AND THE HEADER SAID SO ALL
-  ALONG.** `gen_matrix_names.py` harvested the `s_Mat_Poke` block from its
-  banner to the END OF THE FILE. `s_Kinet_Poke` follows it — a stream of its
+  ALONG.** `gen_matrix_names.py` (retired 2026-09-29 for
+  `scripts/gen_haken_header.py`, which parses the whole file into its
+  sections) harvested the `s_Mat_Poke` block from its banner to the END OF
+  THE FILE. `s_Kinet_Poke` follows it — a stream of its
   own, number 24 — and numbers from zero, so it filled every gap in the
   stream-20 table: ids 0, 8, 17..34, 37, 38, 43 and 47 came out `id_k_P`,
   `id_k2_nn`, `id_k2_not5`. **The vendor writes all twenty-four as `(n)`**,
