@@ -119,16 +119,21 @@ as the approach exists.
 MIT, for this project's own work — `LICENSE`. Everything third-party this
 tree carries, transcribes or quotes, and the terms of each, is in `NOTICE`.
 The one unresolved item, Haken Audio's protocol header, is set out in
-`docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing of `HakenMidi.h`.
+`docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing of `HakenMidi.h`. It is not in
+this tree: `INSTALL.md` § 1a says how to obtain it.
 
 ## Credits
 
-Protocol knowledge comes from Haken Audio's own `HakenMidi.h` ("Haken Audio Midi Protocol by
-Lippold Haken, © 1999-2026"). That header carries a copyright notice and no licence grant; this
-project reads it as a description of how the instrument behaves, quotes its wording only where a
-document says so, and does not redistribute it. The copy it was read from is the one bundled in
-[Paul-Dempsey/pachde-CHEM](https://github.com/Paul-Dempsey/pachde-CHEM) — that plugin is MIT, the
-header inside it is not, and bundling does not relicense. pachde-CHEM is the reference
-implementation for EaganMatrix control and is worth reading before inventing anything. The full
-account is `docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing of `HakenMidi.h`; every third party this
-repository carries, transcribes or quotes is listed in `NOTICE`.
+Protocol knowledge comes from Haken Audio's own `HakenMidi.h` (Lippold Haken, copyright
+1999-2025; this instrument runs firmware 10.52 and that is the version this project reads). The
+header carries a copyright notice and no licence grant, so it is neither in this repository nor
+in the wheel: whoever installs the project obtains their own copy and
+`scripts/gen_haken_header.py` derives the protocol tables from it (`INSTALL.md` § 1a). The tree
+names the header's identifiers and numbers as protocol facts and quotes none of its wording — a
+test fails if any line of it reappears. CI obtains its copy from
+[Paul-Dempsey/pachde-CHEM](https://github.com/Paul-Dempsey/pachde-CHEM)'s boneyard at a pinned
+commit, not from this repository; that plugin is MIT, the header inside it is not, and bundling
+does not relicense. pachde-CHEM is the reference implementation for EaganMatrix control and is
+worth reading before inventing anything. The full account is `docs/OSMOSE_MIDI_PROTOCOL.md`
+§ Licensing of `HakenMidi.h`; every third party this repository carries, transcribes or quotes
+is listed in `NOTICE`.

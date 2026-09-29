@@ -22,9 +22,13 @@ history to `rhooper/synthpi-osmose`, **still private**. Open:
 
 - **PARKED — the owner's call, 2026-09-28: "leave it private for now."**
   `CLAUDE.md` § Status names the gate: Haken Audio's permission or an IP
-  opinion on the `HakenMidi.h` prose this tree quotes. When that changes,
-  the flip is `gh repo edit --visibility public` on `rhooper/synthpi-osmose`
-  and nothing else; the tree is already in its public shape.
+  opinion on `HakenMidi.h`. Since 2026-09-29 neither the header nor its
+  wording is in the tree (obtained per install, derived by
+  `scripts/gen_haken_header.py`, gated by `tests/test_haken_header.py`);
+  what remains is the use of its identifiers and numbers as protocol facts.
+  When that changes, the flip is `gh repo edit --visibility public` on
+  `rhooper/synthpi-osmose` and nothing else; the tree is already in its
+  public shape.
 - **Reaching the Pi's control port from the dev Mac.** Python sockets get
   `No route to host` to `10.19.69.138:5510` at once, while `nc -z -G 5` and
   `ssh -o ConnectTimeout=10` connect — the same Mac oddity `CLAUDE.md`

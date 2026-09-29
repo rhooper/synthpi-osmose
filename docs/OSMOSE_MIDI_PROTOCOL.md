@@ -26,7 +26,7 @@ everything else is read from sources, not observed.
 ### Licensing of `HakenMidi.h`
 
 **Checked directly 2026-08-10, not assumed.** `HakenMidi.h` carries a bare copyright
-notice — *"Haken Audio Midi Protocol by Lippold Haken, (C) Copyright 1999-2026"* — and
+notice — Lippold Haken's, 1999-2025 in the 10.52 copy this project reads — and
 no license grant anywhere in the file. It comes from Haken Audio's own private firmware
 repo; a Haken Audio staffer ("Anckorage") confirmed as much on the community developer
 forum. **This project's own code used to claim the header itself was "MIT, via
@@ -49,14 +49,19 @@ version of the protocol header has since been shared inside that same private fo
 under an explicit instruction to keep it there until Haken Audio publishes it —
 i.e. the live state, not a historical one.
 
-**What this means for THIS project**: reverse-engineering the protocol itself (the wire
-format, byte layouts — facts about how the device behaves) sits on different legal
-footing than reproducing Haken's own written expression (the header's exact comments and
-wording) verbatim. `ref/` (the raw header and `ascii_vendor.py`'s derived ASCII copies)
-is gitignored and would not publish with this repo — but committed files, including this
-one, quote the header's own prose directly in places. **Before any public or open-source
-release of this project, get Haken Audio's explicit permission or an actual IP lawyer's
-opinion — this document is neither.**
+**What this means for THIS project, as of 2026-09-29**: reverse-engineering the protocol
+itself (the wire format, byte layouts — facts about how the device behaves) sits on
+different legal footing than reproducing Haken's own written expression (the header's
+exact comments and wording). So the tree holds neither the header nor its wording: the
+file is obtained per install (`INSTALL.md` § 1a), `scripts/gen_haken_header.py` derives a
+gitignored data file from it, `osmose/wire/haken_header.py` reads that at start — refusing
+with the instructions and exit status 3 without it — and `tests/test_haken_header.py`
+fails if any line of the header's text reappears in a tracked file. What the tree commits
+is its own reading — which identifier each enum member stands for, which value blocks are
+honest vocabularies — and the header's identifiers and numbers as protocol facts. Until
+2026-09-29 committed files, including this one, quoted the header's prose directly.
+**Whether the present arrangement is enough for a public or open-source release is still
+a question for Haken Audio or an actual IP lawyer — this document is neither.**
 
 ## Transport and addressing
 

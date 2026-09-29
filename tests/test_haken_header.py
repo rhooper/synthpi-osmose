@@ -75,6 +75,17 @@ def test_the_loader_pins_the_canonical_text_and_names_both_sources():
     assert "/main/" not in hh.BONEYARD_URL
 
 
+def test_install_md_carries_both_sources_and_the_canonical_pin():
+    """The `scripts/vendor/README.md` precedent: the instructions a reader
+    follows must name the same hashes the loader refuses on."""
+    text = (ROOT / "INSTALL.md").read_text(encoding="utf-8")
+    assert "## 1a. The header" in text
+    for digest in (EDITOR_SHA256, BONEYARD_SHA256, CANONICAL_SHA256):
+        assert digest in text, f"INSTALL.md does not carry {digest[:12]}…"
+    assert hh.BONEYARD_URL in text and hh.EDITOR_URL in text
+    assert "gen_haken_header.py --check" in text
+
+
 def test_the_derived_file_the_suite_runs_on_is_10_52(header):
     assert header.schema == hh.SCHEMA
     assert header.text_sha256 == CANONICAL_SHA256

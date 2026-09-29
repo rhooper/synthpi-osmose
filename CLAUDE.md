@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,160: 3,155 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,221: 3,216 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -247,6 +247,15 @@ python3 scripts/clean_loop_capture.py clean FILE --out /tmp/cleaned.json   # wri
 
 python3 scripts/ascii_vendor.py             # grep LIES on HakenMidi.h — make a clean copy FIRST
 python3 scripts/ascii_vendor.py --check     # ...are the copies current?
+
+# THE HEADER — HakenMidi.h 10.52 is NOT IN THIS TREE and the app REFUSES TO
+# START without what is derived from it (INSTALL.md § 1a: obtain it, derive).
+python3 scripts/gen_haken_header.py              # find the header, write ~/.osmose/haken-header.json
+python3 scripts/gen_haken_header.py --check      # ...current? tests/test_haken_header.py runs it
+python3 scripts/gen_haken_header.py --show idSgW    # the header's own line, from YOUR copy — the
+                                                    # answer to "what does the header say"; never quote it
+python3 scripts/gen_haken_header.py --print-instructions   # what the app prints when it refuses
+python3 -m osmose.wire.haken_header              # where the derived tables are, in search order
 
 # NO HARDWARE, NO NETWORK — reading the Haken Editor in ref/ (main tree only; ref/ is gitignored)
 python3 scripts/read_editor_patch.py sends              # every ch16 CC the editor transmits
@@ -1094,6 +1103,18 @@ runs it — the config is not the gate, the test is.
   overlap invariant still passes. `blocks_draw.text_width()` is the ONLY
   measurer and `Box.svg()` the ONLY drawer; the `<svg>` pins its own
   `font-family`.
+- **THE HEADER IS READ, NEVER SHIPPED.** `HakenMidi.h` is obtained per
+  install and `gen_haken_header.py` derives ONE gitignored data file from
+  it; `pyproject.toml` names no such package-data and `test_packaging.py`
+  ASSERTS the wheel lacks it rather than believing that. `deploy.sh`
+  stages it into the tree before the rsync and excludes `ref/`. Two 10.52
+  copies exist and are NOT byte-identical: the pin is on the CANONICAL
+  text, and the raw hash is provenance.
+- **THE HEADER'S WORDING NEVER ENTERS THE TREE, AND THE GATE READS THE
+  JSON, NOT A LIST.** `test_no_header_wording_is_in_the_tree` normalises
+  every comment of the loaded header and searches every tracked file;
+  24 characters is where ordinary English stops colliding. A document that
+  needs the header's line says `--show`; it never quotes.
 
 ## Testing
 
@@ -1306,9 +1327,16 @@ revision 0007. Do not delete the `v1-final` tag.
 - **`HakenMidi.h`'s license is unresolved.** The header carries a bare
   copyright notice with no grant; this project's own prior claim that it
   was "MIT, via pachde-CHEM" was wrong and corrected 2026-08-10 (see
-  `docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing of `HakenMidi.h`). **Get Haken
-  Audio's explicit permission or a real IP opinion before any public or
-  open-source release** — the explicit long-term goal of this project.
+  `docs/OSMOSE_MIDI_PROTOCOL.md` § Licensing of `HakenMidi.h`). **Since
+  2026-09-29 neither the header nor its wording is in the tree**: it is
+  obtained per install (`INSTALL.md` § 1a), `scripts/gen_haken_header.py`
+  derives a gitignored data file, `osmose/wire/haken_header.py` reads it at
+  start — refusing with the instructions and exit 3 without it — and
+  `tests/test_haken_header.py` fails if a line of the header's text
+  reappears. What the tree commits is the header's identifiers and numbers,
+  as protocol facts. **Whether that suffices for a public or open-source
+  release is still Haken Audio's or an IP lawyer's call** — the explicit
+  long-term goal of this project.
 
   **THE PUBLICATION TREE EXISTS AND IS STILL PRIVATE, 2026-09-28.** This
   `main` is a single-commit orphan (v3.0.0) with no vendor data in it or

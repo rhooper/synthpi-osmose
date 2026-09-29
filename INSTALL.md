@@ -55,8 +55,9 @@ What you do not have to install:
 
 - **Fonts.** `deploy/fonts/` is bundled and registered by the app before any
   face is resolved, on both machines. `deploy/fonts/README.md` says why.
-- **The vendor sources.** `ref/` (the Haken editor and its header) is
-  gitignored and only the scripts that read it need it; each says so.
+- **The vendor sources beyond the header.** `ref/` (the Haken Editor) is
+  gitignored and only the scripts that read it need it; each says so. The
+  header itself is required, once — § 1a.
 - **Audio-capture libraries beyond pip.** `numpy`, `sounddevice` and `Pillow`
   are the `tools` extra (and in `requirements.txt`) for the capture scripts
   under `scripts/`.
@@ -68,6 +69,55 @@ The preset database is created on first run. `osmose/store/presets.py`'s
 `_data_dir()` states the search order (`OSMOSE_DATA_DIR`, then the XDG data
 directory if a database is already there, then the tree). It is gitignored
 and a deploy never touches it.
+
+## 1a. The header
+
+**`HakenMidi.h` is not in this repository, and the app will not start without
+what is derived from it.** It is Haken Audio's protocol header for the
+EaganMatrix — Lippold Haken's copyrighted file, carrying a notice and no
+licence grant — and this project reads it rather than redistributes it:
+every id name, every value word and every enum under `osmose/wire/` comes
+out of the reader's own copy, derived once into a data file that is
+gitignored and never in the wheel. The version must be **10.52**, the
+firmware this instrument runs; any other is refused by name.
+
+Two copies of 10.52 are known, and either derives the same tables:
+
+```bash
+# EITHER  the Haken Editor, build 1052, from https://www.hakenaudio.com/editor-and-firmware
+#         — the file is HE/User Guides/HakenMidi.h inside it
+#           (sha256 b7421dcd47f20280055aeb5e64222157682833b8ad5e1904ac54103d3eae6a20)
+# OR      the copy pachde-CHEM keeps in its boneyard, at a pinned commit
+#           (sha256 76bce1deb6060510dec99111ec72305e8dba0895b040547ceb00b5dac2b82ddc)
+curl -O https://raw.githubusercontent.com/Paul-Dempsey/pachde-CHEM/0558c20feaaa590a302e214de2ac54c1c57e7419/boneyard/HakenMidi-10.52.h
+
+python3 scripts/gen_haken_header.py HakenMidi-10.52.h   # derives ~/.osmose/haken-header.json
+python3 scripts/gen_haken_header.py --check              # ...and proves it is current
+python3 scripts/gen_haken_header.py --show idFormOp      # the header's own line, from your copy
+```
+
+The two raw files differ in encoding and line endings (the editor's is
+Windows-1252 with CRLF; the boneyard copy was re-encoded upstream and lost
+two quote characters to U+FFFD), so the generator pins the **canonical**
+text — sha256 `5c97aa465dc5405f4bc152130c3efe079cb0a949b87c4c782b08a04924c4f62b` after
+decoding, transliteration and line-ending normalisation — and records the
+raw hash as provenance. pachde-CHEM's `src/em/HakenMidi.h` is 10.7x and is
+refused by that pin.
+
+Where the derived file goes, in the order the app looks: `$OSMOSE_HAKEN_TABLES`
+(set but absent is an error, not a fall-through), `~/.osmose/haken-header.json`
+(the generator's default — one derivation serves every clone, worktree and
+wheel install on the machine), then beside the package at
+`osmose/wire/haken-header.json` (what `scripts/deploy.sh` stages for the
+Pi). `--out PATH` writes elsewhere. The generator finds the header through
+`$OSMOSE_HAKEN_HEADER`, `$HAKEN_EDITOR_REF`, any `ref/` above the tree, or
+`~/.osmose/`; a positional path overrides all of them.
+
+Without the derived file, `python3 -m osmose.qt.app`, every script and
+`pytest` print these instructions and exit with status 3. The suite's
+`tests/test_haken_header.py` runs the generator's `--check` where a header
+is present, and asserts everywhere that none of the header's wording is in
+the tree. CI obtains the boneyard copy itself, at that same pinned commit.
 
 ## 2. The instrument
 
@@ -100,6 +150,13 @@ restart. It is idempotent and safe to re-run after a flag change or
 an OS upgrade. `--rotate` sets the display and the touch matrix from one
 value so the two cannot drift; the default is what this panel needs. Run it
 on the Pi directly as `~/osmose/deploy/pi/install.sh --help` for the rest.
+
+**The derived header tables ride along.** `deploy.sh` stages
+`~/.osmose/haken-header.json` (§ 1a) into the tree before the rsync,
+checks it against the header when one is on this machine, and aborts if
+there is nothing to stage — the Pi never holds the header itself, `ref/` is
+no longer rsynced, and the installer's verification pass reports
+`ok   haken header tables`.
 
 **Python 3.14 on the Pi.** Trixie ships 3.13 and the app's floor is 3.14, for
 a reason that is not a preference (`pyproject.toml` says which). The installer
@@ -172,6 +229,7 @@ entry, so it takes `sudo systemctl restart lightdm`.
 ssh synthpi.local 'grep "osmose surface" ~/.xsession-errors | tail -1'   # the build that is running
 ssh synthpi.local 'tail -20 ~/.xsession-errors'                        # ...and what it said since
 python3 scripts/osmosectl.py --host synthpi.local --port 5510 status
+ssh synthpi.local '~/osmose/.venv/bin/python3 -m osmose.wire.haken_header'   # where the derived tables are
 ```
 
 The banner names the build, the Qt version and the start time. Within a few

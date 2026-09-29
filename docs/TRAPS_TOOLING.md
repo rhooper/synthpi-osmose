@@ -6,7 +6,7 @@ of these still lives there, one to three lines with a pointer to the
 heading below. **This file is the evidence** — what was measured, when,
 against which firmware, and what the measurement does not cover.
 
-22 traps. `CLAUDE.md` § Traps is the index.
+24 traps. `CLAUDE.md` § Traps is the index.
 
 ---
 
@@ -590,3 +590,102 @@ same reason.
 **What it does NOT cover:** none of this has been looked at on the Pi, where
 the fonts differ (see the trap about Piboto Condensed). The generator is a
 Mac-side document tool and nothing renders it on the panel.
+
+### THE HEADER IS READ, NEVER SHIPPED
+
+- **THE HEADER IS READ, NEVER SHIPPED.** `HakenMidi.h` is Haken Audio's
+  copyrighted protocol header with no licence grant, and until 2026-09-29
+  this tree carried a transcription of it: a generated module of its id
+  names and value words, the enums typed out in `osmose/wire/haken.py`, and
+  its sentences quoted in help text and docs. Now whoever installs the
+  project obtains the 10.52 header themselves (`INSTALL.md` § 1a),
+  `scripts/gen_haken_header.py` derives ONE data file from it —
+  `~/.osmose/haken-header.json` by default — and `osmose/wire/haken_header.py`
+  is the only reader. `haken.py` and `matrix_names.py` call its `require()`
+  at import, so the app, every script and every stray import refuse the
+  same way without it: the obtaining instructions on stderr, exit status 3,
+  no traceback. `tests/conftest.py` asks first and calls `pytest.exit` once.
+
+**Why a data file and not a generated module.** A `.py` under the package
+ships in the wheel whatever `pyproject.toml` says — `build_py` takes every
+module it finds, and only a custom build step in a setup script — which this
+tree has never had — could exclude one. A data
+file ships only if `package-data` names it, and `include-package-data`
+plus a stale `*.egg-info/SOURCES.txt` can still drag one in, so
+`tests/test_packaging.py` builds the wheel and ASSERTS the JSON's absence.
+The file is gitignored; `test_haken_header.py` asserts it is untracked.
+
+**Two 10.52 copies exist and they are not byte-identical.** The Haken
+Editor build-1052 download carries the header as Windows-1252 with CRLF
+(108,416 bytes, raw sha256 `b7421dcd47f2…`); pachde-CHEM's `boneyard/`
+copy was re-encoded upstream to UTF-8 with LF and its two curly quotes
+(line 401) came through as U+FFFD (106,719 bytes, raw `76bce1deb606…`).
+Decoded, transliterated through the table `scripts/ascii_vendor.py` always
+had, and LF-ended, they are the same 1,701 ASCII lines: canonical sha256
+`5c97aa465dc5…`. The pin is on THAT text; the raw hash is recorded as
+provenance and never compared against. pachde-CHEM's `src/em/HakenMidi.h`
+is 10.7x (1,852 lines, 1999-2026) and fails the pin by itself — no version
+sniffing.
+
+**The Pi never holds the header.** `scripts/deploy.sh` resolves the derived
+file through the loader's own search, checks it against the header when
+one is on the dev machine, copies it to `osmose/wire/haken-header.json`
+BEFORE the rsync (the `_version.txt` precedent), and aborts with nothing to
+stage — `--delete` would otherwise strip the Pi's copy. It also excludes
+`ref/`, which every deploy had carried to the appliance in full, header
+included. `install.sh` checks the tables in phase 5; `session.sh` sleeps a
+minute on exit 3 instead of reprinting the instructions every two seconds.
+Worktrees have no `ref/`, so the generator walks UP for one; the loader's
+`~/.osmose/` default is what lets one derivation serve every worktree.
+
+**What the parse found.** The retired `scripts/gen_matrix_names.py`
+harvested the s_Mat_Poke VALUE blocks from the banner to the END of the
+file, so `s_Conv_Poke`'s `id_c_dat3 = 7` merged into matrix id 7
+(`idSwTogInst`), the density check saw a collision, and the real
+three-word vocabulary (`octPedSw`/`octPedTog`/`octPedInst`) was thrown
+away for the life of that table. The generator parses the whole file into
+its banner sections, and a key is a key only within its own. `R_mask`, a
+bit mask one past `R_longRev`, is dropped by name the way `rDials` is.
+
+**What it does NOT cover:** the loader trusts the JSON's recorded canonical
+hash and schema; it does not re-hash a header, because the Pi has none.
+`--check` needs the header and skips BY NAME where there is none.
+
+### THE HEADER'S WORDING NEVER ENTERS THE TREE, AND THE GATE READS THE JSON, NOT A LIST
+
+- **THE HEADER'S WORDING NEVER ENTERS THE TREE, AND THE GATE READS THE
+  JSON, NOT A LIST.** `tests/test_haken_header.py::test_no_header_wording_is_in_the_tree`
+  takes every comment of the LOADED header — the trailing note on each
+  enumerator, its continuation lines, every comment-only line — normalises
+  it (lower case, whitespace collapsed, quotes and dashes folded), keeps
+  what is 24 characters or longer and not merely a list of identifiers, and
+  asserts none of it occurs in any file `git ls-files` names. 1,073 phrases;
+  the day it was written, 171 hits in 42 files, every one rewritten as this
+  project's words with the line cited, or a removal marker where the file
+  is a dated snapshot.
+
+**Why 24, and why no allow-list.** Below 24 characters the header's captions
+are ordinary English — "compressor ratio", "light action", "eq frequency" —
+and a gate there would fail on prose that owes the header nothing; those
+short captions are policed by hand. Above it, every collision found was a
+quotation. An allow-list would be a second vocabulary nobody argues with
+again: a generic phrase that trips the gate gets the project's text
+reworded, which is cheap, and the report names each hit.
+
+**Why the JSON and not `ref/`.** The gate must run wherever the suite does —
+CI, a clone that followed INSTALL.md, the dev machine — and none of those
+is promised a `ref/`. The derived file IS the header's text, so reading it
+is the same check with no second source to drift.
+
+**What replaces a quotation.** Identifiers, numbers, expressions
+(`W+X+Y+Z`) and line citations are facts and stay. A document that needs
+the header's own line says `python3 scripts/gen_haken_header.py --show
+idFormOp`, which prints it from the reader's copy. Help text on the panel
+composes the project's sentence with `haken_header.note(...)` at import,
+so the header's words can still reach the screen — from the reader's file,
+never from the tree.
+
+**What it does NOT cover:** a quotation split across two string literals or
+wrapped with intervening markup normalises to something the phrase search
+does not see; the sweep that emptied the gate went through every site by
+hand, and the policy — no quotations — is what the next reader holds to.
