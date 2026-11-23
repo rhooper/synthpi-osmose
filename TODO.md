@@ -71,6 +71,10 @@ below is what the suite and the Mac's renders could not answer.
   CHANGE PASSWORD relies on it); (5) `nmcli -t -g 802-11-wireless.ssid`
   escapes `:` the way `-f` output does (`split_terse` assumes so); (6) a wrong
   key reports "wrong password; reconnected to …" and leaves no profile behind.
+  **If (4) shows reuse, also check (7):** does a WRONG key typed into CHANGE
+  PASSWORD get saved into the reused profile on failure? The undo deletes only
+  profiles the attempt CREATED, so it cannot restore an overwritten key —
+  which would break the owner's "a typo never leaves a bad key saved" rule.
 - **A USB keyboard on the Pi**: the session runs no window manager, so check
   that keys reach the window at all; if not, `requestActivate()` on the shell
   window is the fix in scope.
