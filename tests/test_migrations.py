@@ -813,3 +813,71 @@ def test_migrations_run_against_the_redirected_path(tmp_path):
     store = PresetDatabase.load()
     assert str(tmp_path) in store.url
     assert revision(tmp_path / "test-only.db") == head()
+
+
+# ── 0009: the owner's saved settings ──────────────────────────────────────────
+
+def test_the_model_DOCUMENTS_the_setting_index_the_chain_creates(tmp_path):
+    """Same arrangement as `uq_addressless_name`'s test above: the model's
+    Index builds nothing, so compile it and require sqlite_master to hold the
+    same statement 0009's raw SQL wrote. Autogenerate cannot ask — it cannot
+    reflect an expression index."""
+    from sqlalchemy.dialects import sqlite as sqlite_dialect
+    from sqlalchemy.schema import CreateIndex
+
+    path = tmp_path / "settings-index.db"
+    PresetDatabase(url=f"sqlite:///{path}")
+    connection = sqlite3.connect(path)
+    try:
+        built = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='index' AND name=?",
+            ("uq_setting_name",)).fetchone()
+    finally:
+        connection.close()
+    assert built is not None, "0009 did not create the index at all"
+
+    declared = next(index for index in Base.metadata.tables["preset_settings"].indexes
+                    if index.name == "uq_setting_name")
+    compiled = str(CreateIndex(declared).compile(dialect=sqlite_dialect.dialect()))
+
+    assert _one_line(compiled) == _one_line(built[0])
+
+
+def test_0009_is_a_no_op_on_a_database_that_already_has_the_table(tmp_path):
+    """A database carrying the table while alembic_version still says 0008 —
+    an offline `--sql` run applied by hand — must come up, not refuse writes."""
+    path = tmp_path / "half.db"
+    PresetDatabase(url=f"sqlite:///{path}")
+    connection = sqlite3.connect(path)
+    connection.execute("UPDATE alembic_version SET version_num = '0008'")
+    connection.commit()
+    connection.close()
+
+    store = PresetDatabase(url=f"sqlite:///{path}")
+    assert store.trustworthy
+    assert revision(path) == head()
+
+
+def test_0009_downgrades_cleanly_and_leaves_presets_alone(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    path = tmp_path / "down.db"
+    store = PresetDatabase(url=f"sqlite:///{path}")
+    store.record(Observation(Source.SCAN, "alenvers", (30, 7)))
+    engine = create_engine(f"sqlite:///{path}")
+    config = Config()
+    config.set_main_option("script_location", str(schema.MIGRATIONS))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0008")
+    engine.dispose()
+
+    connection = sqlite3.connect(path)
+    try:
+        assert connection.execute(
+            "SELECT name FROM sqlite_master WHERE name IN "
+            "('preset_settings', 'uq_setting_name')").fetchall() == []
+        assert connection.execute("SELECT name FROM presets").fetchall() == [("alenvers",)]
+    finally:
+        connection.close()

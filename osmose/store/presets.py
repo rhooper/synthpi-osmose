@@ -69,6 +69,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Computed,
+    ForeignKey,
     Index,
     Integer,
     LargeBinary,
@@ -216,6 +217,11 @@ FACTORY_BANKS = (30, 31, 32, 33, 34)
 ALL_BANKS = FACTORY_BANKS
 PLAYLIST_BANKS = tuple(range(30))
 PROGRAMS_PER_BANK = 128
+
+
+# The longest a setting's name may be, which is `preset_settings.name`'s width.
+# SQLite would store more and enforce nothing, so the store trims to it.
+SETTING_NAME_MAX = 48
 
 
 def _now() -> str:
@@ -546,6 +552,46 @@ class Preset(Base):
                 tuple(self.macros or []), self.slider_macro, self.bank, self.program)
 
 
+class PresetSetting(Base):
+    """One saved setting: a named state the owner captured against a preset.
+
+    OURS, like `Preset.favourite` and for the same reason — the protocol has no
+    such concept, so this table is the only place the answer can be kept. That
+    is why `record()` never writes here and a scan cannot reach it: a setting
+    belongs to a PLACED row (`save_setting` refuses an unplaced slot), and the
+    row is updated in place by every later observation, so the setting follows
+    the slot.
+
+    `state` is OPAQUE to the store. The caller that built it owns its shape, and
+    the store's whole promise is to hand back what it was given — string keys
+    included, because JSON has no others.
+
+    THE UNIQUE INDEX IS DOCUMENTATION AND BUILDS NOTHING, as `Preset`'s is:
+    revision 0009's raw SQL creates `uq_setting_name`, and
+    `test_the_model_DOCUMENTS_the_setting_index_the_chain_creates` is what
+    keeps the two spellings identical. `ondelete="CASCADE"` is the same kind of
+    statement: SQLite only honours it under `PRAGMA foreign_keys=ON`, which
+    nothing here sets, so the reads JOIN to `presets` and a dangling row is
+    invisible instead of wrong.
+    """
+
+    __tablename__ = "preset_settings"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    preset_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("presets.id", ondelete="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(SETTING_NAME_MAX), nullable=False)
+    state: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # ISO-8601 UTC strings, `_now()`'s format, for `snapshot_at`'s reasons.
+    created_at: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+
+    __table_args__ = (
+        Index("uq_setting_name", "preset_id", func.lower(name), unique=True),
+    )
+
+
+
 class Source(Enum):
     """Who is speaking about a preset, and therefore how much they may say.
 
@@ -764,6 +810,25 @@ class Row:
                 "author": self.author, "tags": list(self.tags),
                 "macros": list(self.macros), "slider_macro": self.slider_macro,
                 "favourite": self.favourite}
+
+
+@dataclass(frozen=True)
+class SettingRow:
+    """A detached copy of one saved setting, with the slot it belongs to.
+
+    `bank` and `program` come from the preset row it is joined to, which is how
+    a caller addresses a setting without holding a preset id. `state` is the
+    caller's own dict, returned as stored and never interpreted here. Frozen,
+    since it is handed to Qt and compared in tests; the dict inside is a copy
+    nobody else holds.
+    """
+
+    id: int
+    bank: int
+    program: int
+    name: str
+    state: dict
+    updated_at: str
 
 
 def _detach(row: Preset) -> Row:
@@ -1146,6 +1211,135 @@ class PresetDatabase:
             if row is not None:
                 row.favourite = bool(on)
                 session.commit()
+
+    # ── Saved settings: ours, like the star ──────────────────────────────
+
+    @staticmethod
+    def _setting_row(setting: PresetSetting, preset: Preset) -> SettingRow:
+        return SettingRow(id=setting.id, bank=preset.bank, program=preset.program,
+                          name=setting.name, state=dict(setting.state or {}),
+                          updated_at=setting.updated_at or "")
+
+    def settings_for(self, bank: int, program: int) -> list[SettingRow]:
+        """The settings saved against one slot, by `lower(name)`.
+
+        JOINED TO `presets`, AND THAT IS WHAT MAKES A DANGLING ROW HARMLESS.
+        SQLite will not cascade a delete without `PRAGMA foreign_keys=ON`, which
+        nothing here enables, so a setting whose preset row has gone is simply
+        never returned. Review Focus 3: nothing crashes, nothing is listed.
+        """
+        with self._session() as session:
+            rows = session.execute(
+                select(PresetSetting, Preset)
+                .join(Preset, Preset.id == PresetSetting.preset_id)
+                .where(Preset.bank == bank, Preset.program == program,
+                       Preset.name.is_not(None))
+                .order_by(func.lower(PresetSetting.name), PresetSetting.id)).all()
+            return [self._setting_row(s, p) for s, p in rows]
+
+    def all_settings(self) -> list[SettingRow]:
+        """Every saved setting, in slot order and then name order.
+
+        What the browser lists, and what the export writes — the one ordering,
+        so an export is the same bytes whenever the data is.
+        """
+        with self._session() as session:
+            rows = session.execute(
+                select(PresetSetting, Preset)
+                .join(Preset, Preset.id == PresetSetting.preset_id)
+                .where(Preset.bank.is_not(None), Preset.program.is_not(None),
+                       Preset.name.is_not(None))
+                .order_by(Preset.bank, Preset.program,
+                          func.lower(PresetSetting.name), PresetSetting.id)).all()
+            return [self._setting_row(s, p) for s, p in rows]
+
+    def setting(self, setting_id: int) -> SettingRow | None:
+        with self._session() as session:
+            found = session.execute(
+                select(PresetSetting, Preset)
+                .join(Preset, Preset.id == PresetSetting.preset_id)
+                .where(PresetSetting.id == setting_id)).first()
+            return self._setting_row(*found) if found is not None else None
+
+    def save_setting(self, bank: int, program: int, name: str,
+                     state: dict) -> SettingRow | None:
+        """Save `state` under `name` against a slot; None if no preset is there.
+
+        The explicit user command, written like `set_favourite` and for the
+        same reason: it is not an observation of anything, so it is not a
+        `record()` and a scan cannot undo it.
+
+        A PLACED ROW ONLY — one with an address and a name, as `at()` reads it.
+        A slot that was never scanned, or was scanned and holds nothing, has no
+        row to hang a setting on, and `None` is how the caller learns that.
+
+        A NAME ALREADY HELD, IN ANY CASE, IS OVERWRITTEN (Review Focus 4). The
+        index is on `lower(name)`, so inserting `bright` beside `Bright` would
+        raise; to a person saving it twice they are one setting, so the row is
+        updated in place — its id kept, the newer spelling adopted — and
+        nothing raises. An empty name is a caller's bug and raises ValueError;
+        that is the one other thing this refuses, and it is not a quiet None
+        because None here means "no such slot".
+        """
+        name = (name or "").strip()[:SETTING_NAME_MAX].strip()
+        if not name:
+            raise ValueError("a setting needs a name")
+        with self._session() as session:
+            preset = session.scalar(select(Preset).where(
+                Preset.bank == bank, Preset.program == program,
+                Preset.name.is_not(None)))
+            if preset is None:
+                return None
+            now = _now()
+            setting = session.scalar(select(PresetSetting).where(
+                PresetSetting.preset_id == preset.id,
+                func.lower(PresetSetting.name) == name.lower()))
+            if setting is None:
+                setting = PresetSetting(preset_id=preset.id, name=name,
+                                        state=state, created_at=now,
+                                        updated_at=now)
+                session.add(setting)
+            else:
+                setting.name = name
+                setting.state = state
+                setting.updated_at = now
+            session.commit()
+            return self._setting_row(setting, preset)
+
+    def rename_setting(self, setting_id: int, name: str) -> bool:
+        """Rename; False on a clash with another setting of that preset, on an
+        empty name, or when there is no such setting.
+
+        Changing only the CASE of its own name is not a clash. The index is
+        case-insensitive, so the check has to exclude the row itself or `bright`
+        could never become `Bright`.
+        """
+        name = (name or "").strip()[:SETTING_NAME_MAX].strip()
+        if not name:
+            return False
+        with self._session() as session:
+            setting = session.get(PresetSetting, setting_id)
+            if setting is None:
+                return False
+            clash = session.scalar(select(PresetSetting.id).where(
+                PresetSetting.preset_id == setting.preset_id,
+                PresetSetting.id != setting.id,
+                func.lower(PresetSetting.name) == name.lower()))
+            if clash is not None:
+                return False
+            setting.name = name
+            setting.updated_at = _now()
+            session.commit()
+            return True
+
+    def delete_setting(self, setting_id: int) -> bool:
+        with self._session() as session:
+            setting = session.get(PresetSetting, setting_id)
+            if setting is None:
+                return False
+            session.delete(setting)
+            session.commit()
+            return True
 
     def get(self, name: str) -> Row | None:
         with self._session() as session:
@@ -1539,8 +1733,15 @@ class PresetDatabase:
 
     def export_json(self, path: Path | None = None) -> Path:
         path = Path(path or EXPORT_PATH)
+        # SETTINGS ARE OWNER DATA, like `favourite`: nothing on the instrument
+        # can say them again, so the export is the only copy that survives a
+        # reimage. Addressed by SLOT and not by row id, which is not stable
+        # across databases.
         payload = {"presets": [r.to_dict() for r in self.ordered()],
-                   "empty": sorted(self.empty)}
+                   "empty": sorted(self.empty),
+                   "settings": [{"bank": s.bank, "program": s.program,
+                                 "name": s.name, "state": s.state}
+                                for s in self.all_settings()]}
         temporary = Path(str(path) + ".tmp")
         temporary.write_text(json.dumps(payload, indent=1))
         temporary.replace(path)
@@ -1580,4 +1781,18 @@ class PresetDatabase:
             bank, program = slot.split(":")
             self.record(Observation(source=Source.IMPORT, name=None,
                                     slot=(int(bank), int(program))))
+        # AFTER THE PRESETS LOOP, so every placed row the settings hang on
+        # exists. A setting whose slot is not in this database — or has no
+        # name, or holds nothing — is skipped and logged rather than invented
+        # a preset for: a setting is a view onto a preset this library has.
+        for entry in data.get("settings", []):
+            bank, program = entry.get("bank"), entry.get("program")
+            name = (entry.get("name") or "").strip()
+            if bank is None or program is None or not name:
+                log.warning("import: skipping a malformed setting %r", entry)
+                continue
+            if self.save_setting(bank, program, name,
+                                 entry.get("state") or {}) is None:
+                log.warning("import: skipping setting %r for %d:%d — no such "
+                            "preset here", name, bank, program)
         return added
