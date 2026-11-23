@@ -47,6 +47,10 @@ IGNORED: dict[type, str] = {
                 "protocol surface (docs/OSMOSE_MIDI_PROTOCOL.md § The DSP "
                 "load) with an independent reader in probe_favourite.py's "
                 "differ, so nothing here should re-grow a UI without reason.",
+    ev.SettingApply: "saved settings, Task 6 — `CurrentPreset.setting` and "
+                     "the applier's progress/abort note. The engine logs "
+                     "every transition meanwhile, and nothing on the panel "
+                     "can start an apply until that task wires the browser.",
 }
 
 

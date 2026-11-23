@@ -82,6 +82,7 @@ from .events import (
     PresetIdentity,
     Ribbon,
     ScanProgress,
+    SettingApply,
     SliderMacro,
     Stale,
     StashChanged,
@@ -95,6 +96,7 @@ from .modes import Mode
 from .observations import observation_from_dump
 from .scanner import Scanner, slots_for
 from .scheduler import Scheduler, Task
+from .setting_apply import ABORTED, DONE, Applier
 from .setting_state import SettingState
 from .stash import Stash
 from .state import (
@@ -273,9 +275,12 @@ class Engine:
         # change in `_publish_identity` (a front-panel change has no recall).
         self._formula_edits: dict[int, dict[int, int]] = {}
         # The name of the saved setting last filed or applied, "" for none.
-        # Written by `save_setting`; a later task reads it to say which
-        # setting the surface is showing.
+        # Written by `save_setting` and by an applier reaching DONE; cleared
+        # by every `recall()`, since a recall puts the stored preset back.
         self._setting_name = ""
+        # The saved setting being put back, if one is — `core/setting_apply.py`.
+        # Kept once finished, so what it last said can still be asked.
+        self._applier: Applier | None = None
         self._stale = {facet: False for facet in STALE_FACETS}
         self._reading = False
         self._connected = False
@@ -439,6 +444,13 @@ class Engine:
         # asks `Driver.silent` itself for the recall-gate/outbound-hold half;
         # this is the mode half, the same split `pulse()`'s two checks make.
         add(Task("looper-play", self._pump_looper, period_s=EVERY_TICK_S))
+        # A SAVED SETTING'S APPLIER, OUTBOUND LIKE THE TWO ABOVE AND AHEAD OF
+        # `inbound` ON PURPOSE. The dump that starts it is heard in `inbound`,
+        # and its first step is DEFERRED behind that dump's patch build (see
+        # `_apply_dump`) — so registered here it cannot run a phase on the
+        # very tick the dump arrived, ahead of the build. NORMAL only: a scan
+        # owns the instrument, and `begin_scan` aborts it anyway.
+        add(Task("setting-apply", self._pump_setting, period_s=EVERY_TICK_S))
         add(Task("inbound", self._inbound, period_s=EVERY_TICK_S, modes=both))
         add(Task("scan-pump", self._pump_scan, period_s=EVERY_TICK_S,
                  modes=frozenset({Mode.SCANNING})))
@@ -1132,6 +1144,7 @@ class Engine:
             # exact failure the backstops exist to prevent.
             self._conversation.device_lost()
             self._collector.abandon()
+            self._abort_setting("the instrument went away")
             self._scheduler.disarm("sync-backstop")
             # `device_lost` cleared the read table; the deadline that named it
             # has to go with it, or it fires against an empty table for ever.
@@ -1175,6 +1188,12 @@ class Engine:
         # saved setting is built from, and it must never outlive the pokes).
         # After the scan refusal, because a refused recall changes nothing.
         self._formula_edits.clear()
+        # ...AND A SETTING BEING APPLIED STOPS, sending nothing more: what is
+        # left of it is aimed at the preset this recall is leaving. The name
+        # goes too, since a recall puts the STORED preset back.
+        # `recall_setting` arms its own applier only after this returns.
+        self._abort_setting("a preset was recalled")
+        self._setting_name = ""
         now = self._now
 
         # 0. THE HORIZON, BEFORE ANYTHING IS ASKED. A recall does not open a
@@ -1375,6 +1394,24 @@ class Engine:
         # dump carrying no block for the selector that was asked for says
         # nothing about it and is passed over.
         self._note_formula(dump)
+
+        # ── A SAVED SETTING STARTS HERE, AFTER THE FORMULA AND THE FACETS ──
+        #
+        # Only an APPLIED dump (a leftover is turned away by `admit` before
+        # this) and only the one the applier recognises: a configuration of
+        # the setting's own preset. Its first step is DEFERRED, and deferred
+        # AFTER `_apply_facets` queued "patch-build" — `Scheduler.defer` runs
+        # in insertion order — so the CONFIG phase compares against this
+        # preset's `_matrix_config` and not the seed's or the last preset's.
+        applier = self._applier
+        if (decision.applied and applier is not None
+                and applier.on_dump(dump)):
+            log.info("setting %r: %r has loaded — applying what differs",
+                     applier.name, applier.preset_name)
+            self.events.publish(SettingApply(state="applying",
+                                             name=applier.name))
+            self._scheduler.defer("setting-apply",
+                                  lambda: self._pump_setting(self._now))
 
         if decision.applied:
             # The cell count is here rather than left to `--log debug` because
@@ -1966,6 +2003,81 @@ class Engine:
                  saved.bank, saved.program)
         self.events.publish(LibraryChanged())
         return saved
+
+    # ── Saved settings: applying one ─────────────────────────────────────
+
+    def recall_setting(self, setting_id: int) -> bool:
+        """Recall a setting's preset, and arm the applier that follows it.
+
+        Returns whether the recall went out. NOTHING OF THE SETTING IS SENT
+        HERE: the applier waits for this recall's own configuration dump
+        (`_apply_dump`) and only then sends what differs, through the
+        ordinary edit calls. See `core/setting_apply.py`.
+        """
+        try:
+            row = self._store.setting(int(setting_id))
+            preset = (self._store.at(row.bank, row.program)
+                      if row is not None else None)
+        except Exception as error:  # noqa: BLE001 — as `save_setting`
+            log.error("setting %s not recalled: %s", setting_id, error)
+            return False
+        if row is None or preset is None:
+            log.warning("setting %s not recalled: it, or its preset, is not "
+                        "in the library", setting_id)
+            return False
+        try:
+            state = SettingState.from_json(row.state)
+        except (ValueError, TypeError, KeyError) as error:
+            log.error("setting %r not recalled: cannot read it: %s",
+                      row.name, error)
+            return False
+        if self._conversation.mode is Mode.SCANNING:
+            log.warning("setting %r not recalled: a scan owns the instrument",
+                        row.name)
+            return False
+        self.recall(row.bank, row.program)
+        self._applier = Applier(state, row.name, preset.name, self._now)
+        log.info("setting %r: recalled bank %d program %d — waiting for its "
+                 "configuration", row.name, row.bank, row.program)
+        self.events.publish(SettingApply(state="waiting", name=row.name))
+        return True
+
+    def _pump_setting(self, now: float) -> None:
+        """One step of the applier, and the event if it changed state.
+
+        THE PHASE IS READ BEFORE THE STEP, because the step is what flips it —
+        asked afterwards, the tick it finished would go unreported.
+
+        A step still DEFERRED behind a patch build is left to that deferral:
+        the periodic task must not run the first phase ahead of it.
+        """
+        applier = self._applier
+        if applier is None or applier.finished:
+            return
+        if self._scheduler.deferred("setting-apply"):
+            return
+        was = applier.phase
+        applier.step(self, now)
+        if applier.phase != was:
+            self._setting_moved(applier)
+
+    def _abort_setting(self, note: str) -> None:
+        applier = self._applier
+        if applier is None or applier.finished:
+            return
+        applier.abort(note)
+        self._setting_moved(applier)
+
+    def _setting_moved(self, applier: Applier) -> None:
+        """Say a finished run. `applying` is said where the dump starts it."""
+        if applier.phase == DONE:
+            self._setting_name = applier.name
+            log.info("setting %r applied", applier.name)
+            self.events.publish(SettingApply(state="done", name=applier.name))
+        elif applier.phase == ABORTED:
+            self.events.publish(SettingApply(state="aborted",
+                                             name=applier.name,
+                                             note=applier.note))
 
     def clear_cell(self, row: int, col: int) -> bool:
         """Remove a connection: `ccMatVal` 0, `matNC`.
@@ -2997,6 +3109,7 @@ class Engine:
         # A SCAN OWNS THE INSTRUMENT from here: the mode is what stops the
         # flush, the idle poll and the clock, rather than four separate guards.
         self._conversation.scan_started()
+        self._abort_setting("a scan started")
         # ...which cleared the read table too. A SCAN OWNS THE INSTRUMENT: the
         # sweep's `when` is NORMAL-only so nothing new goes out, and an echo
         # could not survive 640 recalls anyway.

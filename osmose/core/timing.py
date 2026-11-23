@@ -283,6 +283,16 @@ PATCH_READBACK_S = 10.0
 #: lies once is not believed again.
 FORMULA_PATIENCE_S = 8.0
 
+#: How long a SAVED SETTING's applier waits on the instrument, per wait: once
+#: for the recall's configuration dump, and once for each formula it reads
+#: before poking. SYNC_PATIENCE_S's number for SYNC_PATIENCE_S's reason — each
+#: wait is one ~1.4 s configuration — and its own name because these waits
+#: end on a dump the APPLIER recognises (the right preset, the right
+#: `ccFormSel` echo), which is a narrower question than the one the sync wait
+#: answers. Past it the applier ABORTS and says how far it got; it never asks
+#: again, since what it was about to send is aimed at a moment that has gone.
+SETTING_STEP_PATIENCE_S = SYNC_PATIENCE_S
+
 #: How long after one automatic ring dump before another may be written.
 #:
 #: NOT CARRIED FROM v1 — there is no v1 for this. The MIDI ring is new on

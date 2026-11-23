@@ -435,6 +435,25 @@ class ConfigWrite(Event):
 
 
 @dataclass(frozen=True)
+class SettingApply(Event):
+    """How far recalling a SAVED SETTING has got — `core/setting_apply.py`.
+
+      waiting   the preset was recalled; nothing is sent until ITS
+                configuration dump has landed.
+      applying  that dump landed and the differences are going out.
+      done      every difference went; `name` is now the applied setting.
+      aborted   it stopped and sends nothing more — a recall, a scan, a
+                disconnect, a refusal, or a wait past its patience. `note`
+                says which, and which phase it had reached, so the panel can
+                say the setting was only partly applied.
+    """
+
+    state: str = "waiting"
+    name: str = ""
+    note: str = ""
+
+
+@dataclass(frozen=True)
 class KeyboardState(Event):
     """What is under the hands right now: every sounding note, lowest first.
 
