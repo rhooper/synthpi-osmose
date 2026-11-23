@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,343: 3,338 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,348: 3,343 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -117,7 +117,7 @@ python3 scripts/ring.py read FILE --out --channel 16             # only what WE 
 python3 scripts/ring.py json FILE --port 'Osmose Haken'          # ...as a corpus capture: it REPLAYS
 python3 scripts/gen_hues.py --check         # colour tables still generated?
 python3 scripts/crop.py surface-fx.png 0 0 620 52   # ...and LOOK at a corner
-python3 scripts/measure_panel.py            # where the preset panel's 190px went — 178 of 190 (PATCH left)
+python3 scripts/measure_panel.py            # where the preset panel's 190px went — 190 of 190, 0 spare
 python3 scripts/measure_underlay_contrast.py   # NO HARDWARE — the glass budget; re-run after touching voiceColour, strength, spread or glassAlpha
 python3 scripts/probe_grid_geometry.py      # NO HARDWARE — every matrixCell against the grid's clip; what caught the Modal clamp
 python3 scripts/version.py                  # what build is this?
@@ -918,8 +918,8 @@ there, in this order, with what was measured and what it does not cover.
   identically on both); `QT_QPA_PLATFORM=offscreen` runs `render_ui.py` **on
   the Pi**, which is the only way to see a face that is not bundled.
 - **Nothing on screen says when a budget stops being met** — a tab simply
-  leaves the panel, a row is simply not drawn. The preset panel is **186 of
-  190**. `measure_panel.py`.
+  leaves the panel, a row is simply not drawn. The preset panel is **190 of
+  190** (2026-11-23, and the same before saved settings). `measure_panel.py`.
 - **THE ACTIVITY LANE'S 425 PIXELS ARE v2 BEING RIGHT, and that took a week to
   connect up.** **Before chasing a non-zero region, check whether v2 is the
   side that is correct** — it was, twice.
