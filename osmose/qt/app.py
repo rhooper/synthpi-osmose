@@ -88,6 +88,7 @@ from .config import resolve_all
 from .control import ControlServer, Deps
 from .cursor import CursorPolicy
 from .idle import SAVER_PIECES, IdlePolicy, NeverIdle, resolve_saver_order
+from .keyinput import KeyInputFilter
 from .matrix_window import MatrixWindowRouter
 from .models import Ui
 from .models.wifi import fake_service
@@ -226,6 +227,8 @@ class Shell:
     #: (the real one only — a fake runs on the tick) and stopped here, in
     #: `close_policies`, like everything else that outlives a frame.
     wifi_service: WifiService | None = None
+    #: The USB keyboard's application-wide filter (`keyinput.py`).
+    key_filter: KeyInputFilter | None = None
 
     #: The root object, TAKEN ONCE AND HELD. It was a property returning
     #: `qml.rootObjects()[0]`, and that is a latent crash rather than a style
@@ -260,7 +263,7 @@ class Shell:
         where several hundred shells are built in one process.
         """
         for policy in (self.idle, self.cursor, self.matrix_cursor,
-                      self.matrix_router, self.control):
+                      self.matrix_router, self.control, self.key_filter):
             if policy is not None:
                 policy.close()
         if self.wifi_service is not None and self.wifi_service.running:
@@ -466,6 +469,10 @@ def build_shell(param_map, *, no_midi: bool = False,
     shell = Shell(engine=engine, timers=timers, models=models,
                   wiring=wiring, idle=idle, control=control,
                   wifi_service=wifi_service)
+    shell.key_filter = KeyInputFilter(models.keyinput, parent=parent)
+    application = QGuiApplication.instance()
+    if application is not None:
+        application.installEventFilter(shell.key_filter)
     if with_qml:
         shell.qml = build_qml(models)
         roots = shell.qml.rootObjects()

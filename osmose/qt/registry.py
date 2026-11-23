@@ -70,6 +70,7 @@ from PySide6.QtQml import QQmlEngine, qmlRegisterSingletonType
 
 from ..log import logger
 from ..params.loader import ParamMap
+from .keyinput import KeyInput
 from .models import (
     CurrentPreset,
     Device,
@@ -126,6 +127,7 @@ class Singletons:
     remote: Remote
     looper: Looper
     wifi: Wifi
+    keyinput: KeyInput
 
     def as_dict(self) -> dict[str, object]:
         """QML name → instance."""
@@ -137,7 +139,7 @@ class Singletons:
                 "Wire": self.wire, "Spectrogram": self.spectrogram,
                 "Stash": self.stash,
                 "Remote": self.remote, "Looper": self.looper,
-                "Wifi": self.wifi}
+                "Wifi": self.wifi, "KeyInput": self.keyinput}
 
 
 def build(param_map: ParamMap, *, face_label: str, face_value: str,
@@ -173,6 +175,7 @@ def build(param_map: ParamMap, *, face_label: str, face_value: str,
         remote=Remote(parent=parent),
         looper=Looper(parent=parent),
         wifi=Wifi(parent=parent),
+        keyinput=KeyInput(parent=parent),
     )
 
 
@@ -193,7 +196,8 @@ REGISTERED = (("Ui", Ui), ("ViewState", ViewState), ("Params", Params),
               ("Matrix", Matrix), ("Voices", Voices), ("Log", Log),
               ("Wire", Wire), ("Spectrogram", Spectrogram),
               ("Stash", Stash), ("Remote", Remote),
-              ("Looper", Looper), ("Wifi", Wifi))
+              ("Looper", Looper), ("Wifi", Wifi),
+              ("KeyInput", KeyInput))
 
 
 def attach(engine: QQmlEngine, singletons: Singletons) -> None:

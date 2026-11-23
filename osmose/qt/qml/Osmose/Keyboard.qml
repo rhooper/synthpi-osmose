@@ -74,6 +74,20 @@ Item {
         lastShiftAt = now
     }
 
+    // A USB keyboard, while this one is on screen: the same signals a finger
+    // would cause, so no host can tell the difference (`keyinput.py`).
+    Connections {
+        target: KeyInput
+        enabled: root.visible
+        function onTyped(c) { root.typed(c) }
+        function onDeleted() { root.deleted() }
+        function onAccepted() { root.accepted() }
+        function onCancelled() { root.cancelled() }
+    }
+    onVisibleChanged: KeyInput.noteKeyboard(root, visible)
+    Component.onCompleted: if (visible) KeyInput.noteKeyboard(root, true)
+    Component.onDestruction: KeyInput.noteKeyboard(root, false)
+
     Column {
         anchors.fill: parent
         spacing: root.gap

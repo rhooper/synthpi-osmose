@@ -78,6 +78,9 @@ WAKING = {
     QEvent.MouseButtonPress, QEvent.MouseButtonRelease, QEvent.MouseMove,
     QEvent.TouchBegin, QEvent.TouchUpdate, QEvent.TouchEnd,
     QEvent.Wheel,
+    # A USB keyboard's key: somebody is there. It wakes and is NOT swallowed —
+    # it is in neither GESTURE set, so a key typed at a dimmed panel lands.
+    QEvent.KeyPress,
 }
 GESTURE_START = {QEvent.MouseButtonPress, QEvent.TouchBegin}
 GESTURE_END = {QEvent.MouseButtonRelease, QEvent.TouchEnd}
