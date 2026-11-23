@@ -24,7 +24,13 @@ from osmose.store.presets import PresetDatabase
 from osmose.wire import haken
 from osmose.wire.dump import Cell
 
-from .test_engine import Panel, announcement_messages, config_messages, known
+from .test_engine import (
+    Panel,
+    announcement_messages,
+    config_messages,
+    known,
+    poll_is_due,
+)
 
 #: Formula E, and a block for it as the instrument would describe it: X no
 #: macro, Y and Z on macro i, the operator 1. `38` is `idFormOp`, `28` is
@@ -155,6 +161,45 @@ def test_a_leftover_dump_does_not_start_it(panel, store):
 
     assert applier(panel).phase == setting_apply.WAIT_DUMP
     assert panel.wire.sent == []
+
+
+def test_a_leftover_naming_the_SAME_preset_does_not_start_it(param_map,
+                                                            store):
+    """"alpha" is loaded and the idle poll is mid-dump of it when a setting of
+    "alpha" is tapped. That dump names the awaited preset and `admit` takes it
+    as the answer — but it was opened before the recall, so it describes the
+    moment before it, while the instrument may still be reloading."""
+    panel = Panel(param_map, store=store)
+    panel.engine.recall(30, 7)
+    panel.deliver(config_dump())
+    panel.advance(1.0)
+
+    poll_is_due(panel)
+    assert panel.collecting, "the idle poll did not ask for anything"
+    leftover = config_dump()
+    panel.deliver(leftover[:4])
+    arm(panel, store, same_as_the_dump(knobs={"fx_algorithm": 9}))
+
+    panel.deliver(leftover[4:])
+    run(panel)
+
+    assert applier(panel).phase == setting_apply.WAIT_DUMP
+    assert panel.wire.sent == []
+
+    # ...and the recall's real answer, ~1.4 s on, is turned away by the rate
+    # limiter the leftover armed (`admit`'s storm rule, not the applier's),
+    # so the run ends on its backstop: the SAFE failure, with nothing sent.
+    panel.advance(1.4)
+    panel.deliver(config_dump())
+    panel.advance(SETTING_STEP_PATIENCE_S)
+    run(panel)
+
+    assert applier(panel).phase == setting_apply.ABORTED
+    assert outcomes(panel)[-1].state == "aborted"
+    # The idle CC sweep's channel-2 reads may go out meanwhile; those are the
+    # engine's own. Nothing the setting would send — the FX poke — did.
+    assert streams(panel, haken.Stream.MAT_POKE) == []
+    panel.engine.close()
 
 
 def test_a_dump_that_never_comes_aborts(panel, store):
@@ -293,6 +338,25 @@ def test_a_recall_mid_apply_aborts_and_sends_no_more(panel, store):
         setting_apply.ABORTED
     aborted = [o for o in outcomes(panel) if o.state == "aborted"]
     assert len(aborted) == 1 and "formulas" in aborted[0].note
+    assert streams(panel, haken.Stream.FORM_POKE) == []
+    assert form_sels(panel) == []
+
+
+def test_a_front_panel_preset_change_mid_apply_aborts(panel, store):
+    """A change made at the instrument never passes through `recall()`, so
+    the gate stays open — and a formula read answered by the new sound would
+    carry the same selector echo."""
+    arm(panel, store, same_as_the_dump(formulas={SELECTOR: {38: 2}}))
+    panel.deliver(config_dump())
+    run(panel)
+    assert applier(panel).phase == setting_apply.FORMULAS
+    panel.wire.sent.clear()
+
+    panel.deliver(formula_burst(SELECTOR, BLOCK, name="beta"))
+    run(panel)
+
+    assert applier(panel).phase == setting_apply.ABORTED
+    assert "changed on the instrument" in outcomes(panel)[-1].note
     assert streams(panel, haken.Stream.FORM_POKE) == []
     assert form_sels(panel) == []
 

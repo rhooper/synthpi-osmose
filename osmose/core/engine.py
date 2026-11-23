@@ -1397,15 +1397,16 @@ class Engine:
 
         # ── A SAVED SETTING STARTS HERE, AFTER THE FORMULA AND THE FACETS ──
         #
-        # Only an APPLIED dump (a leftover is turned away by `admit` before
-        # this) and only the one the applier recognises: a configuration of
-        # the setting's own preset. Its first step is DEFERRED, and deferred
+        # Only an APPLIED dump, and only the one the applier recognises: a
+        # configuration of the setting's own preset, out of a capture opened
+        # after the recall. `admit` ACCEPTS a leftover that names the awaited
+        # preset, so the capture id is passed for the applier's horizon. Its first step is DEFERRED, and deferred
         # AFTER `_apply_facets` queued "patch-build" — `Scheduler.defer` runs
         # in insertion order — so the CONFIG phase compares against this
         # preset's `_matrix_config` and not the seed's or the last preset's.
         applier = self._applier
         if (decision.applied and applier is not None
-                and applier.on_dump(dump)):
+                and applier.on_dump(dump, capture.id)):
             log.info("setting %r: %r has loaded — applying what differs",
                      applier.name, applier.preset_name)
             self.events.publish(SettingApply(state="applying",
@@ -2035,8 +2036,13 @@ class Engine:
             log.warning("setting %r not recalled: a scan owns the instrument",
                         row.name)
             return False
+        # THE RECALL'S HORIZON, read before it goes out exactly as `recall()`
+        # reads its own: a capture already open now describes the moment
+        # before this recall, whatever preset it names.
+        horizon = self._collector.current_capture_id
         self.recall(row.bank, row.program)
-        self._applier = Applier(state, row.name, preset.name, self._now)
+        self._applier = Applier(state, row.name, preset.name, self._now,
+                                horizon=horizon)
         log.info("setting %r: recalled bank %d program %d — waiting for its "
                  "configuration", row.name, row.bank, row.program)
         self.events.publish(SettingApply(state="waiting", name=row.name))

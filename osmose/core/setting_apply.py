@@ -22,7 +22,16 @@
 # ~1.4 s before the patch, or the idle poll's leftover dump of the preset just
 # left — so "the gate is open" is not "the preset is loaded". `on_dump` takes
 # only a dump that opened `s_Mat_Poke` (a configuration, not an announcement)
-# and names the setting's preset (not a leftover). The engine then queues the
+# and names the setting's preset — and whose CAPTURE OPENED AFTER THE RECALL.
+# The name is not enough on its own: recalling a setting of the preset already
+# loaded can land inside the idle poll's dump of that very preset, which names
+# it, carries `s_Mat_Poke`, and is admitted (`Conversation.admit` takes a
+# leftover that names the awaited preset as the answer). It still describes
+# the moment BEFORE the recall, while the instrument may be reloading. So the
+# applier keeps the recall's `horizon` (the collector's capture id when it
+# went out) and refuses any capture at or below it. If the real answer was
+# swallowed into that leftover, the WAIT_DUMP backstop aborts: a safe failure.
+# The engine then queues the
 # first step BEHIND its own deferred patch build, so `_matrix_config` — the
 # CONFIG phase's comparison — is the new preset's and not the seed's.
 #
@@ -87,11 +96,14 @@ class Applier:
     """One saved setting on its way back to the instrument. See the header."""
 
     def __init__(self, state: SettingState, name: str, preset_name: str,
-                 armed_at: float) -> None:
+                 armed_at: float, *, horizon: int = 0) -> None:
         self.state = state
         self.name = name
         self.preset_name = preset_name
         self.phase = WAIT_DUMP
+        #: `Collector.current_capture_id` as the recall left: a capture with
+        #: an id at or below it was already open, so it cannot be the answer.
+        self.horizon = horizon
         #: The phase it had reached when it stopped; for the note.
         self.reached = WAIT_DUMP
         self.note = ""
@@ -106,13 +118,17 @@ class Applier:
 
     # ── What moves it ────────────────────────────────────────────────────
 
-    def on_dump(self, dump) -> bool:
+    def on_dump(self, dump, capture_id: int | None = None) -> bool:
         """A dump was admitted. Is it the one this recall was waiting for?
 
         Only a CONFIGURATION (it opened `s_Mat_Poke`) naming the setting's
-        preset. Returns whether it started the run.
+        preset, out of a capture opened AFTER the recall (`capture_id` above
+        the horizon; an unknown id is refused). Returns whether it started the
+        run.
         """
         if self.phase != WAIT_DUMP:
+            return False
+        if capture_id is None or capture_id <= self.horizon:
             return False
         if haken.Stream.MAT_POKE not in dump.streams_seen:
             return False
@@ -141,6 +157,14 @@ class Applier:
             if now > self._deadline:
                 self.abort(f"the preset's configuration never arrived within "
                            f"{SETTING_STEP_PATIENCE_S:.0f}s")
+            return
+        # A PRESET CHANGE MADE ON THE INSTRUMENT ITSELF never passes through
+        # `recall()`, so nothing else stops the run: the gate stays open, and
+        # the next formula read would be answered by the NEW sound, its echo
+        # matching the selector, and the setting poked into it. Asked before
+        # every phase's work, so nothing more leaves once the name has moved.
+        if not _same_name(engine._name, self.preset_name):
+            self.abort("the preset changed on the instrument")
             return
         if self.phase == KNOBS:
             self._knobs(engine)
