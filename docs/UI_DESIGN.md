@@ -324,7 +324,10 @@ error.
   the MACRO bay only, and the bay below has the whole 1280. That left 849px for
   a row the FX page needs 1135 of, and the sixth dial was drawn past the edge —
   `test_design.py` asserted `used <= 1280` throughout and kept passing.
-- **The preset panel column is 190px** and budgeted to about six spare.
+- **The preset panel column is 190px** and has **none spare**: 190 of 190,
+  measured 2026-11-23 (`measure_panel.py`), the tag strip taking whatever the
+  rows above it leave. The split ★|`+` row spent nothing — the base before
+  saved settings measures the same.
 - **The tab strip fills from the macro rule to the panel edge**, sharing the
   span equally. Sized by its captions it had a ragged left edge set by whatever
   seven words happened to need.

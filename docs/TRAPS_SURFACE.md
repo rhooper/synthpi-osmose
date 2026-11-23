@@ -1094,8 +1094,9 @@ on `G4`, i.e. 2.7% on the pair rather than the 6% the sharp alone suggests.
 - **Nothing on screen says when a budget stops being met** — the last tab simply
   leaves the panel, the last row of a column is simply not drawn. Tests assert
   the tab strip, the FX row and the preset panel column. The preset panel has
-  **no spare row**: 10 for the patch badge, 48 for the name, 20 for the credit,
-  96 for the tag strip and 8 of spacing, in 190 — **4 to spare**. Everything
+  **no spare row**: as measured 2026-11-23, 10 for the patch badge, two rows of
+  84 and 88 (the tag strip's chips 88 tall) and 8 of spacing, in 190 — **0 to
+  spare**. Everything
   added there has to be taken from something, and the tag lane is where it
   comes from: a chip's tap target is bounded by its WIDTH, so height is the one
   dimension with slack. `measure_panel.py` reports the sum,
@@ -1109,9 +1110,12 @@ on `G4`, i.e. 2.7% on the pair rather than the 6% the sharp alone suggests.
   worth more than the correction**: `measure_panel.py` is one of the two things
   named as reporting this budget and it had raised `ModuleNotFoundError` since
   B7 — it still resolved through `tests/` — so the only number anybody could
-  actually obtain was the one nobody could run. Repaired 2026-08-03, and it now
-  says **186 of 190, 4 spare**, with the chips at 32.2px since the PATCH
-  button's lane moved off the column.
+  actually obtain was the one nobody could run. Repaired 2026-08-03, when it
+  said 186 of 190, 4 spare, with the chips at 32.2px since the PATCH button's
+  lane moved off the column. **On 2026-11-23 it says 190 of 190, 0 spare** —
+  on the saved-settings branch AND on its base (40fcf6b9), so the split ★|`+`
+  row did not spend those four; the figure had gone stale before it, which is
+  this section's lesson a second time.
 
 ### THE ACTIVITY LANE'S 425 PIXELS ARE v2 BEING RIGHT
 

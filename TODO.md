@@ -43,7 +43,7 @@ history to `rhooper/synthpi-osmose`, **still private**. Open:
 
 ---
 
-## Saved settings — built 2026-11-23, open
+## Saved settings — open
 
 How they work is `docs/THEORY_OF_OPERATION.md` § Saved settings; everything
 below is what the suite and the Mac's renders could not answer.

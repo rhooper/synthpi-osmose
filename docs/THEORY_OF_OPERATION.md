@@ -388,14 +388,22 @@ loader-validated, default `preset`). `headphone_level`, `line_level`,
 `preserve_bend` and `preserve_pedals` are `instrument`: a preset load does not
 set them, so a setting neither captures nor applies them. Formulas are the
 odd one: a formula cannot be read in bulk, so only what was written is held,
-and a recall — or a front-panel preset change — clears the record.
+and a recall — or a front-panel preset change — clears the record. The
+front-panel half is NAME-based (`_publish_identity`, on the name moving): a
+different preset carrying the same name would not clear it.
 
 **Saving** (`Engine.save_setting`) refuses with a warning, and stores nothing,
 for a blank name, a slot the library does not place (a front-panel change gives
 no address — the same lookup the star uses), and **while a preset is loading**:
 the recall gate closed, or the `values` or `ribbon` facet stale, because the
-knobs of the preset just left would be filed under the new one. Saving a name
-that differs only in case overwrites it and takes the new spelling.
+knobs of the preset just left would be filed under the new one — **or the
+loaded name not yet the one the last configuration described**
+(`Engine._configured_name`, set where the ribbon is applied from a dump). That
+last is the front-panel case: a change made on the instrument never passes
+`recall()`, so the gate never closes and nothing is staled, and its
+announcement moves the name ~1.4 s before the configuration lands. By name, as
+everything here is: a different preset of the same name would pass. Saving a
+name that differs only in case overwrites it and takes the new spelling.
 
 **Applying** (`osmose/core/setting_apply.py`, `Engine.recall_setting`). The
 sequence is the preset first, then only what differs:
@@ -412,7 +420,9 @@ sequence is the preset first, then only what differs:
    where the held value differs), CELLS (`Stash.difference`'s rule, then
    `_write_cells`; a saved cell of value 0 is no connection; a differing mute
    follows with `set_cell_mute`), CONFIG (`write_config_field` where it differs),
-   FORMULAS.
+   FORMULAS. KNOBS, CELLS and CONFIG **wait while a capture is open**, as the
+   formula read does, each inside its own backstop: a poke sent mid-burst makes
+   the report describe a moment that never existed.
 4. **A formula is read before it is poked.** A stream-19 poke lands wherever
    `ccFormSel` points, so each saved formula is `request_formula`, wait for the
    echo of that selector, then `write_formula` for the ids whose held value
@@ -424,7 +434,12 @@ apply unchanged, and a refusal from any of them **aborts** the run. It also
 aborts — sending nothing further — on another recall, a scan, a disconnect, a
 preset-name change made on the instrument itself (checked before every phase,
 because that path never passes through `recall()`), and a wall-clock backstop
-(`SETTING_STEP_PATIENCE_S`) on every wait. It never retries. `SettingApply`
+(`SETTING_STEP_PATIENCE_S`) on every wait. It never retries. **What it
+QUEUED goes with it**: `set_value` does not always send — the flush holds a poke
+while a capture is open, and the driver queues everything while it is silent —
+so the applier records what KNOBS left in the queue, and the engine takes
+exactly those back (`Driver.discard`) on an abort, on a recall after a finished
+run, and on the name moving; an entry a finger has since overwritten stays. `SettingApply`
 events (`waiting`, `applying`, `done`, `aborted` + note) carry the result to
 the panel, which wears ` · <setting>` on the preset name and the abort note on
 the credit's line; any other recall forgets the setting.
