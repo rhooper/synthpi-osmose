@@ -390,9 +390,13 @@ def test_the_factory_snapshot_is_unchanged_after_an_apply(panel, store):
     assert store.snapshot_for(30, 7) == before
 
 
-def test_done_sets_the_setting_name_and_a_plain_recall_clears_it(panel, store):
+def test_done_names_the_setting_and_a_plain_recall_says_nothing_more(panel,
+                                                                    store):
+    """The panel's name for what is loaded comes from these events alone —
+    `CurrentPreset` names the setting on `done` and drops it when the preset
+    name moves (tests/test_current_preset.py). A recall after a finished run
+    has nothing to abort, so it says nothing."""
     arm(panel, store, same_as_the_dump(knobs={"fx_algorithm": 7}))
-    assert panel.engine._setting_name == ""
 
     panel.deliver(config_dump())
     run(panel)
@@ -400,11 +404,10 @@ def test_done_sets_the_setting_name_and_a_plain_recall_clears_it(panel, store):
     assert [o.state for o in outcomes(panel)] == ["waiting", "applying",
                                                   "done"]
     assert outcomes(panel)[-1].name == "darker"
-    assert panel.engine._setting_name == "darker"
 
     panel.engine.recall(30, 8)
 
-    assert panel.engine._setting_name == ""
+    assert [o.state for o in outcomes(panel)][-1] == "done"
 
 
 def test_an_unknown_setting_is_refused(panel):

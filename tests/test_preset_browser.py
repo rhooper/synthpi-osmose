@@ -319,7 +319,7 @@ def test_tapping_a_setting_cell_recalls_it(surface):
     assert recalled == [1]
     assert presets == [], "a setting tap also asked for the bare preset"
     assert not surface.models.view.browsing, \
-        "a setting tap leaves the browser up, which a preset tap never does"
+        "the browser stayed up after a setting tap — a preset tap closes it"
     surface.assert_quiet()
 
 

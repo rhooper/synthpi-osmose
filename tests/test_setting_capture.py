@@ -203,7 +203,6 @@ def test_save_stores_and_publishes_LibraryChanged(panel):
     assert SettingState.from_json(saved.state).knobs["mono_switch"] == 5
     assert panel.store.settings_for(30, 7) == [saved]
     assert len(panel.events(ev.LibraryChanged)) == 1
-    assert panel.engine._setting_name == "bright"
 
 
 def test_save_refuses_while_a_recall_is_unanswered(panel):

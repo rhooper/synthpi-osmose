@@ -274,10 +274,6 @@ class Engine:
         # exactly the two places that flag is: `recall()` and the preset-name
         # change in `_publish_identity` (a front-panel change has no recall).
         self._formula_edits: dict[int, dict[int, int]] = {}
-        # The name of the saved setting last filed or applied, "" for none.
-        # Written by `save_setting` and by an applier reaching DONE; cleared
-        # by every `recall()`, since a recall puts the stored preset back.
-        self._setting_name = ""
         # The name the last CONFIGURATION described — set wherever the ribbon
         # is applied from a dump, so it moves ~1.4 s AFTER `_name` on any
         # preset change. `save_setting` refuses while the two disagree: a
@@ -1196,11 +1192,9 @@ class Engine:
         # After the scan refusal, because a refused recall changes nothing.
         self._formula_edits.clear()
         # ...AND A SETTING BEING APPLIED STOPS, sending nothing more: what is
-        # left of it is aimed at the preset this recall is leaving. The name
-        # goes too, since a recall puts the STORED preset back.
+        # left of it is aimed at the preset this recall is leaving.
         # `recall_setting` arms its own applier only after this returns.
         self._abort_setting("a preset was recalled")
-        self._setting_name = ""
         now = self._now
 
         # 0. THE HORIZON, BEFORE ANYTHING IS ASKED. A recall does not open a
@@ -2018,7 +2012,6 @@ class Engine:
             log.warning("setting not saved: bank %d program %d is not in the "
                         "library", row.bank, row.program)
             return None
-        self._setting_name = saved.name
         log.info("saved setting %r against bank %d program %d", saved.name,
                  saved.bank, saved.program)
         self.events.publish(LibraryChanged())
@@ -2120,7 +2113,6 @@ class Engine:
     def _setting_moved(self, applier: Applier) -> None:
         """Say a finished run. `applying` is said where the dump starts it."""
         if applier.phase == DONE:
-            self._setting_name = applier.name
             log.info("setting %r applied", applier.name)
             self.events.publish(SettingApply(state="done", name=applier.name))
         elif applier.phase == ABORTED:
