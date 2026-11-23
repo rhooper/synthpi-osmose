@@ -216,10 +216,12 @@ def test_every_tap_target_on_every_page_REACTS_to_being_pressed(surface):
             # modal or change the page under the iteration — but writing a flag
             # that is already false and re-entering the page that is already up
             # costs a full page rebuild per target, and there are ~350 of them.
-            for flag in ("scanOpen", "infoOpen"):
-                if getattr(surface.models.view, flag):
-                    setattr(surface.models.view, flag, False)
-                    dirty = True
+            # `dismissModals` and not a list of flags: SAVE and a setting's
+            # RENAME/DELETE joined the two this used to name, and a modal the
+            # list missed would leave every later target disabled under it.
+            if surface.models.view.modal:
+                surface.models.view.dismissModals()
+                dirty = True
             if surface.models.view.page != page:
                 surface.models.view.go(page)
                 dirty = True

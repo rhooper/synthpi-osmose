@@ -116,6 +116,8 @@ class ViewState(QObject):
     modalChanged = Signal()
     scanChanged = Signal()
     infoChanged = Signal()
+    saveSettingChanged = Signal()
+    settingActionsChanged = Signal()
     infoViewChanged = Signal()
     detailPaneChanged = Signal()
 
@@ -132,6 +134,12 @@ class ViewState(QObject):
         self._page = self._pages[0] if self._pages else ""
         self._scan_open = False
         self._info_open = False
+        self._save_setting_open = False
+        #: The saved setting whose RENAME/DELETE are up, or -1. An id and not
+        #: a flag, because the modal has to know WHICH setting a long-press
+        #: was on, and a second property set beside a flag is two writes that
+        #: can be seen apart.
+        self._setting_actions = -1
         self._info_view = INFO_VIEWS[0]
         self._detail_pane = DETAIL_PANES[0]
 
@@ -284,6 +292,28 @@ class ViewState(QObject):
         if self._info_open:
             self.infoView = INFO_VIEWS[0]
 
+    @Property(bool, notify=saveSettingChanged)
+    def saveSettingOpen(self) -> bool:
+        """Is the SAVE modal up — the loaded preset's knobs, cells and
+        formulas, about to be filed under a name. Opened by the panel's ＋."""
+        return self._save_setting_open
+
+    @saveSettingOpen.setter
+    def saveSettingOpen(self, is_open: bool) -> None:
+        self._set_modal("_save_setting_open", bool(is_open),
+                        self.saveSettingChanged)
+
+    @Property(int, notify=settingActionsChanged)
+    def settingActions(self) -> int:
+        """The saved setting whose RENAME/DELETE are up, or -1 for none.
+        Opened by a long-press on its cell in the browser."""
+        return self._setting_actions
+
+    @settingActions.setter
+    def settingActions(self, setting_id: int) -> None:
+        self._set_modal("_setting_actions", max(-1, int(setting_id)),
+                        self.settingActionsChanged)
+
     @Property(str, notify=infoViewChanged)
     def infoView(self) -> str:
         """Which segment of `InfoView` is up. See `INFO_VIEWS`."""
@@ -330,7 +360,8 @@ class ViewState(QObject):
     @Property(bool, notify=modalChanged)
     def modal(self) -> bool:
         """Anything modal is up, so the surface underneath must be DISABLED."""
-        return self._scan_open or self._info_open
+        return (self._scan_open or self._info_open
+                or self._save_setting_open or self._setting_actions >= 0)
 
     @Slot()
     def dismissModals(self) -> None:
@@ -342,13 +373,21 @@ class ViewState(QObject):
         """
         was_modal = self.modal
         self._scan_open = self._info_open = False
+        self._save_setting_open = False
+        self._setting_actions = -1
         self.scanChanged.emit()
         self.infoChanged.emit()
+        self.saveSettingChanged.emit()
+        self.settingActionsChanged.emit()
         if was_modal:
             self.modalChanged.emit()
 
-    def _set_modal(self, field: str, is_open: bool, notify: Signal) -> None:
+    def _set_modal(self, field: str, is_open: bool | int,
+                   notify: Signal) -> None:
         """Set one modal flag and emit `modalChanged` only if the sum moved.
+
+        `settingActions` is an id rather than a flag, -1 for shut; it comes
+        through here all the same, since only its equality is compared.
 
         The field is written BEFORE either signal, so a handler that reads
         `modal` during its own notification sees the state that caused it — the

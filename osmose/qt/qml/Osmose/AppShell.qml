@@ -442,6 +442,145 @@ Item {
         }
     }
 
+    // ── Saved settings: SAVE, and one setting's RENAME/DELETE ────────────
+    //
+    // HERE AND NOT IN THE PANEL OR THE BROWSER that open them. A modal takes
+    // the whole surface, and what disables the rest of it is
+    // `ViewState.modal` — which turns `enabled` off on the browser and the
+    // panel as well, so a modal declared INSIDE either would disable itself
+    // along with everything it covers. Both flags count in `modal`, and
+    // `test_modals.py`'s gate names both.
+
+    // SAVE, from the panel's +. The name is PREFILLED AS IT OPENS — the
+    // applied setting's own, so saving over it is one tap, or "setting N"
+    // with N the lowest number this preset's settings leave free. Asked then
+    // rather than bound: a binding would retype the field under a finger the
+    // moment the library changed.
+    Modal {
+        objectName: "saveSettingModal"
+        shown: ViewState.saveSettingOpen
+        title: "SAVE SETTING"
+        // The panel's full height: four rows of keys need it, and the name
+        // row above them is the field and its two buttons.
+        panelWidth: 900
+        panelHeight: 392
+        onShownChanged: {
+            if (shown)
+                saveEditor.text = CurrentPreset.setting !== ""
+                    ? CurrentPreset.setting
+                    : Library.suggestSettingName(CurrentPreset.address.bank,
+                                                 CurrentPreset.address.program)
+        }
+        content: SettingNameEditor {
+            id: saveEditor
+            anchors.fill: parent
+            confirmLabel: "SAVE"
+            // Shut AFTER asking: the save is synchronous, and a refusal comes
+            // back as `CurrentPreset.applyNote`, which the panel shows once
+            // this is out of the way.
+            onAccepted: (name) => {
+                CurrentPreset.saveSetting(name)
+                ViewState.saveSettingOpen = false
+            }
+            onCancelled: ViewState.saveSettingOpen = false
+        }
+    }
+
+    // RENAME and DELETE, from a long-press on a setting's cell in the
+    // browser. `ViewState.settingActions` is the setting's id, and its name is
+    // read once as the modal opens — the same once-only reason as the
+    // prefill above.
+    //
+    // DELETE ASKS TWICE. A setting is the owner's own work and there is no
+    // undo; the first tap arms it and says so, the second deletes. Shutting
+    // the modal disarms it.
+    Modal {
+        id: actionsModal
+        objectName: "settingActionsModal"
+        shown: ViewState.settingActions >= 0
+        property bool renaming: false
+        property bool deleteArmed: false
+        property string settingName: ""
+        title: renaming ? "RENAME SETTING" : "SETTING"
+        panelWidth: renaming ? 900 : 620
+        panelHeight: renaming ? 392 : 200
+        onShownChanged: {
+            renaming = false
+            deleteArmed = false
+            if (shown)
+                settingName = Library.setting_name(ViewState.settingActions)
+        }
+        content: Item {
+            anchors.fill: parent
+
+            Column {
+                anchors.fill: parent
+                spacing: 18
+                visible: !actionsModal.renaming
+
+                Text {
+                    width: parent.width
+                    text: actionsModal.settingName
+                    color: Theme.ink
+                    elide: Text.ElideRight
+                    font { family: Theme.faceLabel; pixelSize: Theme.sizePreset + 7 }
+                }
+
+                Row {
+                    id: actionRow
+                    width: parent.width
+                    spacing: Theme.gap
+                    readonly property real cell: (width - spacing * 2) / 3
+
+                    Action {
+                        objectName: "settingRename"
+                        width: actionRow.cell
+                        label: "RENAME"
+                        onTriggered: {
+                            actionsModal.deleteArmed = false
+                            renameEditor.text = actionsModal.settingName
+                            actionsModal.renaming = true
+                        }
+                    }
+                    Action {
+                        objectName: "settingDelete"
+                        width: actionRow.cell
+                        label: "DELETE"
+                        detail: actionsModal.deleteArmed ? "tap again to delete" : ""
+                        onTriggered: {
+                            if (!actionsModal.deleteArmed) {
+                                actionsModal.deleteArmed = true
+                                return
+                            }
+                            Library.deleteSetting(ViewState.settingActions)
+                            ViewState.settingActions = -1
+                        }
+                    }
+                    Action {
+                        objectName: "settingActionsClose"
+                        width: actionRow.cell
+                        label: "CLOSE"
+                        onTriggered: ViewState.settingActions = -1
+                    }
+                }
+            }
+
+            SettingNameEditor {
+                id: renameEditor
+                anchors.fill: parent
+                visible: actionsModal.renaming
+                confirmLabel: "RENAME"
+                onAccepted: (name) => {
+                    Library.renameSetting(ViewState.settingActions, name)
+                    ViewState.settingActions = -1
+                }
+                // Back to the choice, not out: CANCEL undoes the RENAME tap
+                // and nothing more.
+                onCancelled: actionsModal.renaming = false
+            }
+        }
+    }
+
     // ── Offline, dim, screensaver ────────────────────────────────────────
     // FOUR LAYERS, AND THE ORDER IS THE DESIGN. Last is topmost.
     //

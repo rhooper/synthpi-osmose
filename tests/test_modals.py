@@ -91,21 +91,24 @@ def reachable(surface):
 # The gate
 ################################################################################
 
-@pytest.mark.parametrize("flag,name", [("scanOpen", "scanModal"),
-                                       # The patch detail is the one that
-                                       # actually proved this necessary: its
-                                       # CLOSE button sits exactly over the
-                                       # PRESETS tab, so on v1 dismissing it
-                                       # also changed page. Covering is not
-                                       # disabling.
-                                       ("infoOpen", "infoView")])
-def test_a_modal_leaves_NOTHING_beneath_it_reachable(surface, flag, name):
+@pytest.mark.parametrize("flag,value,name", [
+    ("scanOpen", True, "scanModal"),
+    # The patch detail is the one that actually proved this necessary: its
+    # CLOSE button sits exactly over the PRESETS tab, so on v1 dismissing it
+    # also changed page. Covering is not disabling.
+    ("infoOpen", True, "infoView"),
+    # Saved settings, 2026-11-23: SAVE from the panel's +, and one
+    # setting's RENAME/DELETE — an id, the fixture's seeded setting.
+    ("saveSettingOpen", True, "saveSettingModal"),
+    ("settingActions", 1, "settingActionsModal")])
+def test_a_modal_leaves_NOTHING_beneath_it_reachable(surface, flag, value,
+                                                     name):
     """B5's gate, and the reason `AppShell` sets `enabled` rather than trusting
     the overlay to cover things."""
     before = reachable(surface)
     assert before, "nothing on the surface takes a tap — the fixture is dead"
 
-    setattr(surface.models.view, flag, True)
+    setattr(surface.models.view, flag, value)
     run_for(0.08)
     assert surface.models.view.modal, f"{flag} did not make the surface modal"
 

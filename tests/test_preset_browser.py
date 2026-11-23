@@ -19,7 +19,7 @@ from PySide6.QtTest import QTest
 
 from osmose.qt.models import ui as ui_model
 
-from .surface import Surface, run_for
+from .surface import SAMPLE_SETTINGS, Surface, descend, run_for
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -44,7 +44,10 @@ def cell_for(browser, bank: int, program: int):
     results = next(c for c in browser.childItems()
                    if "GridView" in c.metaObject().className())
     for item in results.property("contentItem").childItems():
-        if item.property("bank") == bank and item.property("program") == program:
+        # A SAVED SETTING carries its preset's bank and program too, so the
+        # preset's own cell is the one that is not a setting.
+        if (item.property("bank") == bank and item.property("program") == program
+                and not item.property("isSetting")):
             return item
     raise AssertionError(f"no delegate for {bank}:{program} — off screen?")
 
@@ -222,4 +225,144 @@ def test_hovering_a_preset_with_no_capture_shows_nothing(surface, monkeypatch, t
 
     assert image.property("source").toString() == ""
     assert image.property("opacity") == 0
+    surface.assert_quiet()
+
+
+################################################################################
+# Saved settings — a cell of their own, after their preset
+################################################################################
+#
+# The fixture seeds one, "verse" on 30:1 (`tests/surface.py`'s
+# `SAMPLE_SETTINGS`). A setting is the 76px cell with no star, its own name
+# in the name face and "↳ <preset>" in the faint ink beneath. A tap recalls
+# it; a long-press opens RENAME/DELETE, which takes the surface the way every
+# other modal does.
+
+def setting_cell(browser, setting_id: int = 1):
+    results = next(c for c in browser.childItems()
+                   if "GridView" in c.metaObject().className())
+    for item in results.property("contentItem").childItems():
+        if item.property("settingId") == setting_id:
+            return item
+    raise AssertionError(f"no delegate for setting {setting_id} — off screen?")
+
+
+def texts_under(item) -> list[str]:
+    return [t.property("text") for t in
+            descend(item, lambda c: "Text" in c.metaObject().className())
+            if t.isVisible()]
+
+
+def hold(window, point: QPointF, seconds: float = 0.7) -> None:
+    """A long press: down, held past the threshold, up — real wall clock,
+    since the hold is a `Timer` and `freeze_animations` cannot reach one."""
+    p = point.toPoint()
+    QTest.mousePress(window, Qt.LeftButton, Qt.NoModifier, p)
+    run_for(seconds)
+    QTest.mouseRelease(window, Qt.LeftButton, Qt.NoModifier, p)
+    run_for(0.05)
+
+
+def _tap(item):
+    tap = next(child for child in item.children()
+               if "TapHandler" in child.metaObject().className())
+    assert tap.property("enabled"), f"{item.objectName()} answers no finger"
+    tap.tapped.emit(None, None)
+    run_for(0.05)
+
+
+def test_a_setting_cell_is_drawn_after_its_preset(surface):
+    browser = open_browser(surface)
+    preset = cell_for(browser, 30, 1)
+    setting = setting_cell(browser)
+    def named(item):
+        return descend(item, lambda c: c.objectName() == "settingCell")
+    assert len(named(setting)) == 1, "the setting's cell does not wear its name"
+    assert named(preset) == [], "a PRESET'S cell is wearing `settingCell`"
+    assert setting.property("isSetting") is True
+    assert preset.property("isSetting") is False
+
+    # NEXT IN READING ORDER: the grid flows left to right, so "after" is
+    # the next slot along, or the start of the next row.
+    def slot(item):
+        return (round(item.y()), round(item.x()))
+    later = sorted((slot(c), c.property("settingId"), c.property("bank"),
+                    c.property("program"))
+                   for c in setting.parentItem().childItems()
+                   if c.property("bank") is not None)
+    order = [(sid, bank, program) for _s, sid, bank, program in later]
+    at = order.index((-1, 30, 1))
+    assert order[at + 1] == (1, 30, 1), (
+        f"the setting is not the cell after its preset: {order}")
+
+    shown = texts_under(setting)
+    assert "verse" in shown, f"the setting's own name is not drawn: {shown}"
+    assert "↳ vintage wide bass" in shown, (
+        f"the preset it belongs to is not named beneath it: {shown}")
+    assert not any(t in ("★", "☆") for t in shown), \
+        "a setting cell carries a star — the flag is the preset's"
+    surface.assert_quiet()
+
+
+def test_tapping_a_setting_cell_recalls_it(surface):
+    browser = open_browser(surface)
+    setting = setting_cell(browser)
+    recalled, presets = [], []
+    surface.models.library.settingRecallRequested.connect(recalled.append)
+    surface.models.library.recallRequested.connect(
+        lambda bank, program: presets.append((bank, program)))
+
+    press(surface.window, setting.mapToScene(
+        QPointF(setting.width() / 2, setting.height() / 2)))
+    run_for(0.02)
+
+    assert recalled == [1]
+    assert presets == [], "a setting tap also asked for the bare preset"
+    assert not surface.models.view.browsing, \
+        "a setting tap leaves the browser up, which a preset tap never does"
+    surface.assert_quiet()
+
+
+def test_long_press_opens_rename_and_delete(surface):
+    browser = open_browser(surface)
+    setting = setting_cell(browser)
+    recalled = []
+    surface.models.library.settingRecallRequested.connect(recalled.append)
+
+    hold(surface.window, setting.mapToScene(
+        QPointF(setting.width() / 2, setting.height() / 2)))
+
+    assert surface.models.view.settingActions == 1, \
+        "a long-press did not open the actions for THIS setting"
+    assert surface.models.view.modal, "the actions do not take the surface"
+    assert recalled == [], "the long-press ALSO recalled the setting"
+    assert not browser.isEnabled(), \
+        "the browser is still live behind the actions — covering is not disabling"
+    modal = surface.find("settingActionsModal")
+    assert modal.isVisible()
+
+    # RENAME: an editor prefilled with the name, and its OK asks the library.
+    renamed = []
+    surface.models.library.settingRenameRequested.connect(
+        lambda sid, name: renamed.append((sid, name)))
+    _tap(surface.find("settingRename"))
+    editor = descend(modal, lambda c: c.objectName() == "settingNameEditor")[0]
+    assert editor.isVisible() and editor.property("text") == "verse"
+    editor.setProperty("text", "chorus")
+    run_for(0.02)
+    _tap(descend(editor, lambda c: c.objectName() == "settingNameOk")[0])
+    assert renamed == [(1, "chorus")]
+    assert surface.models.view.settingActions == -1, "RENAME left it open"
+
+    # DELETE: twice, because the first tap only arms it.
+    surface.models.library.setSettings(SAMPLE_SETTINGS)
+    surface.models.view.settingActions = 1
+    run_for(0.05)
+    deleted = []
+    surface.models.library.settingDeleteRequested.connect(deleted.append)
+    _tap(surface.find("settingDelete"))
+    assert deleted == [], "one tap deleted it — DELETE must be confirmed"
+    _tap(surface.find("settingDelete"))
+    assert deleted == [1]
+    assert surface.models.view.settingActions == -1
     surface.assert_quiet()

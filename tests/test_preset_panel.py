@@ -20,11 +20,13 @@
 ################################################################################
 
 import pytest
+from PySide6.QtCore import QPointF
 
 from osmose.core import tags as preset_tags
 from osmose.qt.models import CurrentPreset
+from osmose.store.presets import SettingRow
 
-from .surface import Surface, descend, run_for
+from .surface import SAMPLE_LIBRARY, SAMPLE_SETTINGS, Surface, descend, run_for
 
 #: `Theme.macroHeight`. Stated rather than read, so a Theme change that shrinks
 #: the panel fails here instead of quietly agreeing with itself.
@@ -33,6 +35,11 @@ PANEL_HEIGHT = 190
 #: The longest name in the scanned library. It is what the 40px title shrinks to
 #: fit, so the height the block reports with it is the real worst case.
 LONGEST_NAME = "transitor shimmer keys"
+
+#: The fixture's loaded preset, and `Theme.inkFaint` — the ink a note that is
+#: not the preset's own name is drawn in.
+SAMPLE_NAME = SAMPLE_LIBRARY[0].name
+FAINT = "#5a5450"
 
 
 @pytest.fixture
@@ -262,9 +269,10 @@ def test_nothing_on_the_panel_answers_a_tap_but_the_offered_targets(surface):
     assert "panelStar" in names, (
         "the star left the panel — the loaded preset's own favourite has no "
         "door but the browser's cell and SYSTEM's PRESET tab")
-    assert len(handled) == CurrentPreset.TAG_SLOTS + 2, (
-        "%d items on the panel take taps; expected twelve chips, SYSTEM "
-        "and the star" % len(handled))
+    assert "panelSave" in names, "SAVE left the panel"
+    assert len(handled) == CurrentPreset.TAG_SLOTS + 3, (
+        "%d items on the panel take taps; expected twelve chips, SYSTEM, "
+        "the star and SAVE" % len(handled))
 
 
 ################################################################################
@@ -297,8 +305,9 @@ def _glyph(star):
 
 
 def test_the_star_sits_directly_under_SYSTEM_and_fills_its_column(surface):
-    """Same width as SYSTEM, the column's 4px under it, and SYSTEM's own 40
-    tall — the two-cell stack this column held until PATCH left, which
+    """Under SYSTEM's left edge, the column's 4px under it, and SYSTEM's own
+    40 tall — SHARING SYSTEM'S WIDTH WITH SAVE since 2026-11-23, 41 + 5 + 41
+    = 87, so the column is still one stack of two rows — the two-cell stack this column held until PATCH left, which
     governs the row again and puts the panel at its 190 exactly (the 190px
     test above is what says it still fits). It opened at 28, the height that
     left the row to the name column; the owner's "bigger by 2.2x" made the
@@ -307,10 +316,15 @@ def test_the_star_sits_directly_under_SYSTEM_and_fills_its_column(surface):
     button = surface.find("infoButton")
     assert star is not None, "the star is not on the panel"
     assert star.isVisible(), "the fixture's preset is placed; the star hides"
-    assert star.property("width") == button.property("width"), \
-        "the star is not the width of the SYSTEM button above it"
-    assert star.property("x") == button.property("x")
-    assert star.property("y") == button.property("y") + button.property("height") + 4, \
+    save = surface.find("panelSave")
+    assert (star.property("width") + 5 + save.property("width")
+            == button.property("width")), \
+        "the star and SAVE together are not the width of SYSTEM above them"
+    # IN THE SCENE: the star sits in a Row of its own beside SAVE, so its
+    # `x`/`y` are the Row's and say nothing about SYSTEM's.
+    at, under = star.mapToScene(QPointF(0, 0)), button.mapToScene(QPointF(0, 0))
+    assert at.x() == under.x()
+    assert at.y() == under.y() + button.property("height") + 4, \
         "the star is not directly under SYSTEM"
     assert min(star.width(), star.height()) >= 28, "under the finger minimum"
     assert star.property("height") == button.property("height"), (
@@ -381,4 +395,103 @@ def test_the_star_is_offered_only_for_a_preset_whose_slot_is_KNOWN(surface):
     surface.models.current.set_address(placed=True)
     run_for(0.05)
     assert star.isVisible()
+    surface.assert_quiet()
+
+
+################################################################################
+# Saved settings — SAVE beside the star, and the name line
+################################################################################
+#
+# The star's 87x40 row is split ★ | ＋: two 41px targets with a 5px gap, so
+# the column is still 84 tall and the panel still 190. SAVE is offered on
+# the star's own condition — a slot is known — because a setting is filed
+# under its preset's slot and has nowhere to go without one.
+
+def test_save_is_offered_only_with_a_known_slot(surface):
+    star, save = surface.find("panelStar"), surface.find("panelSave")
+    button = surface.find("infoButton")
+    assert save is not None, "SAVE is not on the panel"
+    assert save.isVisible()
+    assert star.property("width") == 41 and save.property("width") == 41
+    assert save.property("x") == star.property("x") + 41 + 5
+    assert save.property("y") == star.property("y")
+    assert save.property("height") == button.property("height")
+
+    surface.models.current.set_address(placed=False)
+    run_for(0.05)
+    assert not save.isVisible(), "SAVE is offered for a preset with no slot"
+    surface.models.current.set_address(placed=True)
+    run_for(0.05)
+    assert save.isVisible()
+    surface.assert_quiet()
+
+
+def _editor(modal):
+    return descend(modal, lambda c: c.objectName() == "settingNameEditor")[0]
+
+
+def test_save_modal_prefills_and_saves(surface):
+    # 30:1 already holds the fixture's "verse", so the next free number is 1;
+    # with "setting 1" saved too, it is 2.
+    surface.models.current.set_address(bank=30, program=1)
+    run_for(0.05)
+    _tap(surface.find("panelSave"))
+    assert surface.models.view.saveSettingOpen, "SAVE did not open its modal"
+    assert surface.models.view.modal, "the SAVE modal does not take the surface"
+    modal = surface.find("saveSettingModal")
+    assert modal.isVisible()
+    assert not surface.find("presetPanel").isEnabled(), \
+        "the panel is still live behind SAVE — covering is not disabling"
+    assert _editor(modal).property("text") == "setting 1"
+
+    saved = []
+    surface.models.current.settingSaveRequested.connect(saved.append)
+    _tap(descend(modal, lambda c: c.objectName() == "settingNameOk")[0])
+    assert saved == ["setting 1"]
+    assert not surface.models.view.saveSettingOpen, "OK left the modal up"
+
+    # ...the next free number, past one already taken.
+    # Matched without regard to case, as the store's own uniqueness is.
+    surface.models.library.setSettings([
+        *SAMPLE_SETTINGS,
+        SettingRow(id=2, bank=30, program=1, name="Setting 1",
+                   state={}, updated_at="")])
+    surface.models.view.saveSettingOpen = True
+    run_for(0.05)
+    assert _editor(modal).property("text") == "setting 2"
+    surface.models.view.saveSettingOpen = False
+
+    # ...and an applied setting prefills its OWN name, so saving over it is
+    # one tap.
+    surface.models.current.set_applied_setting("verse")
+    surface.models.view.saveSettingOpen = True
+    run_for(0.05)
+    assert _editor(modal).property("text") == "verse"
+    _tap(descend(modal, lambda c: c.objectName() == "settingNameCancel")[0])
+    assert not surface.models.view.saveSettingOpen
+    assert saved == ["setting 1"], "CANCEL saved"
+    surface.assert_quiet()
+
+
+def test_the_panel_names_the_applied_setting(surface):
+    name = surface.find("presetName")
+    note = surface.find("presetApplyNote")
+    assert name.property("text") == SAMPLE_NAME
+    assert not note.isVisible(), "a note is drawn with nothing to say"
+
+    surface.models.current.set_applied_setting("verse")
+    run_for(0.05)
+    assert name.property("text") == SAMPLE_NAME + " · verse"
+
+    surface.models.current.set_apply_note("stopped: the preset changed")
+    run_for(0.05)
+    assert note.isVisible()
+    assert note.property("text") == "stopped: the preset changed"
+    assert note.property("color").name().lower() == FAINT, \
+        "the note is not in the faint ink"
+
+    surface.models.current.clear_setting()
+    run_for(0.05)
+    assert name.property("text") == SAMPLE_NAME
+    assert not note.isVisible()
     surface.assert_quiet()

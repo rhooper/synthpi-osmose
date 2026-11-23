@@ -345,6 +345,27 @@ def test_dismissModals_closes_infoOpen_too():
     assert not view.modal
 
 
+def test_the_saved_setting_modals_count_as_modal_and_are_dismissed():
+    """SAVE and a setting's RENAME/DELETE disable the surface the way every
+    other modal does, so both count in `modal` — and `dismissModals`, which
+    the press sweep and a tag's browse both lean on, shuts them too.
+    `settingActions` is an id; -1 is shut and anything below is -1."""
+    view = ViewState(PAGES)
+    assert view.settingActions == -1 and not view.saveSettingOpen
+    said = emissions(view.modalChanged)
+    view.saveSettingOpen = True
+    assert view.modal and len(said) == 1
+    view.saveSettingOpen = False
+    view.settingActions = 7
+    assert view.modal and view.settingActions == 7
+    view.saveSettingOpen = True
+    view.dismissModals()
+    assert not view.modal
+    assert view.settingActions == -1 and not view.saveSettingOpen
+    view.settingActions = -5
+    assert view.settingActions == -1 and not view.modal
+
+
 ################################################################################
 # Device — presence, busy, and the scan
 ################################################################################

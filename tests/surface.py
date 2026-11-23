@@ -73,7 +73,7 @@ from osmose.core import ribbon
 from osmose.qt import app as qtapp
 from osmose.qt import graphics as _graphics  # noqa: F401
 from osmose.qt import probe
-from osmose.store.presets import PresetDatabase
+from osmose.store.presets import PresetDatabase, SettingRow
 from osmose.wire.router import Router
 
 #: THE THREE FACES ARE BUNDLED (`tests/fonts/`, DejaVu 2.37) AND LOADED BY
@@ -150,6 +150,20 @@ SAMPLE_LIBRARY = [
               author="S.Gulluni", tags=("BA", "AN", "WA")),
     SampleRow(name="tape melody", bank=33, program=84, tags=("CL", "WA")),
     SampleRow(name="saxalam", bank=None, program=None, tags=("BA",)),
+]
+
+#: ONE SAVED SETTING, on a preset that is NOT the loaded one — the empty-
+#: library trap in its ninth place. A setting is a cell of its own in the
+#: browser, with its own tap and its own long-press; with none in the fixture
+#: the grid draws no such cell and every sweep and registry check walks past
+#: it. On 30:1 so the cell sits mid-grid, after a row that is not CURRENT,
+#: which is the ordinary case. The state is never read by the surface — the
+#: applier is the engine's — so the smallest valid one does.
+SAMPLE_SETTINGS = [
+    SettingRow(id=1, bank=30, program=1, name="verse",
+               state={"v": 1, "knobs": {}, "cells": {}, "config": {},
+                      "formulas": {}},
+               updated_at=""),
 ]
 
 
@@ -573,6 +587,7 @@ class Surface:
         if library:
             self.models.library.set_rows(SAMPLE_LIBRARY)
             self.models.library.set_current(SAMPLE_LIBRARY[0].name)
+            self.models.library.setSettings(SAMPLE_SETTINGS)
             # ...AND THE LOADED PRESET MUST CARRY TAGS, which is the SAME trap
             # one level down and the one that let v1's tag chips escape its
             # press sweep for their whole existence: the fixture's preset had

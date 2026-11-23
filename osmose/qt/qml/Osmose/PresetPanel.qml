@@ -35,6 +35,11 @@
 // stack this column held until 2026-08-06, it governs the row again, and
 // the panel lands on 190 EXACTLY — `measure_panel.py` says 0 to spare.
 //
+// SAVE SHARES THE STAR'S ROW since 2026-11-23 (`panelSave`, a saved
+// setting): the 87x40 split into two 41px targets and a 5px gap, so nothing
+// above moved. The applied setting rides the NAME (` · verse`) and its note
+// the CREDIT'S line, because there is no other row to give either.
+//
 // ─── EACH STALENESS FACET IS RENDERED HERE, BY NAME ─────────────────────────
 //
 //   Stale.ribbon → the badge's opacity     Stale.name → the name's
@@ -163,7 +168,14 @@ Item {
                 Text {
                     id: presetNameText
                     objectName: "presetName"
-                    text: CurrentPreset.name
+                    // ...AND THE SAVED SETTING ON IT, while one is applied —
+                    // the same line, because a setting is not a different
+                    // sound but this one as somebody left it. It shrinks with
+                    // the name rather than taking a row: the column has no
+                    // row to give.
+                    text: CurrentPreset.setting !== ""
+                          ? CurrentPreset.name + " \u00b7 " + CurrentPreset.setting
+                          : CurrentPreset.name
                     // The macro hue while a dump is on the wire: the name is the
                     // largest thing on the panel, so it is where "this is being
                     // re-read" can be said without adding anything.
@@ -198,14 +210,46 @@ Item {
                 // row's `by …` line came off by the owner's request, and it could
                 // because this one is on every page. Do not remove it in some
                 // future space hunt without giving the author a home first.
-                Text {
-                    objectName: "presetCredit"
-                    text: CurrentPreset.author ? "by " + CurrentPreset.author : ""
-                    visible: text !== ""
-                    opacity: Stale.info ? 0 : 1
-                    Behavior on opacity { NumberAnimation { duration: Theme.easeExternal } }
-                    color: Theme.inkDim
-                    font { family: Theme.faceLabel; pixelSize: Theme.sizeTab }
+                //
+                // THE APPLY NOTE SHARES ITS LINE, after it, in the faint ink:
+                // what a setting could not do ("stopped: the preset
+                // changed"), or why a save or a rename was refused. It stays
+                // until the next save, apply or rename, or a preset change,
+                // which is `CurrentPreset`'s rule and not this file's. On the
+                // credit's line because the 190 has no other: the credit is
+                // short, and the note elides into what is left.
+                Item {
+                    width: parent.width
+                    height: Math.max(credit.implicitHeight, applyNote.implicitHeight)
+                    // FROM THE TEXTS, NEVER FROM `credit.visible`: a child's
+                    // `visible` reads its EFFECTIVE visibility, which is false
+                    // while this is — so a line that started empty would never
+                    // come back once it had something to say.
+                    visible: credit.text !== "" || applyNote.text !== ""
+
+                    Text {
+                        id: credit
+                        objectName: "presetCredit"
+                        text: CurrentPreset.author ? "by " + CurrentPreset.author : ""
+                        visible: text !== ""
+                        opacity: Stale.info ? 0 : 1
+                        Behavior on opacity { NumberAnimation { duration: Theme.easeExternal } }
+                        color: Theme.inkDim
+                        font { family: Theme.faceLabel; pixelSize: Theme.sizeTab }
+                    }
+
+                    Text {
+                        id: applyNote
+                        objectName: "presetApplyNote"
+                        anchors { left: credit.text !== "" ? credit.right : parent.left
+                                  leftMargin: credit.text !== "" ? 12 : 0
+                                  right: parent.right; baseline: credit.baseline }
+                        text: CurrentPreset.applyNote
+                        visible: text !== ""
+                        elide: Text.ElideRight
+                        color: Theme.inkFaint
+                        font { family: Theme.faceLabel; pixelSize: Theme.sizeTab }
+                    }
                 }
             }
 
@@ -332,31 +376,68 @@ Item {
                 // answers no finger reads as broken. It does NOT follow
                 // `Stale.name`: the star is about the SLOT, which the recall
                 // named, not about what the dump has yet to say.
-                Rectangle {
-                    objectName: "panelStar"
-                    width: 87; height: 40; radius: Theme.radius
-                    visible: CurrentPreset.address.placed === true
-                    color: Theme.pressed("transparent", starTap.pressed)
+                //
+                // SPLIT WITH SAVE, 2026-11-23: ★ | +, two 41px targets and a
+                // 5px gap in the star's own 87x40, so the column is still 84
+                // and the panel still 190 — no row was added, and none could
+                // be. Both are offered on the same rule, a known slot: a saved
+                // setting is filed under its preset's slot and has nowhere to
+                // go without one. 41 is over the 28px finger minimum and the
+                // 37px star still fits it.
+                Row {
+                    spacing: 5
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: CurrentPreset.address.favourite === true ? "★" : "☆"
-                        // Coral means only what the USER did — the browser
-                        // cell's own grammar, so one fact reads the same in
-                        // both places.
-                        color: CurrentPreset.address.favourite === true
-                               ? Theme.coral : Theme.inkFaint
-                        // 2.2x the label size, by request — 37px, from the
-                        // 17 it opened at. Computed from the Theme constant
-                        // rather than typed, so it follows a type change.
-                        font { family: Theme.faceLabel
-                               pixelSize: Math.round(Theme.sizeLabel * 2.2) }
+                    Rectangle {
+                        objectName: "panelStar"
+                        width: 41; height: 40; radius: Theme.radius
+                        visible: CurrentPreset.address.placed === true
+                        color: Theme.pressed("transparent", starTap.pressed)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: CurrentPreset.address.favourite === true ? "★" : "☆"
+                            // Coral means only what the USER did — the browser
+                            // cell's own grammar, so one fact reads the same in
+                            // both places.
+                            color: CurrentPreset.address.favourite === true
+                                   ? Theme.coral : Theme.inkFaint
+                            // 2.2x the label size, by request — 37px, from the
+                            // 17 it opened at. Computed from the Theme constant
+                            // rather than typed, so it follows a type change.
+                            font { family: Theme.faceLabel
+                                   pixelSize: Math.round(Theme.sizeLabel * 2.2) }
+                        }
+
+                        TapHandler {
+                            id: starTap
+                            onTapped: Library.toggleFavourite(CurrentPreset.address.bank,
+                                                              CurrentPreset.address.program)
+                        }
                     }
 
-                    TapHandler {
-                        id: starTap
-                        onTapped: Library.toggleFavourite(CurrentPreset.address.bank,
-                                                          CurrentPreset.address.program)
+                    // SAVE: what the knobs, the cells and the formulas hold now,
+                    // under a name — `saveSettingModal`, in `AppShell`, because a
+                    // modal takes the whole surface and this panel is 190 of it.
+                    // A plain "+" and not the full-width one: the Pi's faces are
+                    // not the Mac's, and a glyph a face lacks is a box.
+                    Rectangle {
+                        objectName: "panelSave"
+                        width: 41; height: 40; radius: Theme.radius
+                        visible: CurrentPreset.address.placed === true
+                        color: Theme.pressed("transparent", saveTap.pressed)
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "+"
+                            color: Theme.inkDim
+                            font { family: Theme.faceLabel
+                                   pixelSize: Math.round(Theme.sizeLabel * 2.2) }
+                        }
+
+                        TapHandler {
+                            id: saveTap
+                            onTapped: ViewState.saveSettingOpen = true
+                        }
                     }
                 }
             }

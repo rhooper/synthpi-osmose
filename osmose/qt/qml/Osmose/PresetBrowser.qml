@@ -90,6 +90,15 @@ Item {
         dismissed()
     }
 
+    // A SAVED SETTING LEAVES THE SAME WAY. Its recall is the preset's and
+    // then what the setting changed, and the wiring holds it the same one
+    // frame — so the browser is gone before any of it starts.
+    function pickSetting(settingId) {
+        Library.selectSetting(settingId)
+        typing = false
+        dismissed()
+    }
+
     // The browser wears its own page hue like every other page. It is the one
     // page that fills the screen, so the wash is the only thing saying which
     // page you are on — there is no tab strip visible from in here.
@@ -199,7 +208,9 @@ Item {
             objectName: "resultCount"
             anchors { right: parent.right; verticalCenter: parent.verticalCenter
                       rightMargin: 14 }
-            text: results.count + " / " + Library.totalCount
+            // PRESETS against presets: the grid's own `count` holds the
+            // saved-setting cells too, and read "611 / 609".
+            text: Library.shownPresetCount + " / " + Library.totalCount
             color: Theme.inkFaint
             font { family: Theme.faceValue; pixelSize: Theme.sizeLabel }
         }
@@ -300,6 +311,20 @@ Item {
             required property bool favourite
             required property bool placed
             required property bool current
+            // A SAVED SETTING is a row of its own, straight after its preset,
+            // and reports its preset's name, slot and tags through the roles
+            // above — so a setting's spine is its preset's category and its
+            // `bank`/`program` are the slot it recalls. These three are the
+            // setting's own.
+            required property bool isSetting
+            required property int settingId
+            required property string settingName
+
+            // Set when the hold below opens RENAME/DELETE, so the release
+            // that follows is not ALSO a tap — `MatrixCell.qml`'s peek, the
+            // same guard for the same reason: a TapHandler reports a press
+            // and release as `tapped` whatever the time between them.
+            property bool longPressFired: false
 
             width: results.cellWidth
             height: results.cellHeight
@@ -413,6 +438,7 @@ Item {
                 }
 
                 Column {
+                    visible: !cellRoot.isSetting
                     anchors { left: parent.left; right: parent.right
                               verticalCenter: parent.verticalCenter
                               leftMargin: 22; rightMargin: 34 }
@@ -479,6 +505,49 @@ Item {
                     }
                 }
 
+                // A SAVED SETTING'S FACE: its own name where a preset's goes,
+                // in the same face and the same category-lifted ink, and the
+                // preset it belongs to underneath in the faint one — the
+                // arrow says "under", which is where it sits in the list.
+                // No tag chips (they are the preset's, one cell up) and no
+                // star (the flag is the preset's too). The right margin is
+                // the star's lane given back.
+                //
+                // A LOADER so the name below exists only on a setting's row:
+                // `settingCell` is a registered name, and a preset's cell
+                // carrying it invisible would answer every `find_all` with
+                // six hundred settings that are not there.
+                Loader {
+                    active: cellRoot.isSetting
+                    anchors { left: parent.left; right: parent.right
+                              verticalCenter: parent.verticalCenter
+                              leftMargin: 22; rightMargin: 12 }
+                    sourceComponent: Column {
+                        objectName: "settingCell"
+                        spacing: 3
+
+                        Text {
+                            width: parent.width
+                            text: cellRoot.settingName
+                            color: Theme.blend(Theme.tagColour(cellRoot.category),
+                                               Theme.ink, 0.4)
+                            elide: Text.ElideRight
+                            font { family: Theme.faceLabel
+                                   pixelSize: Theme.sizeTab + 2 }
+                        }
+                        Text {
+                            width: parent.width
+                            height: 17
+                            text: "\u21b3 " + cellRoot.name
+                            color: Theme.inkFaint
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                            font { family: Theme.faceLabel
+                                   pixelSize: Theme.sizeMicro + 2 }
+                        }
+                    }
+                }
+
                 TapHandler {
                     id: cellTap
                     // `!starTap.pressed` IS THE BELT ALONGSIDE THE BRACES
@@ -521,7 +590,37 @@ Item {
                     // ~600-preset grid scroll instead of loading whatever it
                     // started on.
                     gesturePolicy: TapHandler.DragThreshold
-                    onTapped: root.pick(cellRoot.bank, cellRoot.program)
+                    // Cleared at the START of every press: a press that is
+                    // cancelled (a flick steals it) never reaches `onTapped`,
+                    // and a flag left set would swallow the next real tap.
+                    onPressedChanged: if (pressed) cellRoot.longPressFired = false
+                    onTapped: {
+                        if (cellRoot.longPressFired) {
+                            cellRoot.longPressFired = false
+                            return
+                        }
+                        if (cellRoot.isSetting)
+                            root.pickSetting(cellRoot.settingId)
+                        else
+                            root.pick(cellRoot.bank, cellRoot.program)
+                    }
+                }
+
+                // THE HOLD — RENAME and DELETE for a saved setting, and for
+                // nothing else: a preset has nothing a long-press would do, and
+                // a gesture that does nothing must not look as if it might.
+                // A Timer on `cellTap.pressed` and not `longPressThreshold`,
+                // which needs Qt 6.15 — `MatrixCell.qml`'s reasoning, and its
+                // 450ms. Opening the modal disables the browser under the
+                // finger, which cancels the press; the flag covers the case
+                // where the release lands first.
+                Timer {
+                    interval: 450
+                    running: cellRoot.isSetting && cellTap.pressed
+                    onTriggered: {
+                        cellRoot.longPressFired = true
+                        ViewState.settingActions = cellRoot.settingId
+                    }
                 }
 
                 // On top of the cell's own handler, so starring never recalls.
@@ -532,6 +631,8 @@ Item {
                               rightMargin: 6; topMargin: 4 }
                     width: 40
                     height: 34
+                    // The flag is the PRESET'S; a setting under it has none.
+                    visible: !cellRoot.isSetting
 
                     Text {
                         anchors.centerIn: parent
@@ -559,7 +660,7 @@ Item {
 
                     TapHandler {
                         id: starTap
-                        enabled: cellRoot.placed
+                        enabled: cellRoot.placed && !cellRoot.isSetting
                         // No `Qt.callLater` here. It runs its closure OUTSIDE
                         // the QML binding scope, so component ids are not
                         // resolvable in it — the previous version threw

@@ -8,6 +8,8 @@ Usage:
     python3 scripts/render_ui.py --detail        # ...with the patch detail up
     python3 scripts/render_ui.py --saver -1      # every screensaver piece
     python3 scripts/render_ui.py --page playing --set mono_switch=8
+    python3 scripts/render_ui.py --settings      # the browser's saved-setting cells
+    python3 scripts/render_ui.py --save-setting  # the SAVE modal, prefilled
 
 Uses the offscreen platform and Qt Quick's software backend, so it works over
 ssh and in CI. What it renders is layout and colour, not GPU behaviour — for
@@ -525,6 +527,18 @@ def build_v2(app, args, param_map):
     # WIRING does, a hand-driven fixture must do too.
     models.library.set_slots(unscanned=len(store.unscanned_slots()),
                              empty=len(store.empty_slots()))
+    # ...AND TWO SAVED SETTINGS ON THE LOADED PRESET, for `--settings` and
+    # `--save-setting` — the store is in memory, so nothing the owner saved
+    # is touched, and the browser is handed them the way `_reload_settings`
+    # hands them in the running app. INVENTED NAMES on a real slot: what the
+    # picture is evidence of is the cell and the prefill, not any setting.
+    if (args.settings or args.save_setting) and located is not None \
+            and located.placed:
+        empty = {"v": 1, "knobs": {}, "cells": {}, "config": {},
+                 "formulas": {}}
+        for name in ("verse", "chorus wide"):
+            store.save_setting(located.bank, located.program, name, empty)
+        models.library.setSettings(store.all_settings())
     # DECODED from the committed capture rather than typed out, for the reason
     # the badge is a picture of twenty-five real connections,
     # and invented ones draw a badge no preset can wear.
@@ -1016,6 +1030,33 @@ def render_v2(app, args, param_map) -> int:
         print(f"{path}  {image.width()}x{image.height()}")
         return 0
 
+    # ── SAVED SETTINGS: the browser's setting cells, and the SAVE modal ──
+    #
+    # `--settings` is the browser opened on the loaded preset, whose two
+    # settings `build_v2` seeded — the browser centres on the loaded row, and
+    # a preset's settings follow it, so both are on screen with no search.
+    # `--save-setting` is the panel's + already tapped: the modal up over the
+    # page, its name prefilled as it opens ("setting 1", the two seeded names
+    # leaving 1 free).
+    if args.settings or args.save_setting:
+        if args.settings:
+            if not models.view.go("presets"):
+                print("no presets page", file=sys.stderr)
+                return 1
+        else:
+            models.view.saveSettingOpen = True
+        settle(4)
+        run_for(0.1)
+        image = window.grabWindow()
+        if image.isNull():
+            print("grab failed for the settings", file=sys.stderr)
+            return 1
+        stem = "browser-settings" if args.settings else "save-setting"
+        path = args.out / f"v2-{stem}.png"
+        image.save(str(path))
+        print(f"{path}  {image.width()}x{image.height()}")
+        return 0
+
     # ── THE SCREENSAVERS, which are not pages ────────────────────────────
     #
     # Found by objectName rather than driven through a model, because each
@@ -1320,6 +1361,14 @@ def main() -> int:
                         help="render the browser with TEXT in the search box "
                              "— the state where the ✕ CLEARS rather than "
                              "closes. '' renders the empty box for comparison")
+    parser.add_argument("--settings", action="store_true",
+                        help="the browser on the loaded preset (--name) with "
+                             "two invented saved settings under it — the "
+                             "setting cell: no star, its name, and the "
+                             "preset it belongs to beneath")
+    parser.add_argument("--save-setting", action="store_true",
+                        help="the SAVE modal open, as the panel's + opens it: "
+                             "the name prefilled, the keyboard up")
     parser.add_argument("--overflow", metavar="N", type=int, default=None,
                         help="with --filter, replace the group's codes with N "
                              "invented ones before opening — the only way to "

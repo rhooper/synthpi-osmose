@@ -144,6 +144,15 @@ WELL_KNOWN: dict[str, str] = {
                  "one place the flag is offered on the RESTING surface; the "
                  "browser's cell and `detailStar` both need a screen change. "
                  "Offered only for a preset whose slot is known.",
+    "panelSave": "the + beside the star (2026-11-23): the star's 87x40 split "
+                 "into two 41px targets and a 5px gap, so the column is "
+                 "still 84 and the panel still 190. Opens `saveSettingModal`, "
+                 "and is offered on the star's own rule — a known slot — "
+                 "since a setting is filed under its preset's slot.",
+    "presetApplyNote": "what a saved setting could not do, or why a save or "
+                       "rename was refused — `CurrentPreset.applyNote`, in "
+                       "the faint ink on the credit's line, since the 190 "
+                       "has no other. Hidden while empty.",
     "infoButton": "the way into `InfoView`, on DIAGNOSTICS. Asks about THIS "
                   "sound and THIS session, where the PRESETS tab and the "
                   "tag chips get you a different sound. `patchButton` "
@@ -782,6 +791,23 @@ WELL_KNOWN: dict[str, str] = {
 #: So these are checked for AT LEAST ONE, and every test that uses them has to
 #: say which it means — `find_all()`, not `find()`.
 REPEATED: dict[str, str] = {
+    "settingCell": "a saved setting's face in the browser — its name, and "
+                   "\"↳ <preset>\" beneath — on the delegate straight after "
+                   "its preset's. Behind a Loader, so only a SETTING'S row "
+                   "carries the name; the fixture seeds one (`tests/surface."
+                   "py`'s `SAMPLE_SETTINGS`) or the grid draws none and "
+                   "every sweep walks past it.",
+    "settingNameEditor": "a name typed on the panel, for a saved setting — "
+                         "the body of `saveSettingModal` AND of "
+                         "`settingActionsModal`'s RENAME, so two in the tree. "
+                         "The text lives on the editor, not the keyboard.",
+    "settingNameField": "the editor's field. Coral-bordered: what is in it "
+                        "is the user's.",
+    "settingNameCancel": "the editor's CANCEL — shuts SAVE; in RENAME, goes "
+                         "back to the choice.",
+    "settingNameOk": "the editor's confirm, labelled with its verb (SAVE, "
+                     "RENAME). Refuses an empty name rather than letting the "
+                     "store say no.",
     "sparklinePreview": "one `PresetBrowser.qml` cell's hover-preview "
                         "`AnimatedImage` — one per `GridView` delegate, since "
                         "a virtualised view instantiates only the on-screen "
@@ -968,6 +994,25 @@ REPEATED: dict[str, str] = {
                  "short for its own buttons and visibly smaller than the panel "
                  "it opens, so tapping through resized the dialog under your "
                  "finger.",
+    "saveSettingModal": "SAVE, from the panel's +: a name, typed, for what "
+                        "the loaded preset's knobs, cells and formulas hold "
+                        "now. PREFILLED AS IT OPENS — the applied setting's "
+                        "own name, or `Library.suggestSettingName`'s "
+                        "\"setting N\". In `AppShell`, not the panel: a modal "
+                        "declared inside what `ViewState.modal` disables "
+                        "would disable itself.",
+    "settingActionsModal": "RENAME and DELETE for one saved setting, from a "
+                           "long-press on its cell. `ViewState."
+                           "settingActions` is the setting's id; the name is "
+                           "read once as it opens. In `AppShell` for "
+                           "`saveSettingModal`'s reason.",
+    "settingRename": "swaps `settingActionsModal`'s choice for a "
+                     "`SettingNameEditor` prefilled with the setting's name. "
+                     "CANCEL there goes back to the choice, not out.",
+    "settingDelete": "ASKS TWICE: the first tap arms it and says so, the "
+                     "second deletes. A setting is the owner's own work and "
+                     "nothing undoes a delete.",
+    "settingActionsClose": "shuts `settingActionsModal`, doing nothing.",
     "buildVersion": "`git describe`, in the device menu. The panel has no "
                     "shell and no window title, so after a dozen deploys in an "
                     "afternoon \"did that change land\" is otherwise "

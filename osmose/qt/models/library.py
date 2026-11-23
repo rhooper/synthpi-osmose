@@ -237,14 +237,32 @@ class Library(QAbstractListModel):
         self._settings = filed
         self._refilter()
 
+    @Slot(int, result=str)
     def setting_name(self, setting_id: int) -> str:
         """What this setting is called now, or "" — for the wiring, which has
-        to know whether an edit touched the one on the panel."""
+        to know whether an edit touched the one on the panel, and for the
+        RENAME/DELETE modal, which is handed only the id."""
         for group in self._settings.values():
             for setting in group:
                 if setting.id == setting_id:
                     return setting.name
         return ""
+
+    @Slot(int, int, result=str)
+    def suggestSettingName(self, bank: int, program: int) -> str:
+        """"setting N", N the lowest number this slot's settings leave free.
+
+        For the SAVE modal's prefill. Asked when it opens rather than bound:
+        it is one answer for one decision, and a binding would re-run it on
+        every library change while nobody is looking. Matched without regard
+        to case, as the store's own uniqueness is — "Setting 1" takes 1.
+        """
+        taken = {(s.name or "").strip().casefold()
+                 for s in self._settings.get((bank, program), [])}
+        number = 1
+        while f"setting {number}" in taken:
+            number += 1
+        return f"setting {number}"
 
     def set_current(self, name: str) -> None:
         """Which preset is loaded, matched by NAME — all a dump gives us.
@@ -420,6 +438,15 @@ class Library(QAbstractListModel):
     @Property(int, notify=libraryChanged)
     def totalCount(self) -> int:
         return len(self._rows)
+
+    @Property(int, notify=currentChanged)
+    def shownPresetCount(self) -> int:
+        """PRESETS shown, settings left out — the left of the browser's
+        `shown / total`. The grid's own `count` holds the setting cells too,
+        and against a total of presets that read "611 / 609". On
+        `currentChanged` because `_refilter` emits it on every rebuild."""
+        return sum(1 for item in self._shown
+                   if not isinstance(item, _SettingEntry))
 
     @Property(int, notify=currentChanged)
     def currentIndex(self) -> int:

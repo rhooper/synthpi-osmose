@@ -954,3 +954,34 @@ def test_the_counts_of_the_library_are_of_presets_only():
     model = with_settings()
     assert model.totalCount == 4
     assert model.favouriteCount == 1
+
+
+def test_the_suggested_setting_name_is_the_lowest_number_this_slot_leaves_free():
+    """The SAVE modal's prefill. Per SLOT, and matched without regard to
+    case as the store's uniqueness is — "Setting 1" takes 1."""
+    from osmose.store.presets import SettingRow
+    library = Library()
+    assert library.suggestSettingName(30, 1) == "setting 1"
+
+    def row(sid, program, name):
+        return SettingRow(id=sid, bank=30, program=program, name=name,
+                          state={}, updated_at="")
+    library.setSettings([row(1, 1, "Setting 1"), row(2, 1, "setting 3"),
+                         row(3, 2, "setting 2")])
+    assert library.suggestSettingName(30, 1) == "setting 2"
+    assert library.suggestSettingName(30, 2) == "setting 1"
+
+
+def test_the_shown_count_is_of_presets_not_of_cells():
+    """The browser's `shown / total` is presets against presets; a saved
+    setting's cell is in the grid and not in either number."""
+    from osmose.store.presets import SettingRow
+    library = build()
+    before = library.shownPresetCount
+    assert before == library.rowCount()
+    placed = next(r for r in LIBRARY if r.placed)
+    library.setSettings([SettingRow(id=1, bank=placed.bank,
+                                    program=placed.program, name="verse",
+                                    state={}, updated_at="")])
+    assert library.rowCount() == before + 1
+    assert library.shownPresetCount == before
