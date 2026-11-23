@@ -96,7 +96,7 @@ from .modes import Mode
 from .observations import observation_from_dump
 from .scanner import Scanner, slots_for
 from .scheduler import Scheduler, Task
-from .setting_apply import ABORTED, DONE, Applier
+from .setting_apply import ABORTED, DONE, Applier, same_name
 from .setting_state import SettingState
 from .stash import Stash
 from .state import (
@@ -278,6 +278,13 @@ class Engine:
         # Written by `save_setting` and by an applier reaching DONE; cleared
         # by every `recall()`, since a recall puts the stored preset back.
         self._setting_name = ""
+        # The name the last CONFIGURATION described — set wherever the ribbon
+        # is applied from a dump, so it moves ~1.4 s AFTER `_name` on any
+        # preset change. `save_setting` refuses while the two disagree: a
+        # change made on the instrument's own front panel never passes
+        # `recall()`, so the gate stays open and nothing is marked stale, and
+        # in that gap everything on hand is still the LAST preset's.
+        self._configured_name = ""
         # The saved setting being put back, if one is — `core/setting_apply.py`.
         # Kept once finished, so what it last said can still be asked.
         self._applier: Applier | None = None
@@ -1550,6 +1557,7 @@ class Engine:
             # because the patch is identical is the worst possible reading of
             # "no reply".
             self._judge_the_patch(dump.cells)
+            self._configured_name = dump.preset_name
             cleared["values"] = False
             cleared["ribbon"] = False
         if Facet.PATCH in facets:
@@ -1977,6 +1985,17 @@ class Engine:
         if (self._driver.recall_gate.closed or self._stale["values"]
                 or self._stale["ribbon"]):
             log.warning("setting not saved: a preset is still loading")
+            return None
+        # ...AND A FRONT-PANEL CHANGE MOVES THE NAME WITHOUT EITHER. Its
+        # announcement opens no gate that was closed and stales nothing, so
+        # until its configuration lands the guards above all pass while the
+        # knobs, cells and CONFIG are the previous preset's — and the slot
+        # looked up below is the NEW one's. By name, as the applier compares:
+        # a different preset sharing the name would slip past, and the slot
+        # lookup is by name too.
+        if not same_name(self._configured_name, self._name):
+            log.warning("setting not saved: %r has not finished loading",
+                        self._name)
             return None
         try:
             row = self._store.get(self._name) if self._name else None

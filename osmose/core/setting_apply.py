@@ -69,7 +69,7 @@ ABORTED = "ABORTED"
 FINISHED = frozenset({DONE, ABORTED})
 
 
-def _same_name(a: str, b: str) -> bool:
+def same_name(a: str, b: str) -> bool:
     return (a or "").strip().lower() == (b or "").strip().lower()
 
 
@@ -132,7 +132,7 @@ class Applier:
             return False
         if haken.Stream.MAT_POKE not in dump.streams_seen:
             return False
-        if not _same_name(dump.preset_name, self.preset_name):
+        if not same_name(dump.preset_name, self.preset_name):
             return False
         self.phase = KNOBS
         return True
@@ -163,7 +163,7 @@ class Applier:
         # the next formula read would be answered by the NEW sound, its echo
         # matching the selector, and the setting poked into it. Asked before
         # every phase's work, so nothing more leaves once the name has moved.
-        if not _same_name(engine._name, self.preset_name):
+        if not same_name(engine._name, self.preset_name):
             self.abort("the preset changed on the instrument")
             return
         if self.phase == KNOBS:

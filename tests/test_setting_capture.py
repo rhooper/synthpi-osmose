@@ -222,3 +222,43 @@ def test_save_refuses_while_a_recall_is_unanswered(panel):
     saved = panel.engine.save_setting("bright")
     assert saved is not None
     assert (saved.bank, saved.program) == (30, 8)
+
+
+def test_save_refuses_between_a_front_panel_announcement_and_its_config(panel):
+    """A preset changed ON THE INSTRUMENT never passes `recall()`, so the gate
+    never closes and nothing marks the picture stale. Its ~20-message
+    announcement moves the NAME ~1.4 s before the configuration lands, and in
+    that gap the knobs, cells and CONFIG on hand are still the LAST preset's —
+    a save then would file them under the NEW slot. One preset's state must
+    never reach another's."""
+    known(panel.store, 30, 8, "next one")
+
+    panel.deliver(announcement_messages("next one"))
+    assert panel.engine._name == "next one"
+    assert not panel.engine._driver.recall_gate.closed
+
+    assert panel.engine.save_setting("oops") is None
+    assert panel.store.all_settings() == []
+    assert panel.events(ev.LibraryChanged) == []
+
+    # ~1.4 s on, as the instrument sends it — which also puts it past the
+    # storm limiter's window from the fixture's own dump.
+    panel.deliver(config_messages("next one"), dt=1.4)
+    panel.advance(1.0)
+
+    saved = panel.engine.save_setting("oops")
+    assert saved is not None
+    assert (saved.bank, saved.program) == (30, 8)
+
+
+def test_save_refuses_while_the_values_are_stale(panel):
+    """The values-stale branch on its own: the gate open, the ribbon current,
+    the name configured — and the knobs still not the device's word. Forced,
+    because every natural route to it closes the gate or moves the name too,
+    and either of those would answer first."""
+    panel.engine._set_stale({"values": True})
+    assert not panel.engine._driver.recall_gate.closed
+    assert not panel.engine._stale["ribbon"]
+
+    assert panel.engine.save_setting("bright") is None
+    assert panel.store.all_settings() == []
