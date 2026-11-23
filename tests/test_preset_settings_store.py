@@ -288,3 +288,37 @@ def test_importing_twice_does_not_duplicate_settings(db, tmp_path):
     fresh.import_json(path)
 
     assert len(fresh.all_settings()) == 1
+
+
+# ── Case-folding must be SQLite's, on both sides of the comparison ───────────
+# The unique index is on SQLite's lower(), which folds ASCII only; Python's
+# str.lower() folds Unicode. Comparing lower(column) to name.lower() therefore
+# misses a row for a name with a non-ASCII capital, and the insert that
+# follows trips the index. Each test below used to raise IntegrityError.
+
+def test_saving_a_non_ASCII_capital_name_twice_overwrites(db):
+    first = db.save_setting(30, 7, "Étude", STATE)
+    second = db.save_setting(30, 7, "Étude", OTHER)
+
+    assert second.id == first.id
+    assert [s.state for s in db.settings_for(30, 7)] == [OTHER]
+
+
+def test_rename_refuses_a_clash_on_a_non_ASCII_capital_name(db):
+    db.save_setting(30, 7, "Étude", STATE)
+    other = db.save_setting(30, 7, "plain", OTHER)
+
+    assert db.rename_setting(other.id, "Étude") is False
+    assert db.setting(other.id).name == "plain"
+
+
+def test_importing_a_non_ASCII_capital_name_twice_does_not_raise(db, tmp_path):
+    db.save_setting(30, 7, "Étude", STATE)
+    path = tmp_path / "out.json"
+    db.export_json(path)
+
+    fresh = PresetDatabase(url=f"sqlite:///{tmp_path / 'fresh.db'}")
+    fresh.import_json(path)
+    fresh.import_json(path)
+
+    assert [s.name for s in fresh.all_settings()] == ["Étude"]

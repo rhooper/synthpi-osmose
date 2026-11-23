@@ -1277,7 +1277,10 @@ class PresetDatabase:
         index is on `lower(name)`, so inserting `bright` beside `Bright` would
         raise; to a person saving it twice they are one setting, so the row is
         updated in place — its id kept, the newer spelling adopted — and
-        nothing raises. An empty name is a caller's bug and raises ValueError;
+        nothing raises. THE FOLD IS SQLITE'S ON BOTH SIDES of the comparison
+        (`lower(column) = lower(:name)`): its `lower()` folds ASCII only and
+        Python's `str.lower()` folds Unicode, so comparing one to the other
+        misses a row named `Étude` and the insert then trips the index. An empty name is a caller's bug and raises ValueError;
         that is the one other thing this refuses, and it is not a quiet None
         because None here means "no such slot".
         """
@@ -1293,7 +1296,7 @@ class PresetDatabase:
             now = _now()
             setting = session.scalar(select(PresetSetting).where(
                 PresetSetting.preset_id == preset.id,
-                func.lower(PresetSetting.name) == name.lower()))
+                func.lower(PresetSetting.name) == func.lower(name)))
             if setting is None:
                 setting = PresetSetting(preset_id=preset.id, name=name,
                                         state=state, created_at=now,
@@ -1324,7 +1327,7 @@ class PresetDatabase:
             clash = session.scalar(select(PresetSetting.id).where(
                 PresetSetting.preset_id == setting.preset_id,
                 PresetSetting.id != setting.id,
-                func.lower(PresetSetting.name) == name.lower()))
+                func.lower(PresetSetting.name) == func.lower(name)))
             if clash is not None:
                 return False
             setting.name = name
