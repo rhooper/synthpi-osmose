@@ -204,3 +204,21 @@ def test_save_stores_and_publishes_LibraryChanged(panel):
     assert panel.store.settings_for(30, 7) == [saved]
     assert len(panel.events(ev.LibraryChanged)) == 1
     assert panel.engine._setting_name == "bright"
+
+
+def test_save_refuses_while_a_recall_is_unanswered(panel):
+    """A capture taken before the dump lands holds no knobs, and a setting
+    that looks saved and restores nothing must never be filed."""
+    known(panel.store, 30, 8, "next one")
+    panel.engine.recall(30, 8)
+
+    assert panel.engine.save_setting("bright") is None
+    assert panel.store.all_settings() == []
+    assert panel.events(ev.LibraryChanged) == []
+
+    panel.deliver(config_messages("next one"), dt=0.3)
+    panel.advance(1.0)
+
+    saved = panel.engine.save_setting("bright")
+    assert saved is not None
+    assert (saved.bank, saved.program) == (30, 8)

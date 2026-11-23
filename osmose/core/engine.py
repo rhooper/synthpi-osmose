@@ -1923,6 +1923,15 @@ class Engine:
         if not name:
             log.warning("setting not saved: it needs a name")
             return None
+        # A RECALL STILL UNANSWERED MEANS THE PICTURE IS THE LAST PRESET'S.
+        # The gate closes as the recall leaves and opens when its dump lands;
+        # `values` and `ribbon` stay stale until that dump says otherwise. A
+        # capture taken now would hold no knobs at all, and a setting that
+        # looks saved and restores nothing is worse than a refused save.
+        if (self._driver.recall_gate.closed or self._stale["values"]
+                or self._stale["ribbon"]):
+            log.warning("setting not saved: a preset is still loading")
+            return None
         try:
             row = self._store.get(self._name) if self._name else None
         except Exception as error:  # noqa: BLE001 — as `set_favourite`, below
