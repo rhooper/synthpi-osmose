@@ -33,8 +33,9 @@ from .transport import Transport
 from .ui import Ui
 from .viewstate import ViewState
 from .voices import Voices
+from .wifi import Wifi
 from .wire import Wire
 
 __all__ = ["CurrentPreset", "Device", "Library", "Log", "Looper", "Matrix",
            "Params", "Remote", "Spectrogram", "Stale", "Stash", "Transport",
-           "Ui", "ViewState", "Voices", "Wire"]
+           "Ui", "ViewState", "Voices", "Wifi", "Wire"]

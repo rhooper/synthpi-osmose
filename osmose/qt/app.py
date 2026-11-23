@@ -78,6 +78,7 @@ from ..core.driver import (
     ring_dump_dir,
 )
 from ..core.engine import Engine
+from ..core.wifi import WifiService, subprocess_runner
 from ..log import logger
 from ..params import loader
 from ..store.presets import PresetDatabase
@@ -89,6 +90,7 @@ from .cursor import CursorPolicy
 from .idle import SAVER_PIECES, IdlePolicy, NeverIdle, resolve_saver_order
 from .matrix_window import MatrixWindowRouter
 from .models import Ui
+from .models.wifi import fake_service
 from .reload import Reloader
 from .timers import Timers
 from .wiring import Wiring
@@ -220,6 +222,10 @@ class Shell:
     #: several hundred tests can stand a shell up without every one of them
     #: binding a socket in the user's runtime directory.
     control: ControlServer | None = None
+    #: The Wi-Fi worker behind `models.wifi`. Its THREAD is started by `main()`
+    #: (the real one only — a fake runs on the tick) and stopped here, in
+    #: `close_policies`, like everything else that outlives a frame.
+    wifi_service: WifiService | None = None
 
     #: The root object, TAKEN ONCE AND HELD. It was a property returning
     #: `qml.rootObjects()[0]`, and that is a latent crash rather than a style
@@ -257,6 +263,8 @@ class Shell:
                       self.matrix_router, self.control):
             if policy is not None:
                 policy.close()
+        if self.wifi_service is not None and self.wifi_service.running:
+            self.wifi_service.stop()
 
 
 def build_shell(param_map, *, no_midi: bool = False,
@@ -270,7 +278,8 @@ def build_shell(param_map, *, no_midi: bool = False,
                 proxy_tcp: tuple[str, int] | None = None,
                 proxy_socket: str | None = None,
                 proxy_token: str | None = None,
-                matrix_fullscreen: bool = False) -> Shell:
+                matrix_fullscreen: bool = False,
+                fake_wifi: bool = False) -> Shell:
     """Engine, models, wiring, timers — and, unless asked, the QML.
 
     Models are built here and BOUND TO THE QML ENGINE inside `build_qml`, which
@@ -446,11 +455,17 @@ def build_shell(param_map, *, no_midi: bool = False,
     control.attach_model(models.remote)
     timers = Timers(engine, on_frame=on_frame, reloader=reloader,
                     pollers=[idle, models.matrix, models.log, models.wire,
-                             models.spectrogram, control],
+                             models.spectrogram, control, models.wifi],
                     parent=parent)
 
+    # `--fake-wifi` is the bench and the suite: no nmcli, no thread, the same
+    # four networks every time. It is never in session.sh.
+    wifi_service = (fake_service() if fake_wifi
+                    else WifiService(subprocess_runner))
+    models.wifi.attach(wifi_service)
     shell = Shell(engine=engine, timers=timers, models=models,
-                  wiring=wiring, idle=idle, control=control)
+                  wiring=wiring, idle=idle, control=control,
+                  wifi_service=wifi_service)
     if with_qml:
         shell.qml = build_qml(models)
         roots = shell.qml.rootObjects()
@@ -531,6 +546,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--cursor", action="store_true",
                         help="keep the mouse cursor visible (default: hide it "
                              "over the panel)")
+    parser.add_argument("--fake-wifi", action="store_true",
+                        help="a scripted Wi-Fi with four networks instead of "
+                             "nmcli — for the bench; never on the appliance")
     parser.add_argument("--no-saver", action="store_true",
                         help="never dim or run the screensaver")
     parser.add_argument("--saver-now", action="store_true",
@@ -911,7 +929,8 @@ def main(argv: list[str] | None = None) -> int:
                             saver_now=args.saver_now, saver_order=saver_order,
                             ring_mb=args.ring_mb, proxy_tcp=proxy_tcp,
                             proxy_socket=proxy_socket, proxy_token=proxy_token,
-                            matrix_fullscreen=args.full)
+                            matrix_fullscreen=args.full,
+                            fake_wifi=args.fake_wifi)
     except RuntimeError as exc:
         log.critical("MIDI proxy: %s", exc)
         return 2
@@ -1025,6 +1044,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     timers.start()
+    if not args.fake_wifi:
+        shell.wifi_service.start()
     return app.exec()
 
 

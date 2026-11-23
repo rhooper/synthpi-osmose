@@ -542,7 +542,8 @@ class Surface:
                 param_map, no_midi=False, store=store, faces=FACES,
                 rotation=rotation, parent=self.root, ring_mb=RING_MB,
                 keep_cursor=keep_cursor,
-                proxy_tcp=proxy_tcp, proxy_socket=proxy_socket)
+                proxy_tcp=proxy_tcp, proxy_socket=proxy_socket,
+                fake_wifi=True)
         finally:
             qtapp.build_router = real_router
             qtapp.build_ring = real_ring

@@ -86,6 +86,7 @@ from .models import (
     Ui,
     ViewState,
     Voices,
+    Wifi,
     Wire,
 )
 
@@ -124,6 +125,7 @@ class Singletons:
     stash: Stash
     remote: Remote
     looper: Looper
+    wifi: Wifi
 
     def as_dict(self) -> dict[str, object]:
         """QML name → instance."""
@@ -134,7 +136,8 @@ class Singletons:
                 "Voices": self.voices, "Log": self.log,
                 "Wire": self.wire, "Spectrogram": self.spectrogram,
                 "Stash": self.stash,
-                "Remote": self.remote, "Looper": self.looper}
+                "Remote": self.remote, "Looper": self.looper,
+                "Wifi": self.wifi}
 
 
 def build(param_map: ParamMap, *, face_label: str, face_value: str,
@@ -169,6 +172,7 @@ def build(param_map: ParamMap, *, face_label: str, face_value: str,
         stash=Stash(parent=parent),
         remote=Remote(parent=parent),
         looper=Looper(parent=parent),
+        wifi=Wifi(parent=parent),
     )
 
 
@@ -189,7 +193,7 @@ REGISTERED = (("Ui", Ui), ("ViewState", ViewState), ("Params", Params),
               ("Matrix", Matrix), ("Voices", Voices), ("Log", Log),
               ("Wire", Wire), ("Spectrogram", Spectrogram),
               ("Stash", Stash), ("Remote", Remote),
-              ("Looper", Looper))
+              ("Looper", Looper), ("Wifi", Wifi))
 
 
 def attach(engine: QQmlEngine, singletons: Singletons) -> None:
