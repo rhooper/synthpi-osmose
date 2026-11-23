@@ -40,6 +40,12 @@ VALID_WIDGETS = {"fader", "knob", "segmented", "toggle"}
 DISCRETE_WIDGETS = {"segmented", "toggle"}
 VALID_TIERS = {"A", "B"}          # C is unreachable and never appears here
 VALID_MIDI_KINDS = {"cc", "poke"}
+#: What a control's value BELONGS to. `preset` is the default and means a
+#: preset load sets it, so a saved setting of that preset may capture it.
+#: `instrument` is hardware or global state a preset load never touches — see
+#: the comment above `headphone_level` in osmose.yaml for how that is settled
+#: — and a saved setting neither captures nor applies it.
+VALID_SCOPES = frozenset({"preset", "instrument"})
 
 # Hue is assigned by what a control MEANS, not by where it sits, so that the
 # same idea looks the same wherever it appears. Each maps to one OKLCH hue in
@@ -300,6 +306,7 @@ class Param:
     dial: int | None = None        # positional slot for the FX dials
     confirmed: bool = False        # a hardware probe verified this one
     category: str = "macro"        # what it means; drives its hue
+    scope: str = "preset"          # see VALID_SCOPES: who owns the value
     alt_label: Conditional | None = None
     unused_when: Conditional | None = None
     display: Display | None = None
@@ -461,6 +468,12 @@ def _build_param(entry, where, page_ids, cc_channel, config_channel, algorithms)
             f"{where} ({param_id}): unknown category {category!r}, expected one of "
             f"{sorted(VALID_CATEGORIES)}")
 
+    scope = str(entry.get("scope", "preset"))
+    if scope not in VALID_SCOPES:
+        raise ParamMapError(
+            f"{where} ({param_id}): unknown scope {scope!r}, expected one of "
+            f"{sorted(VALID_SCOPES)}")
+
     tier = str(need("tier"))
     if tier not in VALID_TIERS:
         raise ParamMapError(
@@ -535,7 +548,7 @@ def _build_param(entry, where, page_ids, cc_channel, config_channel, algorithms)
 
     known = {"id", "label", "page", "widget", "tier", "midi", "range", "default",
              "centred", "options", "options_from", "dial", "category",
-             "alt_label", "unused_when", "display", "bits"}
+             "alt_label", "unused_when", "display", "bits", "scope"}
     return Param(
         id=param_id,
         label=entry.get("label", param_id),
@@ -549,6 +562,7 @@ def _build_param(entry, where, page_ids, cc_channel, config_channel, algorithms)
         bits=bits,
         centred=bool(entry.get("centred")),
         category=category,
+        scope=scope,
         options=options,
         dial=entry.get("dial"),
         alt_label=_build_conditional(entry.get("alt_label"), f"{where} ({param_id})",

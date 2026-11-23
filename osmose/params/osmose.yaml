@@ -583,10 +583,32 @@ params:
   # reports 76 in all ten dumps. Nothing depended on it: a default is only
   # what the knob draws in the ~1.4 s before the device answers, which is
   # exactly why an off-by-three could sit here unnoticed.
+  #
+  # ── `scope: instrument` — WHAT A PRESET LOAD NEVER SETS ────────────────
+  #
+  # The rule, stated once for every use below: a parameter is `instrument`
+  # when its value belongs to the hardware or to a global mode and NOT to the
+  # preset, so a saved setting must neither capture it nor apply it. Absent
+  # means `preset`. Settled per candidate against `tests/fixtures/`, with the
+  # caveat that those dumps are GENERATED — they carry every id in every
+  # dump, so presence alone settles nothing, and what does is whether the
+  # value MOVES between presets:
+  #
+  #   headphone_level, line_level   cc67/cc68 are 39/76 in every dump, and
+  #                                 absent from all 529 vendor archives
+  #   preserve_bend, preserve_pedals  global modes that govern whether a load
+  #                                 overwrites anything at all; a setting that
+  #                                 applied one would be changing the rules
+  #                                 under the very load that applies it
+  #   transpose (id 44)             STAYS `preset`: it differs between the two
+  #                                 fixture presets (91 / 73), and 43 of the
+  #                                 vendor's 529 archives set it themselves
   - { id: headphone_level, label: Headphone, page: playing, widget: knob, tier: B,
-      category: level, midi: { kind: cc, cc: 67 }, range: [0, 127], default: 39 }
+      category: level, scope: instrument,
+      midi: { kind: cc, cc: 67 }, range: [0, 127], default: 39 }
   - { id: line_level, label: Line Out, page: playing, widget: knob, tier: B,
-      category: level, midi: { kind: cc, cc: 68 }, range: [0, 127], default: 76 }
+      category: level, scope: instrument,
+      midi: { kind: cc, cc: 68 }, range: [0, 127], default: 76 }
 
   # ── Bend range & preset-load persistence (formerly their own Voice page) ───
   # MOVED HERE 2026-08-06: Voice held exactly these two controls and nothing
@@ -673,6 +695,7 @@ params:
     widget: toggle
     tier: B
     category: routing
+    scope: instrument
     midi: { kind: poke, stream: 20, poke_id: 58 }
     options: &preserve_choice
       # First option is the default — a segmented control takes it from the
@@ -764,5 +787,6 @@ params:
     widget: segmented
     tier: B
     category: routing
+    scope: instrument
     midi: { kind: poke, stream: 20, poke_id: 57 }
     options: *preserve_choice

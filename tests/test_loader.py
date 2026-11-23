@@ -135,6 +135,30 @@ def test_rejects_tier_c(tmp_path):
         loader.load(path)
 
 
+def test_scope_defaults_to_preset(tmp_path):
+    """A param that says nothing about scope is something a preset load sets."""
+    assert loader.load(write(tmp_path, MINIMAL)).params[0].scope == "preset"
+
+
+def test_an_unknown_scope_is_refused(tmp_path):
+    path = write(tmp_path, MINIMAL + """
+      - { id: m2, page: fx, widget: fader, tier: A, scope: global,
+          midi: { kind: cc, cc: 20 } }
+    """)
+    with pytest.raises(ParamMapError, match="m2.*scope 'global'"):
+        loader.load(path)
+
+
+def test_the_instrument_wide_params_are_marked():
+    marked = {p.id for p in loader.load().params if p.scope == "instrument"}
+    assert {"headphone_level", "preserve_bend", "preserve_pedals"} <= marked
+
+
+def test_scope_is_only_ever_one_of_the_two_named():
+    assert loader.VALID_SCOPES == frozenset({"preset", "instrument"})
+    assert {p.scope for p in loader.load().params} <= loader.VALID_SCOPES
+
+
 def test_rejects_unknown_widget(tmp_path):
     path = write(tmp_path, MINIMAL + """
       - { id: m2, page: fx, widget: hologram, tier: A, midi: { kind: cc, cc: 20 } }
