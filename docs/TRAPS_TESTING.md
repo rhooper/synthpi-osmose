@@ -889,3 +889,16 @@ other file would produce a different `#rrggbb`, which is the whole assertion.
   in `TRAPS_SURFACE.md` is unchanged.
 
 ---
+
+### A RENAMED QML FILE LIVES ON IN A STALE `build/lib`, and the wheel test reads both
+
+- **A RENAMED QML FILE LIVES ON IN A STALE `build/lib`, and the wheel test
+  reads both.** 2026-11-23: `SettingNameEditor.qml` became
+  `TextEntryEditor.qml` (the old name is in git history) and `test_packaging.py::test_every_qml_file_on_disk_is_in_the_wheel`
+  failed with "in the wheel but not on disk: SettingNameEditor.qml". setuptools
+  builds the wheel through the tree's own gitignored `build/lib`, which still
+  held the old file from an earlier build; nothing removes it. `rm -rf build`
+  and rebuild. It reads like a packaging bug and is a stale cache: check
+  `build/lib` for the missing-on-disk name before touching `pyproject.toml`.
+
+---

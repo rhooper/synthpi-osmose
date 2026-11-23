@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,348: 3,343 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,417: 3,412 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -101,6 +101,9 @@ python3 scripts/render_ui.py --filter Character --overflow 120   # ...past the s
 python3 scripts/render_ui.py --search alen   # the browser's CLEARING ✕; --search "" the closing one
 python3 scripts/render_ui.py --settings      # the browser with two SAVED SETTINGS under the loaded preset
 python3 scripts/render_ui.py --save-setting  # ...the SAVE modal over the panel, name prefilled
+python3 scripts/render_ui.py --wifi          # SYSTEM → DEVICE → WI-FI…, against --fake-wifi's four networks
+python3 scripts/render_ui.py --wifi-password # ...its password entry      --keyboard-symbols  the 123 page
+python3 -m osmose.qt.app --no-midi --fake-wifi   # the bench: scripted Wi-Fi, no nmcli. NEVER on the appliance
 python3 scripts/render_ui.py --saver -1      # every screensaver; count read off the QML
 python3 scripts/render_ui.py --saver 3 --saver-chance 0   # ...the AURORA pinned: 0 quiet, 1 strong
 python3 scripts/time_seed.py                # what a whole dump costs
@@ -388,8 +391,9 @@ python3 scripts/osmose_midi_bridge.py --host synthpi.local --port 5510
 osmosectl wire tail 60 -f   # alongside it: the wire-level account of what the editor sends
 ```
 
-Tags are `midi`, `scan`, `presets`, `ui`, `wire` — plus `qml` (the Qt message
-bridge) and `fault` (the excepthook). Time of day only — the **date is
+Tags are `midi`, `scan`, `presets`, `ui`, `wire`, `wifi` — plus `qml` (the Qt
+message bridge) and `fault` (the excepthook). `wifi` names networks and never a
+key. Time of day only — the **date is
 in the startup banner**, and lightdm truncates the file at session start, so one
 file is one session. Level comes from `--log debug|info|warning|error` or
 **`OSMOSE_LOG`**; the environment matters because `deploy/pi/session.sh` bakes in
@@ -1218,6 +1222,9 @@ runs it — the config is not the gate, the test is.
   real thing. `tests/fonts/` bundles the three and `app()` loads them;
   `faceNarrow` is DejaVu Serif because "DejaVu Sans Condensed" is a family
   only where fontconfig says so.
+- **A RENAMED QML FILE LIVES ON IN A STALE `build/lib`, and the wheel test
+  reads both.** `test_packaging.py` then reports a file "in the wheel but not
+  on disk". `rm -rf build`; it is a cache, not a packaging bug.
 
 ---
 
@@ -1260,6 +1267,16 @@ path of its own, starting on the recall's own configuration dump and aborting on
 anything else). Params carry a `scope` — `instrument` ones (`headphone_level`,
 `line_level`, the preserve flags) are never captured. `docs/THEORY_OF_OPERATION.md`
 § Saved settings is the account; `TODO.md` holds what is not yet checked.
+
+**WI-FI FROM THE PANEL** (2026-11-23, unverified on the Pi): SYSTEM → DEVICE
+shows the network and `WI-FI…` joins, reconnects, re-passwords and forgets —
+through `nmcli` on one worker thread (`osmose/core/wifi.py`), the key on stdin
+and never in argv, a failed join UNDONE and the previous network restored (the
+owner's rule), every change `sync`ed to the card before it is reported. The
+keyboard gained SHIFT and a `123` page, `TextEntryEditor` serves names and
+passwords, and a plugged-in USB keyboard types into whichever keyboard is up
+(`osmose/qt/keyinput.py`). `--fake-wifi` is the bench and the suite.
+`docs/THEORY_OF_OPERATION.md` § 8 is the account; `TODO.md` holds the Pi checks.
 
 **MATRIX is its own top-level `Window`, not a tab-embedded page**
 (`MatrixWindow.qml`, shown/hidden by `MatrixWindowRouter`, because `session.sh`
