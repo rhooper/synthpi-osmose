@@ -6,7 +6,7 @@ of these still lives there, one to three lines with a pointer to the
 heading below. **This file is the evidence** — what was measured, when,
 against which firmware, and what the measurement does not cover.
 
-14 traps. `CLAUDE.md` § Traps is the index.
+15 traps. `CLAUDE.md` § Traps is the index.
 
 ---
 
@@ -270,6 +270,22 @@ against which firmware, and what the measurement does not cover.
   did not have was anything covering it, because
   `test_the_partial_unique_index_is_there_afterwards` asks only whether the
   index EXISTS.
+
+### SQLITE'S lower() FOLDS ASCII ONLY, AND PYTHON'S .lower() DOES NOT
+
+- **SQLITE'S `lower()` FOLDS ASCII ONLY, AND PYTHON'S `.lower()` DOES NOT.**
+  Found 2026-11-23 in review of `save_setting`: it matched on
+  `lower(name)` in SQL against `name.lower()` computed in Python, which agree
+  on every name the tests used and disagree on `Étude` — SQLite leaves the `É`
+  alone, Python folds it. The lookup missed, the insert hit
+  `uq_setting_name` (itself `lower(name)` in SQLite, so ASCII-only too), and
+  the second save of one name raised `IntegrityError`. **Compare both sides in
+  the same engine**: `func.lower(column) == func.lower(name)`, the bound
+  parameter folded by SQLite as well. Pinned by save-twice, rename-clash and
+  import-twice tests on `Étude`. **Not audited:** the two older sites on
+  `Preset` (`_by_name`, `_merge_addressless`) still pair `lower(column)` with
+  `name.lower()`; preset names are the vendors' and the owner's, and an
+  accented one would split the same way.
 
 ---
 

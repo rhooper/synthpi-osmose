@@ -6,7 +6,7 @@ of these still lives there, one to three lines with a pointer to the
 heading below. **This file is the evidence** — what was measured, when,
 against which firmware, and what the measurement does not cover.
 
-62 traps. `CLAUDE.md` § Traps is the index.
+63 traps. `CLAUDE.md` § Traps is the index.
 
 ---
 
@@ -2314,3 +2314,36 @@ is its successor), `probe_favourite.py`,
   structure with an implicit "and then it's over" needs an explicit event
   past the point being tested, or the test never sees the state it thinks
   it is asserting about.
+
+### A SETTING'S APPLIER STARTS ON A CAPTURE OPENED AFTER ITS RECALL
+
+- **A SETTING'S APPLIER STARTS ON A CAPTURE OPENED AFTER ITS RECALL, AND STOPS
+  WHEN THE NAME MOVES.** Found 2026-11-23, in review of
+  `osmose/core/setting_apply.py`, and pinned by tests rather than measured on
+  the instrument. "A dump arrived, it opened `s_Mat_Poke` and it names the
+  setting's preset" was the first rule for starting the run, and it is not
+  enough: `Conversation.admit` takes a leftover that names the awaited preset
+  as the ANSWER (the name rescue, written for a collector that swallowed the
+  announcement), so recalling a setting of the preset ALREADY LOADED, inside
+  the idle poll's dump of that very preset, hands the applier a dump that
+  passes all three tests and describes the moment before the recall — while the
+  instrument may be reloading. The applier therefore keeps the collector's
+  capture id at the moment the recall went out (`horizon`) and refuses any
+  capture at or below it, or with no id at all. Pinned by
+  `test_a_leftover_naming_the_SAME_preset_does_not_start_it`.
+
+  **The same test found the cost, which is a pre-existing fault and not this
+  feature's:** that leftover also spends the recall's one-dump rate-limit
+  exemption, so the real configuration ~1.4 s later is discarded by the storm
+  rule (`ignored: ... minimum is 2.00s`) and the run ends on its backstop with
+  nothing sent. The failure is safe and silent. `TODO.md` holds it.
+
+- **...AND A PRESET CHANGE MADE ON THE INSTRUMENT NEVER PASSES THROUGH
+  `recall()`**, so nothing there can stop a run. The gate stays open, the next
+  formula read is answered by the NEW sound, its echo matches the selector it
+  asked for, and the setting would be poked into a preset it was not saved
+  for. `Applier.step` compares `engine._name` with the setting's preset before
+  EVERY phase's work, so nothing more leaves once the name has moved
+  (`test_a_front_panel_preset_change_mid_apply_aborts`). **What neither check
+  covers:** a front-panel change to a DIFFERENT preset that carries the SAME
+  name, which a comparison of names cannot see.

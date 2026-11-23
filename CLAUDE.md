@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,221: 3,216 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,343: 3,338 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -99,6 +99,8 @@ python3 scripts/render_ui.py --fine 0|1|2    # the macro GAIN RAIL: COARSE|FINE|
 python3 scripts/render_ui.py --filter Character  # the browser's real 37-code menu
 python3 scripts/render_ui.py --filter Character --overflow 120   # ...past the surface: scroll+hint
 python3 scripts/render_ui.py --search alen   # the browser's CLEARING ✕; --search "" the closing one
+python3 scripts/render_ui.py --settings      # the browser with two SAVED SETTINGS under the loaded preset
+python3 scripts/render_ui.py --save-setting  # ...the SAVE modal over the panel, name prefilled
 python3 scripts/render_ui.py --saver -1      # every screensaver; count read off the QML
 python3 scripts/render_ui.py --saver 3 --saver-chance 0   # ...the AURORA pinned: 0 quiet, 1 strong
 python3 scripts/time_seed.py                # what a whole dump costs
@@ -722,6 +724,10 @@ there, in this order, with what was measured and what it does not cover.
   inside the SAME call that sent the take's final message, so a one-event
   test fixture never holds its channel long enough for a second take to see
   it as taken — give a "held" take a second, far-future event.
+- **A SETTING'S APPLIER STARTS ON A CAPTURE OPENED AFTER ITS RECALL, AND STOPS
+  WHEN THE NAME MOVES.** A name and `s_Mat_Poke` are not enough — the idle
+  poll's leftover dump of the SAME preset passes both and describes the moment
+  before the recall; and a front-panel change never reaches `recall()`.
 
 ## Writing QML
 
@@ -992,6 +998,9 @@ there, in this order, with what was measured and what it does not cover.
   calls `create_all` — every database gets that index from revision 0006's
   raw SQL alone. The declaration stays as DOCUMENTATION, pinned by
   `test_the_model_DOCUMENTS_the_index_the_chain_actually_creates`.
+- **SQLITE'S `lower()` FOLDS ASCII ONLY, AND PYTHON'S `.lower()` DOES NOT.**
+  `lower(column) == name.lower()` misses `Étude` and the insert then hits the
+  unique index. Fold both sides in SQLite: `func.lower(a) == func.lower(b)`.
 
 ## Python and the loader
 
@@ -1240,6 +1249,18 @@ offered and the only one on the resting surface — the browser's cell and
 SYSTEM's PRESET tab both need a screen change. Favourites are OURS; the
 protocol has no such concept (`docs/WHAT_IS_ADJUSTABLE.md` item 8).
 
+**SAVED SETTINGS** (2026-11-23, unverified on the instrument): a named copy of
+what you did to a preset — knobs, patch points, CONFIG ids and the formula
+fields written this session — kept in OUR database (`preset_settings`, migration
+0009) and never on the instrument, which has no delete. SAVE is the `+` beside
+the star; a setting is a cell in the browser straight after its preset, and a
+tap recalls the preset and then writes only what differs
+(`osmose/core/setting_apply.py`: through the doors a finger uses, never a send
+path of its own, starting on the recall's own configuration dump and aborting on
+anything else). Params carry a `scope` — `instrument` ones (`headphone_level`,
+`line_level`, the preserve flags) are never captured. `docs/THEORY_OF_OPERATION.md`
+§ Saved settings is the account; `TODO.md` holds what is not yet checked.
+
 **MATRIX is its own top-level `Window`, not a tab-embedded page**
 (`MatrixWindow.qml`, shown/hidden by `MatrixWindowRouter`, because `session.sh`
 runs no window manager of its own). Its × is context-sensitive: with an overlay
@@ -1320,7 +1341,7 @@ git checkout v1-final && OSMOSE_HOST=synthpi.local scripts/deploy.sh --install
 on the Pi, left at Alembic revision 0004, `preset_database.json` in the
 private osmose-data repository — it was in this one until 2026-09-28) — the
 two versions cannot share a file, since v2 migrates whatever it opens to
-revision 0007. Do not delete the `v1-final` tag.
+revision 0009. Do not delete the `v1-final` tag.
 
 **Open and blocked, right now:**
 
