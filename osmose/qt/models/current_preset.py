@@ -49,7 +49,7 @@
 # in step. (The regexes go with v1's PatchDetail, at B5.)
 ################################################################################
 
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from ...core import matrix_view
 from ...core import tags as preset_tags
@@ -83,6 +83,11 @@ class CurrentPreset(QObject):
     ribbonChanged = Signal()
     patchChanged = Signal()
     sliderChanged = Signal()
+    settingChanged = Signal()
+    applyNoteChanged = Signal()
+    #: Save the loaded preset's present state under this name. Connected to
+    #: `engine.save_setting` by the wiring — the model cannot reach an engine.
+    settingSaveRequested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -93,6 +98,8 @@ class CurrentPreset(QObject):
         self._ribbon: list[dict] = []
         self._patch: dict = {}
         self._slider_macro = ""
+        self._setting = ""
+        self._apply_note = ""
 
     # ── Identity ─────────────────────────────────────────────────────────
 
@@ -170,6 +177,8 @@ class CurrentPreset(QObject):
             self._tags = tuple(tags)
 
         if moved_name:
+            # Another preset: the setting and its note were about the last one.
+            self._set_setting("", "")
             self.nameChanged.emit()
         if moved_info:
             self.infoChanged.emit()
@@ -271,3 +280,51 @@ class CurrentPreset(QObject):
         if value != self._slider_macro:
             self._slider_macro = value
             self.sliderChanged.emit()
+
+    # ── The saved setting ────────────────────────────────────────────────
+
+    @Property(str, notify=settingChanged)
+    def setting(self) -> str:
+        """The saved setting the loaded preset wears, or "" for none."""
+        return self._setting
+
+    @Property(str, notify=applyNoteChanged)
+    def applyNote(self) -> str:
+        """Why the last apply stopped, or why the last save was refused."""
+        return self._apply_note
+
+    def set_setting_apply(self, state: str, name: str = "",
+                          note: str = "") -> None:
+        """One `SettingApply`: only a FINISHED apply names the setting, and
+        only an aborted one carries a note."""
+        if state == "done":
+            self._set_setting(name, "")
+        elif state == "aborted":
+            self._set_setting("", note)
+        else:
+            self._set_setting("", "")
+
+    def set_applied_setting(self, name: str) -> None:
+        """A setting was just SAVED from this state, so it is the one worn."""
+        self._set_setting(name, "")
+
+    def set_apply_note(self, note: str) -> None:
+        self._set_setting(self._setting, note)
+
+    def clear_setting(self) -> None:
+        self._set_setting("", "")
+
+    def _set_setting(self, name: str, note: str) -> None:
+        moved_setting = name != self._setting
+        moved_note = note != self._apply_note
+        self._setting, self._apply_note = name, note
+        if moved_setting:
+            self.settingChanged.emit()
+        if moved_note:
+            self.applyNoteChanged.emit()
+
+    @Slot(str)
+    def saveSetting(self, name: str) -> None:
+        """ASKED FOR, never done here — and it answers nothing to QML. A
+        refusal comes back as `applyNote`, which the panel already draws."""
+        self.settingSaveRequested.emit(name)

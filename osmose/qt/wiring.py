@@ -47,10 +47,6 @@ IGNORED: dict[type, str] = {
                 "protocol surface (docs/OSMOSE_MIDI_PROTOCOL.md § The DSP "
                 "load) with an independent reader in probe_favourite.py's "
                 "differ, so nothing here should re-grow a UI without reason.",
-    ev.SettingApply: "saved settings, Task 6 — `CurrentPreset.setting` and "
-                     "the applier's progress/abort note. The engine logs "
-                     "every transition meanwhile, and nothing on the panel "
-                     "can start an apply until that task wires the browser.",
 }
 
 
@@ -114,6 +110,14 @@ class Wiring:
         models.library.recallRequested.connect(self._on_recall_requested)
         models.library.favouriteRequested.connect(engine.set_favourite)
         models.library.browseRequested.connect(self._on_browse_requested)
+        # SAVED SETTINGS. Recall and save are the engine's, since they send or
+        # read live state; rename and delete are the OWNER'S DATA in the store
+        # and nothing on the wire, so the wiring does those itself and then
+        # re-reads — nothing publishes `LibraryChanged` for them.
+        models.library.settingRecallRequested.connect(engine.recall_setting)
+        models.library.settingRenameRequested.connect(self._on_setting_rename)
+        models.library.settingDeleteRequested.connect(self._on_setting_delete)
+        models.current.settingSaveRequested.connect(self._on_setting_save)
         models.device.rereadRequested.connect(engine.resync)
         # THE WRITES INTO THE PATCH, and they go the same way every other
         # command does — model signal, wiring, engine — so the recall gate is
@@ -430,6 +434,11 @@ class Wiring:
         self._reload_library()
         self._locate(self._models.current.name)
 
+    def _on_setting_apply(self, event: ev.SettingApply) -> None:
+        """How far applying a saved setting has got — see `CurrentPreset`."""
+        self._models.current.set_setting_apply(event.state, event.name,
+                                               event.note)
+
     def _on_ribbon(self, event: ev.Ribbon) -> None:
         """One event, two readers, and they want the SAME cells.
 
@@ -575,6 +584,54 @@ class Wiring:
         borrows one.
         """
         self._pending_recall = (bank, program)
+        # The engine drops its own setting name on every recall. A recall of
+        # the preset already loaded moves no name for the panel to notice.
+        self._models.current.clear_setting()
+
+    # ── Saved settings: the three requests the wiring answers itself ─────
+
+    def _on_setting_save(self, name: str) -> None:
+        """Save, and say why not. `Engine.save_setting` answers None for every
+        refusal and logs which; a slot returns nothing to QML, so the panel
+        hears it as `applyNote`. A blank name is the one reason the wiring can
+        name without asking, and it is said as it is."""
+        current = self._models.current
+        if not (name or "").strip():
+            current.set_apply_note("a setting needs a name")
+            return
+        saved = self._engine.save_setting(name)
+        if saved is None:
+            current.set_apply_note("not saved: the preset is still loading, "
+                                   "or has no slot")
+        else:
+            current.set_applied_setting(saved.name)
+
+    def _on_setting_rename(self, setting_id: int, name: str) -> None:
+        library, current = self._models.library, self._models.current
+        old = library.setting_name(setting_id)
+        try:
+            renamed = self._engine.store.rename_setting(setting_id, name)
+        except Exception as error:  # noqa: BLE001 — as `_reload_library`
+            log.error("could not rename setting %s: %s", setting_id, error)
+            renamed = False
+        if not renamed:
+            current.set_apply_note("that name is taken, or empty")
+            return
+        self._reload_settings()
+        if old and old == current.setting:
+            current.set_applied_setting(library.setting_name(setting_id))
+
+    def _on_setting_delete(self, setting_id: int) -> None:
+        library, current = self._models.library, self._models.current
+        old = library.setting_name(setting_id)
+        try:
+            self._engine.store.delete_setting(setting_id)
+        except Exception as error:  # noqa: BLE001 — as `_reload_library`
+            log.error("could not delete setting %s: %s", setting_id, error)
+            return
+        self._reload_settings()
+        if old and old == current.setting:
+            current.clear_setting()
 
     def _on_browse_requested(self) -> None:
         """A tag chip asked for the browser. The model decided WHETHER; this
@@ -616,6 +673,7 @@ class Wiring:
         library = self._models.library
         if not self._engine.store.trustworthy:
             library.set_rows([])
+            library.setSettings([])
             return
         try:
             library.set_rows(self._engine.store.ordered())
@@ -628,6 +686,23 @@ class Wiring:
         except Exception as error:  # noqa: BLE001
             log.error("could not read the preset library: %s", error)
             library.set_rows([])
+        self._reload_settings()
+
+    def _reload_settings(self) -> None:
+        """The owner's saved settings, beside the library they hang from.
+
+        Its own failure, so a settings table that will not read leaves the
+        presets the browser already has rather than emptying them.
+        """
+        library = self._models.library
+        if not self._engine.store.trustworthy:
+            library.setSettings([])
+            return
+        try:
+            library.setSettings(self._engine.store.all_settings())
+        except Exception as error:  # noqa: BLE001 — as `_reload_library`
+            log.error("could not read the saved settings: %s", error)
+            library.setSettings([])
 
     def _locate(self, name: str) -> None:
         """Where does the preset called `name` live? Asked of the database.
@@ -694,4 +769,5 @@ class Wiring:
         ev.KeyboardState: _on_keyboard,
         ev.LibraryChanged: _on_library,
         ev.StashChanged: _on_stash,
+        ev.SettingApply: _on_setting_apply,
     }

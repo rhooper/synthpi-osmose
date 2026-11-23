@@ -120,7 +120,8 @@ def test_every_row_the_delegate_reads_is_a_role():
     model = build()
     assert {bytes(v) for v in model.roleNames().values()} == {
         b"bank", b"program", b"name", b"author", b"tags", b"category",
-        b"attributes", b"favourite", b"placed", b"current"}
+        b"attributes", b"favourite", b"placed", b"current",
+        b"isSetting", b"settingId", b"settingName"}
 
 
 def test_the_whole_library_is_there_before_anything_is_filtered():
@@ -774,3 +775,182 @@ def test_the_two_single_character_codes_are_STILL_unrecognised():
     shown = preset_tags.grouped(["CL", "KY", "A", "AN"])
     assert shown[-1]["group"] == "Unrecognised"
     assert shown[-1]["tags"] == [{"code": "A", "name": "A"}]
+
+
+################################################################################
+# Saved settings, listed after their preset
+################################################################################
+
+@dataclass
+class FakeSetting:
+    """`store.SettingRow`, as far as the browser is concerned."""
+
+    id: int
+    bank: int
+    program: int
+    name: str
+    state: dict = field(default_factory=dict)
+    updated_at: str = ""
+
+
+#: alenvers has two, tape melody one. Slot order, then name — the order
+#: `all_settings()` answers in.
+SETTINGS = [
+    FakeSetting(1, 30, 0, "bright"),
+    FakeSetting(2, 30, 0, "warm"),
+    FakeSetting(3, 33, 84, "live"),
+]
+
+
+def with_settings(settings=SETTINGS) -> Library:
+    model = build()
+    model.setSettings(settings)
+    return model
+
+
+def labels(model) -> list[str]:
+    """What the browser would list: a preset by name, a setting as `> name`."""
+    out = []
+    is_setting = role_of(model, b"isSetting")
+    setting_name = role_of(model, b"settingName")
+    name = role_of(model, b"name")
+    for row in range(model.rowCount(QModelIndex())):
+        index = model.index(row, 0)
+        if model.data(index, is_setting):
+            out.append("> " + model.data(index, setting_name))
+        else:
+            out.append(model.data(index, name))
+    return out
+
+
+def test_a_preset_row_is_not_a_setting():
+    model = with_settings()
+    index = model.index(0, 0)
+    assert model.data(index, role_of(model, b"isSetting")) is False
+    assert model.data(index, role_of(model, b"settingId")) == -1
+    assert model.data(index, role_of(model, b"settingName")) == ""
+
+
+def test_settings_follow_their_preset():
+    model = with_settings()
+    assert labels(model) == ["alenvers", "> bright", "> warm",
+                             "vintage wide bass", "tape melody", "> live",
+                             "saxalam"]
+    bright = model.index(1, 0)
+    assert model.data(bright, role_of(model, b"isSetting")) is True
+    assert model.data(bright, role_of(model, b"settingId")) == 1
+    # It is drawn under its preset, so it carries the preset's address and
+    # name for the delegate, and is not itself the loaded row.
+    assert model.data(bright, role_of(model, b"name")) == "alenvers"
+    assert model.data(bright, role_of(model, b"bank")) == 30
+    assert model.data(bright, role_of(model, b"program")) == 0
+    assert model.data(bright, role_of(model, b"current")) is False
+
+
+def test_a_hidden_preset_hides_its_settings():
+    model = with_settings()
+    model.toggleFilter("BA")
+    assert labels(model) == ["vintage wide bass", "saxalam"]
+    model.clearBrowse()
+    model.toggleFilter("CL")
+    assert labels(model) == ["alenvers", "> bright", "> warm",
+                             "tape melody", "> live"]
+
+
+def test_a_setting_whose_preset_row_is_gone_is_simply_not_shown():
+    model = with_settings([FakeSetting(9, 31, 5, "orphan")])
+    assert labels(model) == ["alenvers", "vintage wide bass", "tape melody",
+                             "saxalam"]
+
+
+def test_search_matches_a_setting_name_and_keeps_its_preset():
+    model = with_settings()
+    model.setSearch("WARM")
+    assert labels(model) == ["alenvers", "> warm"]
+
+
+def test_search_matching_a_preset_name_shows_all_its_settings():
+    model = with_settings()
+    model.setSearch("alen")
+    assert labels(model) == ["alenvers", "> bright", "> warm"]
+
+
+def test_favourites_only_keeps_starred_presets_settings():
+    model = with_settings()
+    model.toggleFavouritesOnly()
+    assert labels(model) == ["alenvers", "> bright", "> warm"]
+
+
+def test_the_loaded_preset_row_stays_the_current_one():
+    model = with_settings()
+    model.set_current("alenvers")
+    assert model.currentIndex == 0
+    model.set_current("tape melody")
+    # alenvers' two settings sit between: the index is of the shown list.
+    assert model.currentIndex == 4
+    assert model.rowCount(QModelIndex()) == 7
+
+
+def test_tapping_a_setting_emits_its_id():
+    model = with_settings()
+    seen = emissions(model.settingRecallRequested)
+    model.selectSetting(2)
+    assert seen == [(2,)]
+
+
+def test_tapping_a_setting_that_is_not_listed_asks_for_nothing():
+    model = with_settings()
+    seen = emissions(model.settingRecallRequested)
+    model.selectSetting(99)
+    model.selectSetting(-1)
+    assert seen == []
+
+
+def test_rename_and_delete_are_requests_the_model_cannot_carry_out():
+    model = with_settings()
+    renames = emissions(model.settingRenameRequested)
+    deletes = emissions(model.settingDeleteRequested)
+    model.renameSetting(1, "brighter")
+    model.deleteSetting(3)
+    model.renameSetting(99, "nope")
+    model.deleteSetting(99)
+    assert renames == [(1, "brighter")]
+    assert deletes == [(3,)]
+
+
+def test_new_settings_do_not_reset_a_model_that_kept_its_shape():
+    """Rows with the same membership and order take the role-update path, as a
+    star toggle does — so a rename does not drop the browser's scroll."""
+    model = with_settings()
+    resets = emissions(model.modelReset)
+    changed = emissions(model.dataChanged)
+    model.setSettings([FakeSetting(1, 30, 0, "brighter"), SETTINGS[1],
+                       SETTINGS[2]])
+    assert resets == []
+    assert len(changed) == 1
+    index = model.index(1, 0)
+    assert model.data(index, role_of(model, b"settingName")) == "brighter"
+    # ...and the signal names the new roles, or a delegate never re-reads them.
+    announced = set(changed[0][2])
+    assert {role_of(model, b"isSetting"), role_of(model, b"settingId"),
+            role_of(model, b"settingName")} <= announced
+
+
+def test_adding_a_setting_resets_because_the_shape_moved():
+    model = build()
+    resets = emissions(model.modelReset)
+    model.setSettings(SETTINGS)
+    assert len(resets) == 1
+    assert model.rowCount(QModelIndex()) == 7
+
+
+def test_settings_survive_a_new_library():
+    model = with_settings()
+    model.set_rows(LIBRARY)
+    assert labels(model)[:3] == ["alenvers", "> bright", "> warm"]
+
+
+def test_the_counts_of_the_library_are_of_presets_only():
+    model = with_settings()
+    assert model.totalCount == 4
+    assert model.favouriteCount == 1

@@ -33,7 +33,26 @@
 #
 # Narrowing is what the chips are for. With OR each extra tap shows MORE, which
 # is the opposite of what a filter looks like it does.
+#
+# ─── A SAVED SETTING IS A ROW UNDER ITS PRESET, AND HAS NO FILTERS OF ITS OWN ─
+#
+# `_rows` stays the library of PRESETS — every count here describes it — and
+# `_settings` is the owner's saved settings, filed by slot. `_shown` is the one
+# list the delegate reads, and a setting is an entry in it straight after its
+# preset's row. It carries the PRESET's address, name and tags (the delegate
+# draws it under that preset and a tag filter has to mean the same thing for
+# both) and is never the CURRENT row: what is loaded is the preset, and the
+# applied setting is `CurrentPreset.setting`.
+#
+# A setting is shown only when its preset row is. The star, the tag chips and
+# the category menu all decide about the PRESET; the search is the one thing a
+# setting can answer for itself, so typing a setting's name finds it AND keeps
+# the preset above it, and typing a preset's name keeps every setting under it.
+# A setting whose slot has no shown row — a re-scan replaced the row, an import
+# landed first — is simply not drawn, and nothing here raises for it.
 ################################################################################
+
+from dataclasses import dataclass
 
 from PySide6.QtCore import (
     Property,
@@ -57,6 +76,19 @@ SEARCH_LIMIT = 24
 ROW_ATTRIBUTES = 5
 
 
+@dataclass(frozen=True)
+class _SettingEntry:
+    """One saved setting as a row of the shown list, with its preset's row.
+
+    A pair rather than a copy of the preset's fields, so a delegate reading
+    `tags` or `favourite` off a setting is reading the PRESET'S, and the two
+    cannot drift.
+    """
+
+    setting: object
+    preset: object
+
+
 class Library(QAbstractListModel):
     """Every preset we know of, filtered, for the browser.
 
@@ -78,11 +110,17 @@ class Library(QAbstractListModel):
     FAVOURITE = Qt.UserRole + 8
     PLACED = Qt.UserRole + 9
     CURRENT = Qt.UserRole + 10
+    # A saved setting's row. `settingId` is -1 on a preset's, as `bank` is.
+    IS_SETTING = Qt.UserRole + 11
+    SETTING_ID = Qt.UserRole + 12
+    SETTING_NAME = Qt.UserRole + 13
 
     _ROLE_NAMES = {
         BANK: b"bank", PROGRAM: b"program", NAME: b"name", AUTHOR: b"author",
         TAGS: b"tags", CATEGORY: b"category", ATTRIBUTES: b"attributes",
         FAVOURITE: b"favourite", PLACED: b"placed", CURRENT: b"current",
+        IS_SETTING: b"isSetting", SETTING_ID: b"settingId",
+        SETTING_NAME: b"settingName",
     }
 
     #: The browse state moved: the search text, the filters, the star toggle.
@@ -100,11 +138,19 @@ class Library(QAbstractListModel):
     recallRequested = Signal(int, int)
     #: Move this preset's star. Connected to `engine.set_favourite`.
     favouriteRequested = Signal(int, int, bool)
+    #: Recall this saved setting. Connected to `engine.recall_setting`.
+    settingRecallRequested = Signal(int)
+    #: Rename / delete this saved setting. The store's, through the wiring.
+    settingRenameRequested = Signal(int, str)
+    settingDeleteRequested = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._rows: list = []
         self._shown: list = []
+        #: The saved settings, by slot — `(bank, program)` to the rows the
+        #: store answered in, in the order it answered them.
+        self._settings: dict[tuple[int, int], list] = {}
         self._search = ""
         self._filters: set[str] = set()
         self._favourites_only = False
@@ -124,8 +170,18 @@ class Library(QAbstractListModel):
         """An index into a list. No query, no allocation beyond the value."""
         if not index.isValid() or not 0 <= index.row() < len(self._shown):
             return None
-        row = self._shown[index.row()]
+        item = self._shown[index.row()]
+        is_setting = isinstance(item, _SettingEntry)
+        row = item.preset if is_setting else item
 
+        # The three that are the setting's own, and the one that is not
+        # CURRENT: a setting is never the loaded row.
+        if role == self.IS_SETTING:
+            return is_setting
+        if role == self.SETTING_ID:
+            return item.setting.id if is_setting else -1
+        if role == self.SETTING_NAME:
+            return item.setting.name if is_setting else ""
         if role == self.NAME:
             return row.name or ""
         if role == self.AUTHOR:
@@ -149,7 +205,8 @@ class Library(QAbstractListModel):
                     if preset_tags.GROUP_OF.get(code) in ("Type", "Character")
                     ][:ROW_ATTRIBUTES]
         if role == self.CURRENT:
-            return (row.name or "").strip().lower() == self._current
+            return (not is_setting
+                    and (row.name or "").strip().lower() == self._current)
         return None
 
     # ── What the wiring puts in ──────────────────────────────────────────
@@ -165,6 +222,29 @@ class Library(QAbstractListModel):
         self._refilter()
         self.libraryChanged.emit()
         self.currentChanged.emit()
+
+    def setSettings(self, settings) -> None:
+        """The owner's saved settings, from the store. Read there once per
+        change, and filed by slot here so `_refilter` does not search them.
+
+        A SEPARATE CALL FROM `set_rows`, and the order between them does not
+        matter: neither reads the other's list until `_refilter`, which both
+        end with. The browse state survives it, as it survives a new library.
+        """
+        filed: dict[tuple[int, int], list] = {}
+        for setting in settings:
+            filed.setdefault((setting.bank, setting.program), []).append(setting)
+        self._settings = filed
+        self._refilter()
+
+    def setting_name(self, setting_id: int) -> str:
+        """What this setting is called now, or "" — for the wiring, which has
+        to know whether an edit touched the one on the panel."""
+        for group in self._settings.values():
+            for setting in group:
+                if setting.id == setting_id:
+                    return setting.name
+        return ""
 
     def set_current(self, name: str) -> None:
         """Which preset is loaded, matched by NAME — all a dump gives us.
@@ -358,6 +438,8 @@ class Library(QAbstractListModel):
         row 2 with a tag chip down.
         """
         for index, row in enumerate(self._shown):
+            if isinstance(row, _SettingEntry):
+                continue
             if (row.name or "").strip().lower() == self._current:
                 return index
         return -1
@@ -394,6 +476,27 @@ class Library(QAbstractListModel):
             return
         self.recallRequested.emit(bank, program)
 
+    @Slot(int)
+    def selectSetting(self, setting_id: int) -> None:
+        """Recall this saved setting — its preset, then what it changed.
+
+        A request, like `selectPreset`. An id this list does not hold is
+        refused here and asks for nothing: a delegate that outlived its row is
+        the only way to get one.
+        """
+        if self.setting_name(setting_id):
+            self.settingRecallRequested.emit(setting_id)
+
+    @Slot(int, str)
+    def renameSetting(self, setting_id: int, name: str) -> None:
+        if self.setting_name(setting_id):
+            self.settingRenameRequested.emit(setting_id, name)
+
+    @Slot(int)
+    def deleteSetting(self, setting_id: int) -> None:
+        if self.setting_name(setting_id):
+            self.settingDeleteRequested.emit(setting_id)
+
     # ── The one place the shown list is rebuilt ──────────────────────────
 
     def _refilter(self) -> None:
@@ -415,7 +518,7 @@ class Library(QAbstractListModel):
         or filter change that genuinely narrows or reorders the list still
         resets, unchanged.
         """
-        new_shown = [row for row in self._rows if self._matches(row)]
+        new_shown = self._build_shown()
         if self._same_shape(self._shown, new_shown):
             self._shown = new_shown
             if self._shown:
@@ -432,7 +535,9 @@ class Library(QAbstractListModel):
     def _row_key(row):
         """What makes one row the SAME row across a re-filter — an address
         for a placed preset, its name otherwise (all an unplaced one has;
-        see `Row.placed`)."""
+        see `Row.placed`), and the setting's id for a setting."""
+        if isinstance(row, _SettingEntry):
+            return ("setting", row.setting.id)
         return (row.bank, row.program) if row.placed else row.name
 
     def _same_shape(self, old_rows: list, new_rows: list) -> bool:
@@ -443,10 +548,37 @@ class Library(QAbstractListModel):
         return all(self._row_key(a) == self._row_key(b)
                    for a, b in zip(old_rows, new_rows))
 
+    def _build_shown(self) -> list:
+        """Each preset that survives, and under it the settings that do.
+
+        The search is the only question a setting answers for itself — see the
+        header — so it is decided here, where the preset's own answer to it is
+        in hand, and `_matches` keeps to the questions about the preset.
+        """
+        needle = self._search.lower()
+        shown: list = []
+        for row in self._rows:
+            if not self._matches(row):
+                continue
+            settings = self._settings.get((row.bank, row.program), ()) \
+                if row.placed else ()
+            if not needle or needle in (row.name or "").lower():
+                shown.append(row)
+                shown.extend(_SettingEntry(s, row) for s in settings)
+                continue
+            hits = [s for s in settings if needle in (s.name or "").lower()]
+            if hits:
+                shown.append(row)
+                shown.extend(_SettingEntry(s, row) for s in hits)
+        return shown
+
     def _matches(self, row) -> bool:
+        """Whether the PRESET passes the star and the tag filters.
+
+        Not the search: a preset can be shown only because one of its settings
+        matched it, which `_build_shown` knows and this does not.
+        """
         if self._favourites_only and not row.favourite:
-            return False
-        if self._search and self._search.lower() not in (row.name or "").lower():
             return False
         # AND, never OR — see the header.
         return self._filters.issubset(set(row.tags or ()))

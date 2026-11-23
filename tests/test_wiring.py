@@ -10,7 +10,7 @@
 ################################################################################
 
 import inspect
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pytest
 
@@ -25,6 +25,18 @@ from .surface import app
 @pytest.fixture(autouse=True)
 def _application():
     app()
+
+
+@dataclass
+class FakeSetting:
+    """`store.SettingRow`, as far as the wiring reads it."""
+
+    id: int
+    bank: int
+    program: int
+    name: str
+    state: dict = field(default_factory=dict)
+    updated_at: str = ""
 
 
 @dataclass
@@ -55,6 +67,10 @@ class FakeStore:
         self.raises = raises
         self.asked: list[str] = []
         self.reads = 0
+        self.settings: list = []
+        self.setting_reads = 0
+        self.renamed: list = []
+        self.deleted: list = []
 
     def get(self, name):
         self.asked.append(name)
@@ -73,6 +89,31 @@ class FakeStore:
 
     def unscanned_slots(self, banks=None):
         return [(30, n) for n in range(3)]
+
+    # ── Saved settings. A list of `SettingRow`-shaped things, and the two
+    #    owner edits the wiring performs itself.
+    def all_settings(self):
+        self.setting_reads += 1
+        if self.raises:
+            raise RuntimeError("the preset database could not be opened")
+        return list(self.settings)
+
+    def rename_setting(self, setting_id, name):
+        self.renamed.append((setting_id, name))
+        found = next((s for s in self.settings if s.id == setting_id), None)
+        if found is None or any(o.name.lower() == name.lower()
+                                for o in self.settings
+                                if o is not found and o.bank == found.bank
+                                and o.program == found.program):
+            return False
+        found.name = name
+        return True
+
+    def delete_setting(self, setting_id):
+        self.deleted.append(setting_id)
+        before = len(self.settings)
+        self.settings = [s for s in self.settings if s.id != setting_id]
+        return len(self.settings) < before
 
     def empty_slots(self, banks=None):
         return [(30, 99)]
@@ -134,6 +175,10 @@ class FakeEngine:
         self.looper_stops = 0
         self.looper_selects: list[int] = []
         self.looper_toggle_takes: list[int] = []
+        # Saved settings: connected eagerly like everything above.
+        self.setting_recalls: list[int] = []
+        self.setting_saves: list[str] = []
+        self.save_answer = None
         self._snapshot = ev.EngineSnapshot()
 
     def snapshot(self) -> ev.EngineSnapshot:
@@ -231,6 +276,14 @@ class FakeEngine:
     # stacking), connected eagerly like every line above — a fake short one
     # method fails the whole file at construction, same failure mode
     # `set_cell_value`/the stash already record here.
+    def recall_setting(self, setting_id: int) -> bool:
+        self.setting_recalls.append(setting_id)
+        return True
+
+    def save_setting(self, name: str):
+        self.setting_saves.append(name)
+        return self.save_answer
+
     def looper_record_toggle(self) -> None:
         self.looper_record_toggles += 1
 
@@ -1007,3 +1060,164 @@ def test_freezing_twice_is_not_two_repaints(wired):
     wiring.set_frozen(False)
     assert wiring.frozen is False
     assert engine.store.reads == before + 1, "adopt ran more than once"
+
+
+################################################################################
+# Saved settings
+################################################################################
+
+def test_library_changed_after_a_save_reaches_the_browsers_settings(wired):
+    """`Engine.save_setting` publishes `LibraryChanged` and nothing else, so
+    that one event has to carry the settings to the browser too."""
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.events.publish(ev.LibraryChanged())
+    assert models.library.rowCount() == 1
+
+    engine.store.settings = [FakeSetting(1, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    assert models.library.rowCount() == 2
+
+
+def test_settings_are_read_when_the_surface_is_built(param_map):
+    store = FakeStore([FakeRow(bank=30, program=7)])
+    store.settings = [FakeSetting(1, 30, 7, "bright")]
+    engine = FakeEngine(store)
+    models = build(param_map, face_label="a", face_value="b")
+    Wiring(engine, models)
+    assert models.library.rowCount() == 2
+
+
+def test_an_untrustworthy_store_lists_no_settings(param_map):
+    store = FakeStore([FakeRow()], trustworthy=False)
+    store.settings = [FakeSetting(1, 30, 7, "bright")]
+    engine = FakeEngine(store)
+    models = build(param_map, face_label="a", face_value="b")
+    Wiring(engine, models)
+    assert store.setting_reads == 0
+
+
+def test_a_store_that_cannot_read_settings_leaves_the_presets(wired, caplog):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow()}
+    engine.events.publish(ev.LibraryChanged())
+
+    def broken():
+        raise RuntimeError("locked")
+    engine.store.all_settings = broken
+    engine.events.publish(ev.LibraryChanged())
+    assert models.library.rowCount() == 1
+    assert "settings" in caplog.text
+
+
+def test_tapping_a_setting_reaches_the_engine(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    models.library.selectSetting(4)
+    assert engine.setting_recalls == [4]
+
+
+def test_renaming_a_setting_goes_to_the_store_and_the_browser_follows(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    models.library.renameSetting(4, "brighter")
+    assert engine.store.renamed == [(4, "brighter")]
+    role = {bytes(v): k for k, v in models.library.roleNames().items()}
+    assert models.library.data(models.library.index(1, 0),
+                               role[b"settingName"]) == "brighter"
+    assert models.current.applyNote == ""
+
+
+def test_a_rename_that_clashes_says_so_and_changes_nothing(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright"),
+                             FakeSetting(5, 30, 7, "warm")]
+    engine.events.publish(ev.LibraryChanged())
+    models.library.renameSetting(4, "WARM")
+    assert models.current.applyNote != ""
+    role = {bytes(v): k for k, v in models.library.roleNames().items()}
+    assert models.library.data(models.library.index(1, 0),
+                               role[b"settingName"]) == "bright"
+
+
+def test_deleting_a_setting_goes_to_the_store_and_the_browser_follows(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    models.library.deleteSetting(4)
+    assert engine.store.deleted == [4]
+    assert models.library.rowCount() == 1
+
+
+def test_deleting_the_applied_setting_clears_it_from_the_panel(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    engine.events.publish(ev.SettingApply(state="done", name="bright"))
+    models.library.deleteSetting(4)
+    assert models.current.setting == ""
+
+
+def test_renaming_the_applied_setting_renames_it_on_the_panel(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    engine.events.publish(ev.SettingApply(state="done", name="bright"))
+    models.library.renameSetting(4, "brighter")
+    assert models.current.setting == "brighter"
+
+
+def test_the_appliers_progress_reaches_the_current_preset(wired):
+    engine, models, _ = wired
+    engine.events.publish(ev.SettingApply(state="waiting", name="bright"))
+    assert models.current.setting == ""
+    engine.events.publish(ev.SettingApply(state="applying", name="bright"))
+    assert models.current.setting == ""
+    engine.events.publish(ev.SettingApply(state="done", name="bright"))
+    assert models.current.setting == "bright"
+    engine.events.publish(ev.SettingApply(state="aborted", name="bright",
+                                          note="a scan began"))
+    assert models.current.setting == ""
+    assert models.current.applyNote == "a scan began"
+
+
+def test_a_plain_recall_forgets_the_applied_setting(wired):
+    """The engine clears its own name on every recall. A recall of the preset
+    that is ALREADY loaded moves no name, so the panel is told here."""
+    engine, models, _ = wired
+    engine.events.publish(ev.SettingApply(state="done", name="bright"))
+    models.library.selectPreset(30, 7)
+    assert models.current.setting == ""
+
+
+def test_saving_asks_the_engine_and_the_panel_shows_the_new_setting(wired):
+    engine, models, _ = wired
+    engine.save_answer = FakeSetting(4, 30, 7, "bright")
+    models.current.saveSetting("bright")
+    assert engine.setting_saves == ["bright"]
+    assert models.current.setting == "bright"
+    assert models.current.applyNote == ""
+
+
+def test_a_refused_save_says_so_on_the_panel(wired):
+    engine, models, _ = wired
+    engine.save_answer = None
+    models.current.saveSetting("bright")
+    assert engine.setting_saves == ["bright"]
+    assert models.current.setting == ""
+    assert models.current.applyNote != ""
+
+
+def test_a_blank_name_is_refused_without_asking_the_engine(wired):
+    engine, models, _ = wired
+    models.current.saveSetting("   ")
+    assert engine.setting_saves == []
+    assert "name" in models.current.applyNote

@@ -253,3 +253,86 @@ def test_the_geometry_is_constant():
     current = CurrentPreset()
     index = current.metaObject().indexOfProperty("matrixView")
     assert current.metaObject().property(index).isConstant()
+
+
+################################################################################
+# A saved setting, applied
+################################################################################
+
+def test_a_fresh_panel_has_no_setting_and_no_note():
+    current = CurrentPreset()
+    assert current.setting == ""
+    assert current.applyNote == ""
+
+
+def test_current_preset_shows_the_applied_setting_and_the_abort_note():
+    current = CurrentPreset()
+    setting = emissions(current.settingChanged)
+    note = emissions(current.applyNoteChanged)
+
+    current.set_setting_apply("waiting", "bright")
+    assert (current.setting, current.applyNote) == ("", "")
+
+    current.set_setting_apply("applying", "bright")
+    assert (current.setting, current.applyNote) == ("", "")
+
+    current.set_setting_apply("done", "bright")
+    assert (current.setting, current.applyNote) == ("bright", "")
+    assert len(setting) == 1
+
+    current.set_setting_apply("aborted", "bright",
+                              "a scan began, 3 of 9 differences sent")
+    assert current.setting == ""
+    assert current.applyNote == "a scan began, 3 of 9 differences sent"
+    assert len(setting) == 2 and len(note) == 1
+
+    current.set_setting_apply("waiting", "warm")
+    assert current.applyNote == ""
+
+
+def test_an_unchanged_setting_says_nothing():
+    current = CurrentPreset()
+    current.set_setting_apply("done", "bright")
+    setting = emissions(current.settingChanged)
+    note = emissions(current.applyNoteChanged)
+    current.set_setting_apply("done", "bright")
+    assert setting == [] and note == []
+
+
+def test_another_preset_arriving_forgets_the_setting_and_its_note():
+    """The setting is a fact about the loaded preset. A name that MOVES ends
+    it; the idle poll's dump of the same preset must not."""
+    current = CurrentPreset()
+    current.set_identity(name="alenvers")
+    current.set_setting_apply("done", "bright")
+    current.set_identity(name="alenvers", author="G.Bonneau")
+    assert current.setting == "bright"
+    current.set_identity(name="tape melody")
+    assert current.setting == ""
+    current.set_setting_apply("aborted", "bright", "a scan began")
+    current.set_identity(name="saxalam")
+    assert current.applyNote == ""
+
+
+def test_saving_a_setting_is_a_request_for_the_engine():
+    current = CurrentPreset()
+    seen = emissions(current.settingSaveRequested)
+    current.saveSetting("bright")
+    assert seen == [("bright",)]
+
+
+def test_a_saved_setting_is_the_loaded_one():
+    current = CurrentPreset()
+    current.set_applied_setting("bright")
+    assert current.setting == "bright"
+    assert current.applyNote == ""
+
+
+def test_a_refusal_note_can_be_set_and_cleared():
+    current = CurrentPreset()
+    note = emissions(current.applyNoteChanged)
+    current.set_apply_note("a preset is still loading")
+    assert current.applyNote == "a preset is still loading"
+    current.set_apply_note("")
+    assert current.applyNote == ""
+    assert len(note) == 2
