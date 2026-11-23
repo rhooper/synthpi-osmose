@@ -134,6 +134,39 @@ These are the owner-approved scope. They need different screens.
   - add "backup_pi.sh should save /etc/netplan".
 - CLAUDE.md: a Status line, the new `render_ui.py` flags (`--wifi`, `--wifi-password`, `--keyboard-symbols`), and any trap found, with evidence in the matching TRAPS doc.
 
+## Decisions after the builder check (2026-11-23)
+
+### The owner's answers
+
+- **A failed join is undone.** A wrong password, a timeout or "not found" deletes every profile the attempt created and re-activates the connection that was active before, if there was one. A typo never leaves a bad key saved or the panel offline. The result text says both what failed and what was restored.
+- **A SAVED section.** Below the visible networks, a "saved, not in range" list shows every saved Wi-Fi profile whose SSID is not visible. Its actions are FORGET and CHANGE PASSWORD; CONNECT is offered too, and simply fails with "not found" if the network is absent.
+- **The active network:** FORGET and CHANGE PASSWORD are allowed on it.
+  - The confirm says, in words, "you are connected through this network — the panel, and ssh, will go offline".
+  - CHANGE PASSWORD saves the new key, then re-activates immediately. If that fails it is treated like a failed join: the previous key is restored and re-activated.
+
+### My calls, recorded so they can be checked
+
+- **Duplicate profiles for one SSID:** CONNECT and CHANGE PASSWORD act on the active profile, or else the most recently used one. FORGET deletes every profile for that SSID. `saved` becomes `dict[ssid, list[uuid]]`.
+- **Security:**
+  - Supported: open networks, and PSK networks (WPA, WPA2, WPA3-SAE and mixed).
+  - Treated as open: OWE ("enhanced open").
+  - Listed with a lock and refused with "not supported on the panel — use ssh": 802.1X/enterprise and WEP.
+  - The parser maps the SECURITY column to `open | psk | unsupported`.
+- **Password length:** JOIN/SAVE stays disabled until the key is 8–63 characters, or exactly 64 hex digits. `maxLength` is 64.
+- **Timeouts:**
+  - A join or connect uses `nmcli --wait 30`; past that it is "timed out", and is undone as a failed join.
+  - A rescan is bounded at 20 s.
+  - CLOSE and leaving the tab do not cancel an operation in flight. It finishes in the background, and its result shows the next time the view opens.
+  - The queue is one operation at a time; actions are disabled while `busy`.
+- **USB keyboard:**
+  - Escape on the browser search acts as its DONE.
+  - Keys go only to a keyboard that is on screen; with none visible, keys pass through untouched.
+  - Characters come from `event.text()`, so the Pi's X keymap decides the layout (noted in the docs).
+  - If the Pi check shows the window does not receive keys, calling `requestActivate()` on the shell window is in scope.
+- **`--fake-wifi`** is dev and test only and never appears in `session.sh` or `install.sh`.
+- **Permission refused on the live Pi:** stop and report. Do not change `install.sh` or polkit without the owner.
+- **Logging:** a new `wifi` log tag records operations and outcomes. SSIDs may appear; passwords never.
+
 ## Left to the builder
 
 - The exact nmcli argument lists and the secret-passing mechanism, within the anti-goal above.
