@@ -1814,6 +1814,23 @@ class Engine:
         self.events.publish(StashChanged(entries=self._stash.entries))
         return True
 
+    def _write_cells(self, wanted: dict[tuple[int, int], Cell]) -> bool:
+        """Write each cell in `wanted`, in row-column order. True if all landed.
+
+        Every write is an ordinary `set_cell_value`, so each one passes the
+        same door as a finger on the grid. Returns False at the first refusal
+        and sends nothing after it.
+        """
+        for (row, col), cell in sorted(wanted.items()):
+            # THE FIRST REFUSAL STOPS THE RUN. `_edit_cell` refuses while a
+            # recall is underway, and the rest of this loop would then be a
+            # burst aimed at an instrument mid-preset-change — the one thing
+            # this project never does.
+            if not self.set_cell_value(row, col, cell.value,
+                                       dec_hi=cell.dec_hi, dec_lo=cell.dec_lo):
+                return False
+        return True
+
     def stash_apply(self, index: int, *, take: bool = False) -> bool:
         """Write one stashed patch to the instrument, as a DIFF.
 
@@ -1844,16 +1861,7 @@ class Engine:
             return True
         log.info("stash: applying %s (%d cells) — %d differ",
                  entry.origin, entry.count, len(wanted))
-        landed = True
-        for (row, col), cell in sorted(wanted.items()):
-            # THE FIRST REFUSAL STOPS THE RUN. `_edit_cell` refuses while a
-            # recall is underway, and the rest of this loop would then be a
-            # burst aimed at an instrument mid-preset-change — the one thing
-            # this project never does.
-            if not self.set_cell_value(row, col, cell.value,
-                                       dec_hi=cell.dec_hi, dec_lo=cell.dec_lo):
-                landed = False
-                break
+        landed = self._write_cells(wanted)
         if landed and take:
             self.stash_drop(index)
         return landed
