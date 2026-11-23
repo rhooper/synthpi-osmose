@@ -69,7 +69,10 @@ class Wiring:
                 proxied: bool = False):
         self._engine = engine
         self._models = models
-        self._pending_recall: tuple[int, int] | None = None
+        #: ONE pending recall, whichever kind: a preset's address, or a saved
+        #: setting's id. A later tap in the same frame replaces an earlier one,
+        #: so two taps are never two recalls.
+        self._pending_recall: tuple[int, int] | int | None = None
         #: `offline` — the control socket's third mode. See `set_frozen`.
         self._frozen = False
         #: A preset change has been announced and its patch has not arrived
@@ -111,10 +114,11 @@ class Wiring:
         models.library.favouriteRequested.connect(engine.set_favourite)
         models.library.browseRequested.connect(self._on_browse_requested)
         # SAVED SETTINGS. Recall and save are the engine's, since they send or
-        # read live state; rename and delete are the OWNER'S DATA in the store
+        # read live state (and a recall waits one frame, like a preset's); rename and delete are the OWNER'S DATA in the store
         # and nothing on the wire, so the wiring does those itself and then
         # re-reads — nothing publishes `LibraryChanged` for them.
-        models.library.settingRecallRequested.connect(engine.recall_setting)
+        models.library.settingRecallRequested.connect(
+            self._on_setting_recall_requested)
         models.library.settingRenameRequested.connect(self._on_setting_rename)
         models.library.settingDeleteRequested.connect(self._on_setting_delete)
         models.current.settingSaveRequested.connect(self._on_setting_save)
@@ -588,6 +592,13 @@ class Wiring:
         # the preset already loaded moves no name for the panel to notice.
         self._models.current.clear_setting()
 
+    def _on_setting_recall_requested(self, setting_id: int) -> None:
+        """A setting's tap waits ONE FRAME for the same reason a preset's does
+        — see `_on_recall_requested` — and shares its one slot, so a preset
+        tapped after a setting in the same frame wins, and the reverse."""
+        self._pending_recall = setting_id
+        self._models.current.clear_setting()
+
     # ── Saved settings: the three requests the wiring answers itself ─────
 
     def _on_setting_save(self, name: str) -> None:
@@ -656,9 +667,13 @@ class Wiring:
         last tick, and dispatching here makes that instant this frame's rather
         than the previous one's.
         """
-        address, self._pending_recall = self._pending_recall, None
-        if address is not None:
-            self._engine.recall(*address)
+        pending, self._pending_recall = self._pending_recall, None
+        if pending is None:
+            return
+        if isinstance(pending, tuple):
+            self._engine.recall(*pending)
+        else:
+            self._engine.recall_setting(pending)
 
     # ── The one place a model's field comes from the store ───────────────
 

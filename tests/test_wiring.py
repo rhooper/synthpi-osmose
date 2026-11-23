@@ -1111,12 +1111,47 @@ def test_a_store_that_cannot_read_settings_leaves_the_presets(wired, caplog):
 
 
 def test_tapping_a_setting_reaches_the_engine(wired):
-    engine, models, _ = wired
+    engine, models, wiring = wired
     engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
     engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
     engine.events.publish(ev.LibraryChanged())
     models.library.selectSetting(4)
+    # HELD ONE FRAME, as a preset's tap is: nothing yet, inside the handler.
+    assert engine.setting_recalls == []
+    wiring.on_frame()
     assert engine.setting_recalls == [4]
+
+
+def test_the_last_tap_in_a_frame_is_the_only_recall(wired):
+    """A preset and a setting share ONE pending slot, so whichever was
+    tapped last is the one recall — never both."""
+    engine, models, wiring = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    models.library.selectSetting(4)
+    models.library.selectPreset(30, 7)
+    wiring.on_frame()
+    assert engine.recalled == [(30, 7)]
+    assert engine.setting_recalls == []
+
+    models.library.selectPreset(30, 7)
+    models.library.selectSetting(4)
+    wiring.on_frame()
+    assert engine.recalled == [(30, 7)]
+    assert engine.setting_recalls == [4]
+    wiring.on_frame()
+    assert engine.setting_recalls == [4], "a pending recall fires once"
+
+
+def test_tapping_a_setting_forgets_the_applied_one_at_once(wired):
+    engine, models, _ = wired
+    engine.store.rows = {"alenvers": FakeRow(bank=30, program=7)}
+    engine.store.settings = [FakeSetting(4, 30, 7, "bright")]
+    engine.events.publish(ev.LibraryChanged())
+    engine.events.publish(ev.SettingApply(state="done", name="bright"))
+    models.library.selectSetting(4)
+    assert models.current.setting == ""
 
 
 def test_renaming_a_setting_goes_to_the_store_and_the_browser_follows(wired):
