@@ -38,6 +38,7 @@
 ################################################################################
 
 import os
+from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
@@ -94,6 +95,7 @@ from .modes import Mode
 from .observations import observation_from_dump
 from .scanner import Scanner, slots_for
 from .scheduler import Scheduler, Task
+from .setting_state import SettingState
 from .stash import Stash
 from .state import (
     Reading,
@@ -261,6 +263,19 @@ class Engine:
         # the formula and clears the cursor, so a block carrying our edits
         # would be describing a state the instrument no longer holds.
         self._formula_written = False
+        # ...and WHICH pokes those were: selector -> {poke id -> value}, the
+        # stream-19 writes this session has sent since the last recall or
+        # preset change. A saved setting has to say what was edited, and the
+        # instrument cannot be asked — the formula cursor is write-only here
+        # and a recall is the only undo. `_formula_written` is only the
+        # boolean "is the held block untrue"; this is the record. Cleared in
+        # exactly the two places that flag is: `recall()` and the preset-name
+        # change in `_publish_identity` (a front-panel change has no recall).
+        self._formula_edits: dict[int, dict[int, int]] = {}
+        # The name of the saved setting last filed or applied, "" for none.
+        # Written by `save_setting`; a later task reads it to say which
+        # setting the surface is showing.
+        self._setting_name = ""
         self._stale = {facet: False for facet in STALE_FACETS}
         self._reading = False
         self._connected = False
@@ -1154,6 +1169,12 @@ class Engine:
             log.warning("ignoring a recall of bank %d program %d: a scan owns "
                         "the instrument", bank, program)
             return
+        # A RECALL IS THE FORMULA UNDO, so what was poked is no longer so —
+        # whether or not `_formula_written` says anything was (step 3b below
+        # keys on that flag to drop the HELD BLOCK; this is the record a
+        # saved setting is built from, and it must never outlive the pokes).
+        # After the scan refusal, because a refused recall changes nothing.
+        self._formula_edits.clear()
         now = self._now
 
         # 0. THE HORIZON, BEFORE ANYTHING IS ASKED. A recall does not open a
@@ -1837,6 +1858,98 @@ class Engine:
             self.stash_drop(index)
         return landed
 
+    # ── Saved settings: capturing one ────────────────────────────────────
+    #
+    # A setting is what the OWNER changed about a preset, held as four maps
+    # (`setting_state.SettingState`). Capturing it reads the engine's own
+    # picture and sends NOTHING; applying one back is a run of the ordinary
+    # edit calls, so every gate they already have still applies.
+
+    def capture_setting(self) -> SettingState:
+        """What this session holds, as a setting. Copies; sends nothing.
+
+        KNOBS are the preset-scoped parameters only: the instrument-wide
+        levels and preserve flags are not a property of any sound, and
+        applying one would change every other preset too. A reading is kept at
+        the resolution the engine HOLDS it at — `_publish_values` and
+        `reconcile` have already widened a 14-bit macro, so `reading.value` is
+        in the parameter's own domain and is not shifted again here.
+
+        WHILE THE VALUES FACET IS STALE (a recall is waiting on the dump) the
+        knobs are LEFT OUT, not copied: what `_values` holds then belongs to
+        the preset just left, and a setting must never carry one preset's
+        knobs into another's. `save_setting` is not the guard for that —
+        whoever offers SAVE has to know the panel is not settled.
+
+        CELLS are `cell_now` over the ribbon AND every pending address, which
+        is what makes an unconfirmed edit part of the setting (the instrument
+        acknowledges nothing, so the expectation is the only account of it).
+        CONFIG is `_matrix_config` restricted to the ids the editor can write —
+        the other 48 are the preset's own and are not ours to restore.
+        """
+        knobs: dict[str, int] = {}
+        if not self._stale["values"]:
+            for param_id, reading in self._values.items():
+                try:
+                    param = self._map.by_id(param_id)
+                except KeyError:
+                    continue
+                if param.scope != "preset":
+                    continue
+                knobs[param_id] = int(reading.value)
+        addresses = set(self._ribbon) | set(self._patch_expect)
+        cells = {address: self.cell_now(*address) for address in sorted(addresses)}
+        config = {pid: int(value)
+                  for pid, value in self._matrix_config.items()
+                  if pid in config_fields.EDITABLE_CONFIG_IDS}
+        return SettingState(knobs=knobs, cells=cells, config=config,
+                            formulas=deepcopy(self._formula_edits))
+
+    def save_setting(self, name: str):
+        """Capture and file a setting against the loaded preset's slot.
+
+        THE SLOT IS THE ONE THE STAR USES: the loaded NAME looked up in the
+        library, and only a PLACED row has an address (`wiring._locate` does
+        the same lookup for `CurrentPreset.address`). A preset reached from
+        the instrument's own front panel, or one the library has never seen,
+        has none — and there is no second notion to fall back on, so SAVE is
+        refused rather than filed against a guess.
+
+        Returns the stored `SettingRow`, or None with a log line saying why.
+        A BLANK NAME IS REFUSED HERE and not left to the store, which raises
+        for it: a button must never be able to turn into an exception.
+        """
+        name = (name or "").strip()
+        if not name:
+            log.warning("setting not saved: it needs a name")
+            return None
+        try:
+            row = self._store.get(self._name) if self._name else None
+        except Exception as error:  # noqa: BLE001 — as `set_favourite`, below
+            log.error("setting not saved: could not look up %r: %s",
+                      self._name, error)
+            return None
+        if row is None or not row.placed:
+            log.warning("setting not saved: %r has no slot in the library",
+                        self._name)
+            return None
+        state = self.capture_setting().to_json()
+        try:
+            saved = self._store.save_setting(row.bank, row.program, name, state)
+        except Exception as error:  # noqa: BLE001 — a store that will not
+            # write must never stop the panel working; the owner is told.
+            log.error("could not save setting %r: %s", name, error)
+            return None
+        if saved is None:
+            log.warning("setting not saved: bank %d program %d is not in the "
+                        "library", row.bank, row.program)
+            return None
+        self._setting_name = saved.name
+        log.info("saved setting %r against bank %d program %d", saved.name,
+                 saved.bank, saved.program)
+        self.events.publish(LibraryChanged())
+        return saved
+
     def clear_cell(self, row: int, col: int) -> bool:
         """Remove a connection: `ccMatVal` 0, `matNC`.
 
@@ -2198,6 +2311,7 @@ class Engine:
         # step every matrix edit takes, for the same reason.
         self._conversation.note_user_send()
         self._formula_written = True
+        self._formula_edits.setdefault(selector, {})[poke_id] = value
         label = patch_points.FORMULA_FIELD_LABELS.get(poke_id, f"id {poke_id}")
         log.info("formula %s: %s (id %d) <- %d — sent, unconfirmed",
                  patch_points.value_name(selector), label, poke_id, value)
@@ -3018,6 +3132,7 @@ class Engine:
             # ...and whatever was POKED into the last preset's formulas went
             # with it — the next sound's formulas are the stored ones.
             self._formula_written = False
+            self._formula_edits.clear()
         if author is not None and author != self._author:
             self._author = author
             changes["author"] = author
