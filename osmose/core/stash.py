@@ -17,9 +17,12 @@
 #
 # Nothing here is persisted. A restart empties it, and that is the honest scope
 # rather than a limitation to apologise for — the same reasoning the preserve
-# flags carry (`On Preset Load · until power off`): a durable thing belongs to
-# saving a preset, which is a capability this project does not have and which
-# costs a permanent slot when it arrives.
+# flags carry (`On Preset Load · until power off`). The durable form is a SAVED
+# SETTING (`setting_apply.py`, `setting_state.py`, the `preset_settings` table):
+# a named copy of the knobs, cells, CONFIG ids and formula fields, kept in OUR
+# database where it costs no slot on the instrument — saving a preset ON the
+# instrument is still a capability this project does not have, and would cost
+# a permanent one. A stash is for the minute, a setting is for keeping.
 #
 # ─── IT SPANS PRESETS, WHICH IS THE OWNER'S CHOICE AND IS SHARP ──────────────
 #

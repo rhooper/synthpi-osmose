@@ -43,6 +43,42 @@ history to `rhooper/synthpi-osmose`, **still private**. Open:
 
 ---
 
+## Saved settings — built 2026-11-23, open
+
+How they work is `docs/THEORY_OF_OPERATION.md` § Saved settings; everything
+below is what the suite and the Mac's renders could not answer.
+
+- **On-instrument verification, owner present.** Nothing here has touched the
+  Osmose. The check is `docs/superpowers/plans/2026-11-23-preset-settings.md`
+  § On-instrument check: deploy; tweak a macro, one FX knob, one matrix cell,
+  one CONFIG id and one formula field; save "test"; load another preset; tap
+  "test"; and with `osmosectl wire tail 60 -f` confirm nothing goes out before
+  the configuration dump, only the differences go out after it, and the
+  formula's `ccFormSel` read precedes its poke. Then by ear, and recall the
+  plain preset to confirm the factory sound returns.
+- **Pi font check.** The split ★|+ row (two 41 px targets), the setting
+  note on the credit's line, the setting cell's `↳ <preset>` line and the two
+  modals were rendered on the Mac only (`render_ui.py --settings`,
+  `--save-setting`; the face is per machine). `measure_panel.py` still says
+  190 of 190 with 0 spare, so a face 35% wider has nowhere to go.
+- **The on-screen keyboard has no digit keys**, so a setting's name cannot
+  contain a typed number (the prefilled `setting N` can be kept or deleted).
+  Owner's call whether `Keyboard.qml` grows a digit row; it is the search
+  field's keyboard too.
+- **PRE-EXISTING, found during this work, not caused by it: a recall issued
+  while the idle poll is mid-dump of the SAME preset loses its real answer.**
+  The leftover dump names the awaited preset, so `Conversation.admit` takes it
+  as the answer and spends the recall's one-dump rate-limit exemption; the
+  real configuration ~1.4 s later lands inside `STORM_WINDOW_S` and is
+  discarded (`ignored: ... minimum is 2.00s`). Observed in
+  `tests/test_setting_apply.py::test_a_leftover_naming_the_SAME_preset_does_not_start_it`,
+  not on hardware, and read against `osmose/core/conversation.py` `admit`. A
+  setting's applier aborts safely on its backstop with nothing sent; a plain
+  recall in the same window is not corrected either. Start there if a setting
+  of the loaded preset "does nothing" after a tap.
+
+---
+
 ## Where things stand
 
 Deployed, autostarting across reboots, in daily use — the app is the whole X

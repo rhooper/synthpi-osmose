@@ -355,6 +355,95 @@ sync retry is skipped because it would ask for a dump of its own.
 known-good `.db` or `.json` and clears their caches. The tell it looks for is a
 name on two **consecutive** slots.
 
+### Saved settings
+
+A **setting** is a named copy of what you did to a preset: the knobs, the patch
+points, the CONFIG ids and the formula fields you moved. The instrument has no
+delete (`osmose/core/stash.py`), so a tweak worth keeping used to cost a
+permanent slot; a setting costs a row in our own database and nothing on the
+instrument. It is the durable form of what the stash holds in RAM, and like the
+star it is OURS — the protocol has no such concept.
+
+**The table.** `preset_settings` (migration 0009): `preset_id` (cascade),
+`name` (48 characters, stripped), `state` (JSON), the two dates. Uniqueness is
+`(preset_id, lower(name))` — raw SQL like 0006's, with the model declaring it as
+documentation. Reads JOIN `presets`, so a setting whose preset row has gone is
+invisible rather than a crash. **Owner data, in the star's position**: it goes
+out in `export_json` as a top-level `settings` list keyed by `bank, program`
+(never by row id), comes back in `import_json` (an unknown slot is skipped and
+logged), and a scan or a `record()` never touches it.
+
+**What a setting holds** (`setting_state.SettingState`, `{"v": 1}`; JSON keys
+are strings, so cells are `"row,col"` and ids `"40"`, coerced back on load):
+
+| | |
+|---|---|
+| knobs | every parameter whose `scope` is `preset` — a 14-bit macro at 14 bits |
+| cells | the whole ribbon plus any unconfirmed edit (`cell_now`), with mute and decimal parts |
+| config | the editable CONFIG ids only |
+| formulas | the pokes **this session** sent (`Engine._formula_edits`), per selector |
+
+**`scope` is the line between a preset and the instrument** (`osmose.yaml`,
+loader-validated, default `preset`). `headphone_level`, `line_level`,
+`preserve_bend` and `preserve_pedals` are `instrument`: a preset load does not
+set them, so a setting neither captures nor applies them. Formulas are the
+odd one: a formula cannot be read in bulk, so only what was written is held,
+and a recall — or a front-panel preset change — clears the record.
+
+**Saving** (`Engine.save_setting`) refuses with a warning, and stores nothing,
+for a blank name, a slot the library does not place (a front-panel change gives
+no address — the same lookup the star uses), and **while a preset is loading**:
+the recall gate closed, or the `values` or `ribbon` facet stale, because the
+knobs of the preset just left would be filed under the new one. Saving a name
+that differs only in case overwrites it and takes the new spelling.
+
+**Applying** (`osmose/core/setting_apply.py`, `Engine.recall_setting`). The
+sequence is the preset first, then only what differs:
+
+1. `recall_setting` recalls the preset through the ordinary `recall()` — gate,
+   cached seed, everything — and arms an `Applier` with the collector's current
+   capture id as its **horizon**.
+2. The applier **starts on this recall's configuration dump**, never on the
+   gate opening: a dump that opened `s_Mat_Poke`, naming the setting's preset,
+   out of a capture opened *after* the horizon. The gate reopens on the
+   announcement and on the idle poll's leftover, and neither is the patch.
+3. One phase per tick, queued behind the engine's own deferred patch build so
+   the comparison is against the NEW preset's `_matrix_config`: KNOBS (`set_value`
+   where the held value differs), CELLS (`Stash.difference`'s rule, then
+   `_write_cells`; a saved cell of value 0 is no connection; a differing mute
+   follows with `set_cell_mute`), CONFIG (`write_config_field` where it differs),
+   FORMULAS.
+4. **A formula is read before it is poked.** A stream-19 poke lands wherever
+   `ccFormSel` points, so each saved formula is `request_formula`, wait for the
+   echo of that selector, then `write_formula` for the ids whose held value
+   differs — one at a time, because the cursor is one cursor.
+
+The applier **has no send path of its own**: every message leaves through the
+door a finger uses, so the recall gate, the outbound hold and every refusal
+apply unchanged, and a refusal from any of them **aborts** the run. It also
+aborts — sending nothing further — on another recall, a scan, a disconnect, a
+preset-name change made on the instrument itself (checked before every phase,
+because that path never passes through `recall()`), and a wall-clock backstop
+(`SETTING_STEP_PATIENCE_S`) on every wait. It never retries. `SettingApply`
+events (`waiting`, `applying`, `done`, `aborted` + note) carry the result to
+the panel, which wears ` · <setting>` on the preset name and the abort note on
+the credit's line; any other recall forgets the setting.
+
+**The surface.** The browser (`Library`) files a setting's cell straight after
+its preset — no star, its name, and `↳ <preset>` beneath; a search that hits a
+preset keeps its settings, one that hits a setting keeps its preset. A tap goes
+through the same one-frame deferral a preset tap uses (`Wiring._pending_recall`,
+last tap wins); a 450 ms hold opens RENAME / DELETE (two taps, nothing undoes
+it). On the panel the star's 87x40 slot is split into ★ and `+` (SAVE), both
+offered only for a placed slot; the save modal prefills the applied setting's
+name or the lowest free `setting N`. Both modals live in `AppShell` and count in
+`ViewState.modal`, which is what disables what is behind them.
+
+**What this does not do.** It is evidence from tests and renders, not yet from
+the instrument (`TODO.md`). The on-screen keyboard has no digits, so a typed
+name cannot contain a number. A setting is for a preset in a slot; there is no
+setting of a setting, and no way to apply one to a different preset.
+
 ---
 
 ## 6. Idle, dimming and the screensaver
