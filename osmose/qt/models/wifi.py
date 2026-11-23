@@ -29,7 +29,7 @@ def fake_service() -> WifiService:
     nm.visible("Corp", 55, "WPA2 802.1X")
     nm.saved("Rainbow Unicorns", key="rainbow-key", active=True, timestamp=200)
     nm.saved("Unicorn Poop", key="poop-key-1", timestamp=100)
-    return WifiService(nm, sync=lambda: None)
+    return WifiService(nm, sync=lambda: None, synchronous=True)
 
 
 class Wifi(QObject):
@@ -134,7 +134,7 @@ class Wifi(QObject):
         if self._watching and (self._next_refresh is None or now >= self._next_refresh):
             service.submit("refresh")
             self._next_refresh = now + REFRESH_S
-        if not service.running:
+        if service.synchronous:
             service.run_pending()
         self._publish(service.snapshot())
 

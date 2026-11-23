@@ -194,3 +194,16 @@ def test_the_wifi_controls_are_tap_targets_of_finger_size(surface):
     for name in ("wifiClose", "wifiRescan", "wifiRow", "wifiSavedRow"):
         assert name in names, f"{name} is not a reachable tap target"
         assert names[name].height() >= 28
+
+
+def test_a_background_refresh_does_not_make_the_list_inert(surface):
+    open_view(surface)
+    wifi = surface.models.wifi
+    wifi._publish(replace(wifi._state, busy="refresh"))
+    run_for(0.03)
+    rescan = named(surface, "wifiRescan")[0]
+    handler = next(c for c in rescan.children() if "TapHandler" in c.metaObject().className())
+    assert handler.property("enabled")
+    row_handler = next(c for c in row(surface, "MakerSpace-5G").children()
+                       if "TapHandler" in c.metaObject().className())
+    assert row_handler.property("enabled")

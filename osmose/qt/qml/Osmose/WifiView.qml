@@ -32,7 +32,10 @@ Item {
     // "" | "forget" | "change" — the first tap of a two-tap action.
     property string armed: ""
     readonly property bool selectedActive: selected !== "" && selected === Wifi.connectedSsid
-    readonly property bool idle: Wifi.busy === ""
+    // The 5 s background refresh is not something to wait for: an action
+    // queued behind it simply runs after it, so only a USER'S operation
+    // makes the view inert.
+    readonly property bool idle: Wifi.busy === "" || Wifi.busy === "refresh"
 
     readonly property string activeWarning:
         "you are connected through this network — the panel, and ssh, will go offline"

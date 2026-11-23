@@ -236,6 +236,11 @@ class FakeNmcli:
         self.profiles: dict[str, FakeProfile] = {}
         self.active: str | None = None
         self.time_out: set[str] = set()
+        #: Real nmcli may hand a same-SSID join to the EXISTING profile rather
+        #: than make a new one — unverified on the Pi, so the fake can do both.
+        self.reuse_existing = False
+        #: `device wifi list` exits non-zero (a busy radio, a rate-limited rescan).
+        self.list_fails = False
         self.calls: list[list[str]] = []
         self.inputs: list[str | None] = []
         self._clock = 1000
@@ -265,6 +270,8 @@ class FakeNmcli:
         if args[:2] == ["--wait", str(WAIT_S)]:
             args = args[2:]
         if argv[:len(LIST)] == LIST:
+            if self.list_fails:
+                return 1, "", "Error: Scanning not allowed while unavailable."
             return 0, self._list(), ""
         if argv == PROFILES:
             return 0, self._profiles(), ""
@@ -300,6 +307,11 @@ class FakeNmcli:
         self.active = None
         self._clock += 1
         key = stdin_text.strip() if stdin_text else None
+        existing = [p for p in self.profiles.values() if p.ssid == ssid]
+        if self.reuse_existing and existing:
+            profile = max(existing, key=lambda p: p.timestamp)
+            profile.key, profile.timestamp = key, self._clock
+            return self._activate(profile.uuid)
         uid = self.saved(ssid, key=key, timestamp=self._clock)
         return self._activate(uid)
 
@@ -339,8 +351,13 @@ class WifiService:
     sees every state as it is published.
     """
 
-    def __init__(self, runner: Runner, sync: Callable[[], None] = os.sync):
+    def __init__(self, runner: Runner, sync: Callable[[], None] = os.sync,
+                 synchronous: bool = False):
         self._run = runner
+        #: True for FakeNmcli alone: its queue is run on the tick by the model.
+        #: A REAL service is never run that way — not unstarted, and not after
+        #: its worker died — because that is nmcli on the GUI thread.
+        self.synchronous = synchronous
         self._sync = sync
         self._lock = threading.Lock()
         self._wake = threading.Condition(self._lock)
@@ -417,6 +434,12 @@ class WifiService:
                 self._unavailable = str(error)
                 log.warning("wifi unavailable: %s", error)
                 self._publish(available=False, reason=str(error))
+            except Exception as error:
+                # An OSError from subprocess, odd output, a bug: this operation
+                # fails in words and the worker lives to run the next one. A
+                # dead worker would leave Wi-Fi silently unresponsive.
+                log.exception("wifi %s failed", op)
+                self._result(False, f"failed: {error}")
         finally:
             with self._lock:
                 self._running_op = ""
@@ -439,9 +462,13 @@ class WifiService:
         return self._run(argv, stdin_text, timeout)
 
     def _read(self, rescan: bool = False) -> None:
-        code, out, _ = self._nm(LIST + ["--rescan", "yes" if rescan else "no"],
-                                  timeout=RESCAN_S if rescan else 10.0)
-        networks = parse_wifi_list(out) if code == 0 else ()
+        code, out, err = self._nm(LIST + ["--rescan", "yes" if rescan else "no"],
+                                    timeout=RESCAN_S if rescan else 10.0)
+        if code != 0:
+            # Keep what is on screen: a busy radio is not "not connected".
+            self._result(False, "could not list networks: " + describe_failure(code, err))
+            return
+        networks = parse_wifi_list(out)
         _, pout, _ = self._nm(PROFILES, timeout=10.0)
         saved: dict[str, list[tuple[int, str]]] = {}
         for profile in parse_profiles(pout):
@@ -520,7 +547,11 @@ class WifiService:
             "--wait", str(WAIT_S), "device", "wifi", "connect", ssid]
         code, _, err = self._nm(argv, stdin_text=(key + "\n") if key else None)
         if code == 0:
-            for uid in before:
+            # Replace the old profiles — but never the one now ACTIVE: real
+            # nmcli may have reused an existing profile for this SSID, and then
+            # the profile holding the new key is one of `before`.
+            active, _ = self._active_uuid()
+            for uid in before - {active}:
                 self._nm(["nmcli", "connection", "delete", "uuid", uid], timeout=10.0)
             self._sync()
             self._read()

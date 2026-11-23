@@ -21,7 +21,7 @@ def model(nm=None):
         nm.visible("Home", 80, "WPA2", key="home-key-1")
         nm.saved("Home", key="home-key-1", active=True, timestamp=10)
     wifi = Wifi()
-    wifi.attach(WifiService(nm, sync=lambda: None))
+    wifi.attach(WifiService(nm, sync=lambda: None, synchronous=True))
     return wifi, nm
 
 
@@ -95,7 +95,7 @@ def test_unavailable_reason_reaches_the_property(qapp):
         raise WifiUnavailable("nmcli is not installed on this machine")
 
     wifi = Wifi()
-    wifi.attach(WifiService(absent, sync=lambda: None))
+    wifi.attach(WifiService(absent, sync=lambda: None, synchronous=True))
     wifi.setWatching(True)
     wifi.poll(1.0)
     assert wifi.property("available") is False
@@ -141,3 +141,17 @@ def test_build_shell_with_fake_wifi_attaches_a_threadless_service(qapp, param_ma
     finally:
         shell.close_policies()
         shell.engine.close()
+
+
+def test_a_real_service_never_runs_on_the_tick(qapp):
+    """Only a SYNCHRONOUS (fake) service is run by `poll`. A real one that was
+    never started — or whose worker died — must not put nmcli on the GUI
+    thread; it simply does nothing until its worker runs."""
+    nm = FakeNmcli()
+    nm.visible("Home", 80, "WPA2", key="home-key-1")
+    wifi = Wifi()
+    wifi.attach(WifiService(nm, sync=lambda: None))       # real-shaped, unstarted
+    wifi.setWatching(True)
+    wifi.poll(1.0)
+    wifi.poll(7.0)
+    assert nm.calls == []

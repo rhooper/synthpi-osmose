@@ -9,7 +9,7 @@
 ################################################################################
 
 import pytest
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QKeyEvent, QWindow
 from PySide6.QtTest import QTest
 
@@ -65,8 +65,8 @@ def test_keys_pass_through_when_no_keyboard_is_visible(application):
 def test_an_active_keyboard_takes_the_keys(application):
     keys, filt = filtered(application)
     try:
-        holder = QObject()
-        keys.noteKeyboard(holder, True)
+        token = keys.newToken()
+        keys.noteKeyboard(token, True)
         events = []
         keys.typed.connect(lambda c: events.append(("typed", c)))
         keys.deleted.connect(lambda: events.append(("deleted",)))
@@ -82,7 +82,7 @@ def test_an_active_keyboard_takes_the_keys(application):
         assert events == [("typed", "A"), ("typed", "!"), ("deleted",),
                           ("accepted",), ("cancelled",)]
         assert sink.seen == [QEvent.KeyPress]          # only the bare SHIFT
-        keys.noteKeyboard(holder, False)
+        keys.noteKeyboard(token, False)
         assert not keys.property("active")
     finally:
         application.removeEventFilter(filt)
@@ -163,3 +163,54 @@ def test_only_one_keyboard_is_ever_visible(surface):
     surface.models.view.setProperty("saveSettingOpen", True)
     run_for(0.06)
     assert keys.property("keyboards") == 1
+
+
+def test_two_keyboards_are_two_tokens_and_hiding_one_leaves_the_other(application):
+    keys = KeyInput()
+    first, second = keys.newToken(), keys.newToken()
+    assert first != second
+    keys.noteKeyboard(first, True)
+    keys.noteKeyboard(second, True)
+    keys.noteKeyboard(first, False)
+    assert keys.property("active") and keys.property("keyboards") == 1
+    keys.noteKeyboard(second, False)
+    assert not keys.property("active")
+
+
+def test_showing_and_hiding_keyboards_repeatedly_never_strands_one(surface):
+    """`id()` of a QML item's wrapper is not an identity — the same item can
+    arrive with a new one, and two items with the same. Counting by it left a
+    keyboard counted after it hid, and then every key was swallowed."""
+    keys = surface.models.keyinput
+    surface.models.view.go("presets")
+    run_for(0.06)
+    browser = surface.named("presetBrowser")
+    for _ in range(4):
+        browser.setProperty("typing", True)
+        run_for(0.03)
+        assert keys.property("keyboards") == 1
+        browser.setProperty("typing", False)
+        run_for(0.03)
+        assert keys.property("keyboards") == 0
+
+
+def test_a_key_wakes_the_panel_even_while_a_keyboard_takes_it(application, param_map):
+    """Qt runs application filters LAST-INSTALLED FIRST. Installed after the
+    idle policy, the key filter took a typed key and idle never saw it — so a
+    dimmed panel with the password entry up typed blind."""
+    from osmose.qt import app as qtapp
+    shell = qtapp.build_shell(param_map, no_midi=True, with_qml=False, fake_wifi=True)
+    try:
+        keys = shell.models.keyinput
+        keys.noteKeyboard(keys.newToken(), True)
+        shell.idle.sleep_now()
+        assert shell.models.device.idleState != AWAKE
+        sink = SinkWindow()
+        typed = []
+        keys.typed.connect(typed.append)
+        key(application, sink, Qt.Key_A, "a")
+        assert shell.models.device.idleState == AWAKE
+        assert typed == ["a"]
+    finally:
+        shell.close_policies()
+        shell.engine.close()

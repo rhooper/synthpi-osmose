@@ -37,16 +37,27 @@ class KeyInput(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        # TOKENS, NOT `id()`. A QML item reaches Python as a wrapper that can
+        # be freed after the call and its address reused — the same item can
+        # arrive with a new `id()` and two items with the same one (CLAUDE.md's
+        # trap). Each Keyboard takes a token once and names itself by it.
         self._visible: set[int] = set()
+        self._next = 0
 
-    @Slot(QObject, bool)
-    def noteKeyboard(self, keyboard: QObject, visible: bool) -> None:
+    @Slot(result=int)
+    def newToken(self) -> int:
+        """A Keyboard's own name for itself, taken once when it is created."""
+        self._next += 1
+        return self._next
+
+    @Slot(int, bool)
+    def noteKeyboard(self, token: int, visible: bool) -> None:
         """A Keyboard.qml says whether it is on screen."""
         before = len(self._visible)
         if visible:
-            self._visible.add(id(keyboard))
+            self._visible.add(token)
         else:
-            self._visible.discard(id(keyboard))
+            self._visible.discard(token)
         if len(self._visible) != before:
             self.activeChanged.emit()
 

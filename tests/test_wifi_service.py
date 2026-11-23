@@ -263,3 +263,52 @@ def test_worker_thread_runs_and_stops():
 def test_stderr_maps_to_plain_words(stderr, expected):
     from osmose.core.wifi import describe_failure
     assert describe_failure(4, stderr) == expected
+
+
+def test_change_password_keeps_a_REUSED_profile_that_is_now_active():
+    """Real nmcli may reuse the existing profile for an SSID rather than make a
+    new one. Then the profile that now holds the new key IS one of `before` —
+    and deleting `before` on success would forget the network it just fixed."""
+    nm = fake()
+    nm.reuse_existing = True
+    nm.passwords["Home"] = "home-key-2"
+    svc, _ = service(nm)
+    svc.submit("change_password", ssid="Home", key="home-key-2")
+    svc.run_pending()
+    assert nm.active_ssid() == "Home"
+    assert len(ssids_saved(nm, "Home")) == 1
+    assert svc.snapshot().result_text == "password changed for Home"
+
+
+def test_a_failed_list_keeps_what_was_shown_and_says_so():
+    nm = fake()
+    svc, _ = service(nm)
+    svc.submit("refresh")
+    svc.run_pending()
+    nm.list_fails = True
+    svc.submit("rescan")
+    svc.run_pending()
+    state = svc.snapshot()
+    assert state.connected_ssid == "Home"
+    assert [n.ssid for n in state.networks][:1] == ["Home"]
+    assert state.result_text.startswith("could not list networks")
+
+
+def test_an_unexpected_error_fails_one_operation_and_not_the_worker():
+    calls = []
+
+    def flaky(argv, stdin_text, timeout):
+        calls.append(argv)
+        raise OSError("resource temporarily unavailable")
+
+    svc, _ = service(flaky)
+    svc.start()
+    try:
+        assert svc.submit("refresh")
+        deadline = time.monotonic() + 2.0
+        while time.monotonic() < deadline and not svc.snapshot().result_text:
+            time.sleep(0.01)
+        assert svc.snapshot().result_text.startswith("failed:")
+        assert svc.running, "one bad operation killed the worker"
+    finally:
+        svc.stop()

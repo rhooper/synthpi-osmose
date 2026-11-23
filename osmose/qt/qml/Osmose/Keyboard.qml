@@ -84,9 +84,11 @@ Item {
         function onAccepted() { root.accepted() }
         function onCancelled() { root.cancelled() }
     }
-    onVisibleChanged: KeyInput.noteKeyboard(root, visible)
-    Component.onCompleted: if (visible) KeyInput.noteKeyboard(root, true)
-    Component.onDestruction: KeyInput.noteKeyboard(root, false)
+    // Named by a token, never by the item: see `KeyInput.newToken`.
+    readonly property int keyToken: KeyInput.newToken()
+    onVisibleChanged: KeyInput.noteKeyboard(keyToken, visible)
+    Component.onCompleted: if (visible) KeyInput.noteKeyboard(keyToken, true)
+    Component.onDestruction: KeyInput.noteKeyboard(keyToken, false)
 
     Column {
         anchors.fill: parent

@@ -390,6 +390,13 @@ def build_shell(param_map, *, no_midi: bool = False,
     # the flag.
     models.device.set_saver_order(saver_order or [])
     models.device.set_saver_allowed(not no_saver)
+    # THE USB KEYBOARD'S FILTER, INSTALLED BEFORE THE IDLE POLICY'S — and the
+    # order is the point. Qt runs application filters LAST-INSTALLED FIRST, and
+    # this one CONSUMES a key while a keyboard is up; installed after, it took
+    # the key before idle saw it, and a dimmed panel typed blind.
+    key_filter = KeyInputFilter(models.keyinput, parent=parent)
+    if QGuiApplication.instance() is not None:
+        QGuiApplication.instance().installEventFilter(key_filter)
     idle_kind = NeverIdle if no_saver else IdlePolicy
     idle = idle_kind(QGuiApplication.instance(), models.device,
                      activity_source=lambda: engine.keys_received, parent=parent,
@@ -469,10 +476,7 @@ def build_shell(param_map, *, no_midi: bool = False,
     shell = Shell(engine=engine, timers=timers, models=models,
                   wiring=wiring, idle=idle, control=control,
                   wifi_service=wifi_service)
-    shell.key_filter = KeyInputFilter(models.keyinput, parent=parent)
-    application = QGuiApplication.instance()
-    if application is not None:
-        application.installEventFilter(shell.key_filter)
+    shell.key_filter = key_filter
     if with_qml:
         shell.qml = build_qml(models)
         roots = shell.qml.rootObjects()
