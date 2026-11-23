@@ -1,0 +1,12 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- DNS-SD: the Pi's ssh, so `dns-sd -B _ssh._tcp` and Finder list it. Written
+     to /etc/avahi/services/ssh.service by deploy/pi/install.sh. %h is the
+     host name avahi publishes (synthpi). -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_ssh._tcp</type>
+    <port>22</port>
+  </service>
+</service-group>

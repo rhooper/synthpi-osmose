@@ -217,3 +217,29 @@ def test_the_TCP_control_listener_is_opt_in():
     assert "OSMOSE_CONTROL_BIND=$CONTROL_BIND" in installer
     assert "--control-token-init" in installer, (
         "asking for a listener must make the token, or the app is fatal at start")
+
+
+def test_the_pi_advertises_ssh_always_and_its_control_port_only_when_listening():
+    """DNS-SD (2026-11-23): `synthpi.local` and `_ssh._tcp` for anyone on the
+    Pi's own network, and `_osmose-ctl._tcp` ONLY when `--control-bind` turned
+    the TCP listener on — advertising a port nothing listens on is a lie the
+    browser on the other end cannot detect."""
+    import xml.etree.ElementTree as ET
+
+    def service(name):
+        root = ET.parse(ROOT / "deploy" / "pi" / name).getroot()
+        assert root.tag == "service-group"
+        svc = root.find("service")
+        return svc.findtext("type"), int(svc.findtext("port"))
+
+    assert service("avahi-ssh.service") == ("_ssh._tcp", 22)
+    assert service("avahi-osmose-ctl.service") == ("_osmose-ctl._tcp", 5510)
+
+    installer = INSTALLER.read_text()
+    assert "avahi-daemon" in installer and "libnss-mdns" in installer
+    assert "/etc/avahi/services/ssh.service" in installer
+    ctl = installer.index("/etc/avahi/services/osmose-ctl.service")
+    guard = installer.rindex('if [[ -n "$CONTROL_BIND" ]]', 0, ctl)
+    assert "fi" not in installer[guard:ctl].split(), "the control service escapes its guard"
+    assert "rm -f /etc/avahi/services/osmose-ctl.service" in installer, (
+        "a listener turned OFF must stop being advertised")

@@ -1,0 +1,15 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- DNS-SD: the panel's TCP control listener (osmosectl, the app's proxy mode, the MIDI
+     bridge). Written by deploy/pi/install.sh ONLY when its control-bind option is given, and
+     removed when the listener is off: an advertised port nothing answers is a
+     lie a browser cannot detect. A token is still required to use it. -->
+<service-group>
+  <name replace-wildcards="yes">Osmose panel on %h</name>
+  <service>
+    <type>_osmose-ctl._tcp</type>
+    <port>5510</port>
+    <txt-record>proto=jsonl</txt-record>
+    <txt-record>auth=token</txt-record>
+  </service>
+</service-group>

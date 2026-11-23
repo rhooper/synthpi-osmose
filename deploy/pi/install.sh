@@ -349,6 +349,7 @@ run sudo apt-get install -y -qq \
     python3-yaml python3-rtmidi python3-serial \
     xserver-xorg xinit lightdm \
     x11-xserver-utils \
+    avahi-daemon libnss-mdns \
     "${FONTS[@]}" \
     "${XCB_RUNTIME[@]}"
 
@@ -593,6 +594,27 @@ if [[ -f "$TMPFILES_SRC" ]]; then
 else
     warn "no $TMPFILES_SRC — the control socket will fall back to \$TMPDIR"
 fi
+
+# ── 3c. Advertising on the LAN (DNS-SD) ───────────────────────────────────────
+#
+# avahi publishes `synthpi.local` by itself; these add the SERVICES, so a Mac
+# browsing `_ssh._tcp` (Finder, `dns-sd -B`) finds the panel without its IP.
+# MULTICAST DOES NOT CROSS A ROUTER: a machine on another subnet sees none of
+# this unless the router repeats mDNS (an "mDNS reflector"), measured
+# 2026-11-23 with the Mac on 10.76.8.0/22 and the Pi on 10.80.1.0/24.
+#
+# The control port is advertised ONLY while the TCP listener is on, and taken
+# down when it is not — an advertised port nothing answers is a lie the browser
+# on the other end has no way to detect.
+AVAHI_DIR="$APP_DIR/deploy/pi"
+write_file /etc/avahi/services/ssh.service < "$AVAHI_DIR/avahi-ssh.service"
+if [[ -n "$CONTROL_BIND" ]]; then
+    write_file /etc/avahi/services/osmose-ctl.service < "$AVAHI_DIR/avahi-osmose-ctl.service"
+else
+    run sudo rm -f /etc/avahi/services/osmose-ctl.service
+fi
+run sudo systemctl enable --now avahi-daemon
+run sudo systemctl reload avahi-daemon
 
 # ── 4. Autologin ──────────────────────────────────────────────────────────────
 
