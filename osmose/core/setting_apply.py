@@ -111,6 +111,10 @@ class Applier:
         self._formulas = sorted(state.formulas)
         #: The selector whose read is outstanding, or None between reads.
         self._asked: int | None = None
+        #: What KNOBS left in the driver's QUEUE rather than on the wire, by
+        #: parameter id, at the value it queued — so an abort can take back
+        #: exactly these and nothing a finger queued (`Engine._drop_setting_queue`).
+        self.queued: dict[str, int] = {}
 
     @property
     def finished(self) -> bool:
@@ -118,7 +122,8 @@ class Applier:
 
     # ── What moves it ────────────────────────────────────────────────────
 
-    def on_dump(self, dump, capture_id: int | None = None) -> bool:
+    def on_dump(self, dump, capture_id: int | None = None,
+                now: float | None = None) -> bool:
         """A dump was admitted. Is it the one this recall was waiting for?
 
         Only a CONFIGURATION (it opened `s_Mat_Poke`) naming the setting's
@@ -135,6 +140,10 @@ class Applier:
         if not same_name(dump.preset_name, self.preset_name):
             return False
         self.phase = KNOBS
+        if now is not None:
+            # A fresh backstop for the phases' own wait (`step`): the one the
+            # recall armed has been spending itself on the dump.
+            self._deadline = now + SETTING_STEP_PATIENCE_S
         return True
 
     def abort(self, note: str) -> None:
@@ -166,12 +175,25 @@ class Applier:
         if not same_name(engine._name, self.preset_name):
             self.abort("the preset changed on the instrument")
             return
+        # ...AND NOTHING WHILE A BURST IS ARRIVING, as `_formula_step` already
+        # waits. A config poke sent mid-capture makes the report describe a
+        # moment that never existed — the flush holds a knob's poke for that
+        # reason, which leaves it QUEUED, where an abort has to chase it — and
+        # a cell or CONFIG write lands in the same report. Inside the phase's
+        # own backstop, so an instrument that never stops talking ends the run.
+        if self.phase in (KNOBS, CELLS, CONFIG) and engine._collector.collecting:
+            if now > self._deadline:
+                self.abort("the instrument stayed busy past "
+                           f"{SETTING_STEP_PATIENCE_S:.0f}s")
+            return
         if self.phase == KNOBS:
             self._knobs(engine)
             self.phase = CELLS
+            self._deadline = now + SETTING_STEP_PATIENCE_S
         elif self.phase == CELLS:
             if self._cells(engine):
                 self.phase = CONFIG
+                self._deadline = now + SETTING_STEP_PATIENCE_S
         elif self.phase == CONFIG:
             if self._config(engine):
                 self.phase = FORMULAS
@@ -187,8 +209,7 @@ class Applier:
         Compared at the resolution the engine HOLDS — `Reading.value` is the
         parameter's own domain, a 14-bit macro already widened — so a dump
         that reports the saved value is no difference. Queued, not sent: the
-        flush puts them out on this same tick, ahead of anything the next
-        phase sends.
+        next flush puts them out, and it runs ahead of the next phase's step.
         """
         for param_id, value in sorted(self.state.knobs.items()):
             try:
@@ -203,6 +224,14 @@ class Applier:
             if reading is not None and int(reading.value) == int(value):
                 continue
             engine.set_value(param_id, int(value))
+            # `set_value` returns nothing, so a refusal cannot be seen here —
+            # and "queued" is not "sent": the flush holds a poke while a
+            # capture is open, and the driver queues everything while it is
+            # silent. What is still queued is recorded, and an abort discards
+            # it rather than let it reach whatever preset is loaded next.
+            entry = engine._driver.pending.get(param_id)
+            if entry is not None:
+                self.queued[param_id] = entry[1]
 
     def _cells(self, engine) -> bool:
         """`Stash.difference`'s rule against the ribbon, then `_write_cells`.

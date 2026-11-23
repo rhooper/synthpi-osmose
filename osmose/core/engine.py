@@ -1413,7 +1413,7 @@ class Engine:
         # preset's `_matrix_config` and not the seed's or the last preset's.
         applier = self._applier
         if (decision.applied and applier is not None
-                and applier.on_dump(dump, capture.id)):
+                and applier.on_dump(dump, capture.id, self._now)):
             log.info("setting %r: %r has loaded — applying what differs",
                      applier.name, applier.preset_name)
             self.events.publish(SettingApply(state="applying",
@@ -2088,10 +2088,34 @@ class Engine:
 
     def _abort_setting(self, note: str) -> None:
         applier = self._applier
-        if applier is None or applier.finished:
+        if applier is None:
+            return
+        if applier.finished:
+            # A run that reached DONE can still have knobs in the queue — the
+            # flush held them behind a capture — and they are aimed at the
+            # preset this is leaving just the same.
+            self._drop_setting_queue()
             return
         applier.abort(note)
         self._setting_moved(applier)
+
+    def _drop_setting_queue(self) -> None:
+        """Take back what the applier queued and the driver has not yet sent.
+
+        A knob held in the driver's queue — a poke the flush kept back while
+        a capture was open, or anything queued while the driver was silent —
+        would otherwise go out on the next flush the gate allows, into the
+        preset loaded BY THEN: one preset's setting reaching another. Only an
+        entry still at the value the applier queued is taken: one a finger
+        has since overwritten is the person's, not the setting's.
+        """
+        applier = self._applier
+        if applier is None or not applier.queued:
+            return
+        pending = self._driver.pending
+        self._driver.discard([pid for pid, value in applier.queued.items()
+                              if pid in pending and pending[pid][1] == value])
+        applier.queued.clear()
 
     def _setting_moved(self, applier: Applier) -> None:
         """Say a finished run. `applying` is said where the dump starts it."""
@@ -2100,6 +2124,7 @@ class Engine:
             log.info("setting %r applied", applier.name)
             self.events.publish(SettingApply(state="done", name=applier.name))
         elif applier.phase == ABORTED:
+            self._drop_setting_queue()
             self.events.publish(SettingApply(state="aborted",
                                              name=applier.name,
                                              note=applier.note))
@@ -3288,6 +3313,10 @@ class Engine:
             # with it — the next sound's formulas are the stored ones.
             self._formula_written = False
             self._formula_edits.clear()
+            # ...and a saved setting's knobs still in the queue were for the
+            # last sound too — a front-panel change after its run finished
+            # reaches neither `recall()` nor the applier's own name check.
+            self._drop_setting_queue()
         if author is not None and author != self._author:
             self._author = author
             changes["author"] = author

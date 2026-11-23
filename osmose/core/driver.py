@@ -243,6 +243,18 @@ class Driver:
         """What is queued, for anything that needs to assert on it."""
         return dict(self._pending)
 
+    def discard(self, ids) -> None:
+        """Take these parameters back out of the queue, unsent.
+
+        For a caller that queued something on a moment that has since gone —
+        a saved setting's applier, aborted by a recall, whose queued values
+        would otherwise go out on the next flush the gate allows, into the
+        preset loaded BY THEN. The caller names exactly what it queued; the
+        rest of the queue is somebody's finger and is not ours to drop.
+        """
+        for param_id in ids:
+            self._pending.pop(param_id, None)
+
     def flush_now(self, param: Param, value: int) -> int:
         """Send one change immediately, bypassing coalescing.
 

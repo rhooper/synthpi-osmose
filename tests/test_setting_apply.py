@@ -410,3 +410,94 @@ def test_done_sets_the_setting_name_and_a_plain_recall_clears_it(panel, store):
 def test_an_unknown_setting_is_refused(panel):
     assert not panel.engine.recall_setting(9999)
     assert panel.wire.sent == []
+
+
+# ── What it QUEUED goes with it ──────────────────────────────────────────────
+#
+# `set_value` does not always send: the flush holds a POKE while a capture is
+# open, and the driver queues everything while it is silent. A value the
+# applier queued and an abort left in the driver's queue would go out on the
+# next flush the gate allowed — into whatever preset is loaded by then.
+
+#: `transpose` is a stream-20 poke (id 44), so the flush HOLDS it while a
+#: capture is open; "alpha"'s dump does not carry it, so it always differs.
+TRANSPOSE = 50
+
+
+def sends_transpose(param_map, sent) -> bool:
+    wanted = messages_for(param_map.by_id("transpose"), TRANSPOSE)
+    return any(sent[i:i + len(wanted)] == wanted
+               for i in range(len(sent) - len(wanted) + 1))
+
+
+def test_a_queued_knob_does_not_outlive_a_recall(param_map, panel, store):
+    """The reviewer's reproduction: alpha's configuration lands with the start
+    of another burst in the same frame, so KNOBS runs with a capture open and
+    the flush holds `transpose`. The owner taps beta; beta's announcement
+    opens the gate — and nothing of alpha's setting may go out with it."""
+    arm(panel, store, same_as_the_dump(knobs={"macro_1": MACRO,
+                                              "fx_algorithm": FX,
+                                              "transpose": TRANSPOSE}))
+    panel.deliver(config_dump() + config_dump()[:4])
+    run(panel, 3)
+
+    panel.engine.recall(30, 8)
+    panel.wire.sent.clear()
+    assert "transpose" not in panel.engine._driver.pending
+
+    panel.advance(1.4)
+    panel.deliver(announcement_messages("beta"))
+    run(panel, 6)
+
+    assert not sends_transpose(param_map, panel.wire.sent)
+
+
+def test_an_abort_discards_only_what_the_applier_queued(param_map, panel,
+                                                        store):
+    """Held by `midi.pause`, KNOBS queues rather than sends. The abort takes
+    back exactly what the applier put there — a finger's own value queued
+    beside it is the person's and stays."""
+    arm(panel, store, same_as_the_dump(knobs={"macro_1": MACRO,
+                                              "fx_algorithm": FX,
+                                              "transpose": TRANSPOSE}))
+    panel.deliver(config_dump())
+    panel.engine.set_outbound_paused(True)
+    run(panel, 3)
+    assert applier(panel).phase != setting_apply.WAIT_DUMP
+    assert "transpose" in panel.engine._driver.pending
+    panel.engine.set_value("macro_2", 77)
+
+    panel.engine.recall(30, 8)
+
+    pending = panel.engine._driver.pending
+    assert "transpose" not in pending
+    assert pending["macro_2"][1] == 77
+
+    panel.engine.set_outbound_paused(False)
+    run(panel, 3)
+    assert not sends_transpose(param_map, panel.wire.sent)
+
+
+def test_a_phase_waits_while_a_capture_is_open_and_proceeds_after(param_map,
+                                                                  panel,
+                                                                  store):
+    """KNOBS, CELLS and CONFIG wait out a burst, as a formula read does: a
+    config poke sent mid-capture makes the report describe a moment that never
+    existed, and a knob merely QUEUED behind it is one an abort has to chase."""
+    arm(panel, store, same_as_the_dump(knobs={"macro_1": MACRO,
+                                              "fx_algorithm": FX,
+                                              "transpose": TRANSPOSE}))
+    burst = config_dump()
+    panel.deliver(config_dump() + burst[:4])
+    run(panel, 3)
+
+    assert panel.collecting
+    assert applier(panel).phase == setting_apply.KNOBS
+    assert panel.engine._driver.pending == {}
+    assert panel.wire.sent == []
+
+    panel.deliver(burst[4:])
+    run(panel, 6)
+
+    assert applier(panel).phase == setting_apply.DONE
+    assert sends_transpose(param_map, panel.wire.sent)
