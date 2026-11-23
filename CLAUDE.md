@@ -303,6 +303,14 @@ the Pi's LAN address); the blocking connect is what fails, and the option makes 
 non-blocking one. `deploy.sh` carries it on every hop. Add it before
 concluding the Pi is off.
 
+**`.local` IS MULTICAST, AND MULTICAST STOPS AT THE ROUTER.** The Pi advertises
+`synthpi.local`, `_ssh._tcp` and (with the TCP listener on) `_osmose-ctl._tcp`
+through avahi (`deploy/pi/avahi-*.service`, written by `install.sh`) — but on
+2026-11-23 the Mac was on 10.76.8.0/22 and the Pi on 10.80.1.0/24, and none of it
+crossed. That is not a Pi fault: a router has to reflect mDNS between the two.
+Until then, use the IP with `-o HostKeyAlias=synthpi.local`, so the recorded
+host key still checks it.
+
 Everything the app says lands in `~/.xsession-errors`, on stderr,
 one line per record:
 
