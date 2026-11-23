@@ -427,7 +427,7 @@ def test_save_is_offered_only_with_a_known_slot(surface):
 
 
 def _editor(modal):
-    return descend(modal, lambda c: c.objectName() == "settingNameEditor")[0]
+    return descend(modal, lambda c: c.objectName() == "saveSettingEditor")[0]
 
 
 def test_save_modal_prefills_and_saves(surface):
@@ -446,7 +446,7 @@ def test_save_modal_prefills_and_saves(surface):
 
     saved = []
     surface.models.current.settingSaveRequested.connect(saved.append)
-    _tap(descend(modal, lambda c: c.objectName() == "settingNameOk")[0])
+    _tap(descend(modal, lambda c: c.objectName() == "textEntryOk")[0])
     assert saved == ["setting 1"]
     assert not surface.models.view.saveSettingOpen, "OK left the modal up"
 
@@ -467,7 +467,7 @@ def test_save_modal_prefills_and_saves(surface):
     surface.models.view.saveSettingOpen = True
     run_for(0.05)
     assert _editor(modal).property("text") == "verse"
-    _tap(descend(modal, lambda c: c.objectName() == "settingNameCancel")[0])
+    _tap(descend(modal, lambda c: c.objectName() == "textEntryCancel")[0])
     assert not surface.models.view.saveSettingOpen
     assert saved == ["setting 1"], "CANCEL saved"
     surface.assert_quiet()

@@ -14,19 +14,22 @@ Rectangle {
     property string label: ""
     property bool small: false
     property bool repeatable: false
+    // A modifier that is ON (SHIFT): coral, the user's own choice.
+    property bool lit: false
 
     signal pressed()
 
     radius: Theme.radius
     color: tap.pressed ? Theme.fade(Theme.ink, 0.26) : Theme.well
     border { width: 1
-             color: tap.pressed ? Theme.fade(Theme.ink, 0.45) : Theme.wellEdge }
+             color: root.lit ? Theme.coral
+                    : tap.pressed ? Theme.fade(Theme.ink, 0.45) : Theme.wellEdge }
     Behavior on color { ColorAnimation { duration: 60 } }
 
     Text {
         anchors.centerIn: parent
         text: root.label
-        color: tap.pressed ? Theme.ink : Theme.inkDim
+        color: tap.pressed || root.lit ? Theme.ink : Theme.inkDim
         font {
             family: Theme.faceLabel
             pixelSize: root.small ? Theme.sizeLabel : Theme.sizeTab + 4

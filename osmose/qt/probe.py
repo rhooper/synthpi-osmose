@@ -188,6 +188,10 @@ WELL_KNOWN: dict[str, str] = {
     "browserClose": "the way out. Lands on FX rather than where you came "
                     "from: the two ways IN are the PRESETS tab and a tag chip, "
                     "and after either the next thing you do is play.",
+    "searchKeyboard": "the browser's search keyboard. Return or Escape on a "
+                      "USB keyboard is its DONE.",
+    "saveSettingEditor": "`saveSettingModal`'s `TextEntryEditor`.",
+    "renameSettingEditor": "`settingActionsModal`'s RENAME `TextEntryEditor`.",
     "keyboardDone": "leaves typing without clearing the search. The keyboard "
                     "costs a third of the screen and is only there while it is "
                     "wanted.",
@@ -797,17 +801,24 @@ REPEATED: dict[str, str] = {
                    "carries the name; the fixture seeds one (`tests/surface."
                    "py`'s `SAMPLE_SETTINGS`) or the grid draws none and "
                    "every sweep walks past it.",
-    "settingNameEditor": "a name typed on the panel, for a saved setting — "
-                         "the body of `saveSettingModal` AND of "
-                         "`settingActionsModal`'s RENAME, so two in the tree. "
-                         "The text lives on the editor, not the keyboard.",
-    "settingNameField": "the editor's field. Coral-bordered: what is in it "
-                        "is the user's.",
-    "settingNameCancel": "the editor's CANCEL — shuts SAVE; in RENAME, goes "
-                         "back to the choice.",
-    "settingNameOk": "the editor's confirm, labelled with its verb (SAVE, "
-                     "RENAME). Refuses an empty name rather than letting the "
-                     "store say no.",
+    "textEntryField": "the editor's field. Coral-bordered: what is in it "
+                      "is the user's.",
+    "textEntryShown": "what the field draws — dots for a secret until SHOW.",
+    "textEntryShow": "SHOW / HIDE, on a secret's field only.",
+    "textEntryCancel": "the editor's CANCEL — shuts SAVE; in RENAME, goes "
+                       "back to the choice.",
+    "textEntryOk": "the editor's confirm, labelled with its verb (SAVE, "
+                   "RENAME, JOIN). Refuses what its host calls "
+                   "unacceptable rather than letting it be refused later.",
+    "textEntryKeyboard": "the editor's own Keyboard.",
+    "kbKey": "one character key — letters, or digits and symbols on the "
+             "`123` page. Fires on PRESS.",
+    "kbShift": "SHIFT: one capital, or locked by a double tap; on the "
+               "symbols page, the third set.",
+    "kbPage": "`123` / `ABC` — the keyboard's two pages.",
+    "kbClear": "empties what the host holds.",
+    "kbSpace": "a space.",
+    "kbBackspace": "deletes left; held, it repeats.",
     "sparklinePreview": "one `PresetBrowser.qml` cell's hover-preview "
                         "`AnimatedImage` — one per `GridView` delegate, since "
                         "a virtualised view instantiates only the on-screen "
@@ -1007,7 +1018,7 @@ REPEATED: dict[str, str] = {
                            "read once as it opens. In `AppShell` for "
                            "`saveSettingModal`'s reason.",
     "settingRename": "swaps `settingActionsModal`'s choice for a "
-                     "`SettingNameEditor` prefilled with the setting's name. "
+                     "`TextEntryEditor` (`renameSettingEditor`) prefilled with the setting's name. "
                      "CANCEL there goes back to the choice, not out.",
     "settingDelete": "ASKS TWICE: the first tap arms it and says so, the "
                      "second deletes. A setting is the owner's own work and "

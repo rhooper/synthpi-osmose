@@ -48,7 +48,7 @@ DetailBlock 1.0 DetailBlock.qml
 DetailCaption 1.0 DetailCaption.qml
 WireChip 1.0 WireChip.qml
 Keyboard 1.0 Keyboard.qml
-SettingNameEditor 1.0 SettingNameEditor.qml
+TextEntryEditor 1.0 TextEntryEditor.qml
 Key 1.0 Key.qml
 
 ArpPage 1.0 ArpPage.qml

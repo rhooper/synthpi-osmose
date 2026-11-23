@@ -61,10 +61,6 @@ below is what the suite and the Mac's renders could not answer.
   modals were rendered on the Mac only (`render_ui.py --settings`,
   `--save-setting`; the face is per machine). `measure_panel.py` still says
   190 of 190 with 0 spare, so a face 35% wider has nowhere to go.
-- **The on-screen keyboard has no digit keys**, so a setting's name cannot
-  contain a typed number (the prefilled `setting N` can be kept or deleted).
-  Owner's call whether `Keyboard.qml` grows a digit row; it is the search
-  field's keyboard too.
 - **PRE-EXISTING, found during this work, not caused by it: a recall issued
   while the idle poll is mid-dump of the SAME preset loses its real answer.**
   The leftover dump names the awaited preset, so `Conversation.admit` takes it

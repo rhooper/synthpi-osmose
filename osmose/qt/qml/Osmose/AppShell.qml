@@ -471,10 +471,11 @@ Item {
                     : Library.suggestSettingName(CurrentPreset.address.bank,
                                                  CurrentPreset.address.program)
         }
-        content: SettingNameEditor {
+        content: TextEntryEditor {
             id: saveEditor
+            objectName: "saveSettingEditor"
             anchors.fill: parent
-            confirmLabel: "SAVE"
+            okLabel: "SAVE"
             // Shut AFTER asking: the save is synchronous, and a refusal comes
             // back as `CurrentPreset.applyNote`, which the panel shows once
             // this is out of the way.
@@ -565,11 +566,12 @@ Item {
                 }
             }
 
-            SettingNameEditor {
+            TextEntryEditor {
                 id: renameEditor
+                objectName: "renameSettingEditor"
                 anchors.fill: parent
                 visible: actionsModal.renaming
-                confirmLabel: "RENAME"
+                okLabel: "RENAME"
                 onAccepted: (name) => {
                     Library.renameSetting(ViewState.settingActions, name)
                     ViewState.settingActions = -1

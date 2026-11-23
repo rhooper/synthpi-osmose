@@ -346,11 +346,11 @@ def test_long_press_opens_rename_and_delete(surface):
     surface.models.library.settingRenameRequested.connect(
         lambda sid, name: renamed.append((sid, name)))
     _tap(surface.find("settingRename"))
-    editor = descend(modal, lambda c: c.objectName() == "settingNameEditor")[0]
+    editor = descend(modal, lambda c: c.objectName() == "renameSettingEditor")[0]
     assert editor.isVisible() and editor.property("text") == "verse"
     editor.setProperty("text", "chorus")
     run_for(0.02)
-    _tap(descend(editor, lambda c: c.objectName() == "settingNameOk")[0])
+    _tap(descend(editor, lambda c: c.objectName() == "textEntryOk")[0])
     assert renamed == [(1, "chorus")]
     assert surface.models.view.settingActions == -1, "RENAME left it open"
 

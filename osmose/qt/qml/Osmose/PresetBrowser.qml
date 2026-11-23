@@ -706,10 +706,15 @@ Item {
         visible: root.typing
 
         Keyboard {
+            objectName: "searchKeyboard"
             anchors { fill: parent; bottomMargin: done.height + 8 }
             onTyped: (c) => Library.appendSearch(c)
             onDeleted: Library.backspace()
             onCleared: Library.clearBrowse()
+            // Return and Escape from a USB keyboard both mean DONE here: a
+            // search has nothing to confirm and nothing to throw away.
+            onAccepted: root.typing = false
+            onCancelled: root.typing = false
         }
 
         Rectangle {
