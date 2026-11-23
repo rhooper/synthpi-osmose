@@ -192,6 +192,17 @@ Item {
     // ITEM and not a list of names.
     property var saver: null
 
+    // WI-FI's takeover of the DEVICE tab. Leaving the tab or SYSTEM closes it;
+    // and while either is on screen, `Wifi` looks again every five seconds.
+    property bool wifiOpen: false
+    readonly property bool wifiWatched: ViewState.infoOpen && ViewState.infoView === "device"
+    onWifiWatchedChanged: {
+        Wifi.setWatching(wifiWatched)
+        if (!wifiWatched)
+            wifiOpen = false
+    }
+    Component.onCompleted: Wifi.setWatching(wifiWatched)
+
     signal dismissed()
     signal resynced()
     signal starred()
@@ -619,7 +630,7 @@ Item {
         // JOINED 2026-08-07 — see the file header.
         DeviceMenu {
             objectName: "deviceBand"
-            visible: ViewState.infoView === "device"
+            visible: ViewState.infoView === "device" && !root.wifiOpen
             anchors { top: hero.bottom; left: parent.left; right: parent.right
                       bottom: parent.bottom; topMargin: 8; bottomMargin: 6 }
             saver: root.saver
@@ -631,6 +642,20 @@ Item {
             // had (its own `deviceClose` ✕ AND this same action, both
             // calling `dismissed()`), not a new one this move introduces.
             onDismissed: root.dismissed()
+            onWifiRequested: root.wifiOpen = true
+        }
+
+        // ── WI-FI — a takeover of DEVICE's own area (WifiView.qml) ──────────
+        //
+        // Same anchoring as DEVICE, which it replaces while open. Leaving the
+        // tab, or SYSTEM itself, closes it (`wifiOpen` below), as
+        // `MatrixConfigBand`'s editor does.
+        WifiView {
+            visible: ViewState.infoView === "device" && root.wifiOpen
+            anchors { top: hero.bottom; left: parent.left; right: parent.right
+                      bottom: parent.bottom; topMargin: 8; bottomMargin: 6
+                      leftMargin: 16; rightMargin: 16 }
+            onClosed: root.wifiOpen = false
         }
 
         // ── PRESET — the six curated columns ────────────────────────────────

@@ -188,6 +188,26 @@ WELL_KNOWN: dict[str, str] = {
     "browserClose": "the way out. Lands on FX rather than where you came "
                     "from: the two ways IN are the PRESETS tab and a tag chip, "
                     "and after either the next thing you do is play.",
+    "wifiStatus": "DEVICE's WI-FI line: the network and its bars, or why "
+                  "there is none (`Wifi.reason`).",
+    "wifiOpen": "DEVICE's WI-FI… — opens `wifiView` over the tab.",
+    "wifiView": "SYSTEM → DEVICE → WI-FI…: a takeover of the DEVICE area. "
+                "Leaving the tab closes it.",
+    "wifiRescan": "asks the radio to look again (bounded at 20 s).",
+    "wifiClose": "back to DEVICE. Never cancels an operation in flight.",
+    "wifiBusy": "\"working…\" while an operation runs; actions are off.",
+    "wifiResult": "what the last operation did, in words — including the "
+                  "undo of a failed join.",
+    "wifiChooser": "a saved network's choice: CONNECT, CHANGE PASSWORD, FORGET.",
+    "wifiWarning": "what a second tap will do — and, on the network the "
+                   "panel is connected THROUGH, that it will go offline.",
+    "wifiConnect": "activates the saved network's most recent profile.",
+    "wifiChangePassword": "opens the entry to replace the saved key; on the "
+                          "active network it warns first.",
+    "wifiForget": "ASKS TWICE, then deletes every profile for the network.",
+    "wifiBack": "back to the list.",
+    "wifiPasswordEntry": "the `TextEntryEditor` for a key: masked, untrimmed, "
+                         "JOIN/SAVE only once it is a valid WPA key.",
     "searchKeyboard": "the browser's search keyboard. Return or Escape on a "
                       "USB keyboard is its DONE.",
     "saveSettingEditor": "`saveSettingModal`'s `TextEntryEditor`.",
@@ -795,6 +815,9 @@ WELL_KNOWN: dict[str, str] = {
 #: So these are checked for AT LEAST ONE, and every test that uses them has to
 #: say which it means — `find_all()`, not `find()`.
 REPEATED: dict[str, str] = {
+    "wifiRow": "one visible network in `wifiView`, strongest first; "
+               "carries `ssid`.",
+    "wifiSavedRow": "one saved network the radio cannot see; carries `ssid`.",
     "settingCell": "a saved setting's face in the browser — its name, and "
                    "\"↳ <preset>\" beneath — on the delegate straight after "
                    "its preset's. Behind a Loader, so only a SETTING'S row "
@@ -1325,6 +1348,10 @@ REPEATED: dict[str, str] = {
 #:
 #: An exemption is only honest with the map that justifies it named beside it.
 UNREACHABLE: dict[str, str] = {
+    # tests/test_wifi_view.py opens the view and polls the fake service;
+    # a resting fixture never asks Wi-Fi anything, so its lists are empty.
+    "wifiRow": "a visible network's row — only once the Wi-Fi view has polled",
+    "wifiSavedRow": "a saved, out-of-range network's row — only once polled",
     "wellValue": "widget: fader",
     "wellTile": "widget: fader",
     # The aurora's sky is a whole component rather than a delegate: it

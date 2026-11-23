@@ -32,6 +32,7 @@ Item {
     signal scan()
     signal dismissed()
     signal saverPicked(int piece)
+    signal wifiRequested()
 
     // THE SCREENSAVER ITEM ITSELF, handed in by `AppShell`. Not a list of
     // names: `Screensaver.qml`'s `names` is the one authority on which index
@@ -141,6 +142,25 @@ Item {
             Text {
                 text: Device.portName !== "" ? Device.portName : "—"
                 color: Theme.inkDim
+                font { family: Theme.faceValue; pixelSize: Theme.sizeLabel }
+            }
+
+            Text {
+                text: "WI-FI"
+                color: Theme.inkFaint
+                font { family: Theme.faceLabel; pixelSize: Theme.sizeMicro
+                       letterSpacing: 2.0; weight: Font.DemiBold }
+            }
+            Text {
+                // The network the panel is on — or, on a machine with no
+                // nmcli, why there is none to show (`Wifi.reason`).
+                objectName: "wifiStatus"
+                text: !Wifi.available ? (Wifi.reason !== "" ? Wifi.reason : "checking…")
+                    : Wifi.connectedSsid !== ""
+                        ? Wifi.connectedSsid
+                        : "not connected"
+                color: Wifi.available && Wifi.connectedSsid !== "" ? Theme.inkDim
+                                                                   : Theme.inkFaint
                 font { family: Theme.faceValue; pixelSize: Theme.sizeLabel }
             }
 
@@ -270,6 +290,15 @@ Item {
                                            : "re-read the whole library"
                 enabled: Device.seen
                 onTriggered: root.scan()
+            }
+
+            Action {
+                objectName: "wifiOpen"
+                width: 210
+                label: "WI-FI…"
+                detail: "join, change, forget"
+                enabled: Wifi.available
+                onTriggered: root.wifiRequested()
             }
 
             Action {

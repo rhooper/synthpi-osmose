@@ -49,6 +49,8 @@ DetailCaption 1.0 DetailCaption.qml
 WireChip 1.0 WireChip.qml
 Keyboard 1.0 Keyboard.qml
 TextEntryEditor 1.0 TextEntryEditor.qml
+SignalBars 1.0 SignalBars.qml
+WifiView 1.0 WifiView.qml
 Key 1.0 Key.qml
 
 ArpPage 1.0 ArpPage.qml

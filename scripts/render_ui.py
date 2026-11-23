@@ -155,6 +155,24 @@ def find(item, name):
     return None
 
 
+def find_all(item, name) -> list:
+    """Every item with this objectName below `item` — a Repeater's delegates."""
+    found = []
+    for child in item.childItems():
+        if child.objectName() == name:
+            found.append(child)
+        found.extend(find_all(child, name))
+    return found
+
+
+def _tap_item(item) -> None:
+    """Fire an item's own TapHandler, as a finger would."""
+    handler = next(child for child in item.children()
+                   if "TapHandler" in child.metaObject().className())
+    handler.tapped.emit(None, None)
+    settle(2)
+
+
 def run_for(seconds: float) -> None:
     """Actually let `seconds` of wall clock pass, pumping events throughout.
 
@@ -445,6 +463,8 @@ def build_v2(app, args, param_map):
         shell = qtapp.build_shell(param_map, no_midi=True, rotation=args.rotate,
                                   store=store, ring_mb=RING_MB,
                                   faces=v2_faces(), parent=app,
+                                  fake_wifi=(args.fake_wifi or args.wifi
+                                             or args.wifi_password),
                                   **proxy_kwargs)
     finally:
         qtapp.build_ring = real_ring
@@ -1038,6 +1058,44 @@ def render_v2(app, args, param_map) -> int:
     # `--save-setting` is the panel's + already tapped: the modal up over the
     # page, its name prefilled as it opens ("setting 1", the two seeded names
     # leaving 1 free).
+    # ── WI-FI and the keyboard's symbols page ────────────────────────────
+    # Always against `--fake-wifi`'s four networks: the Mac has no nmcli, and
+    # a picture of the panel must not depend on which room it was taken in.
+    if args.wifi or args.wifi_password or args.keyboard_symbols:
+        if args.keyboard_symbols:
+            models.view.go("presets")
+            settle(2)
+            browser = find(window.contentItem(), "presetBrowser")
+            browser.setProperty("typing", True)
+            settle(2)
+            find(window.contentItem(), "searchKeyboard").setProperty("page", "symbols")
+            stem = "keyboard-symbols"
+        else:
+            models.view.infoOpen = True
+            models.view.infoView = "device"
+            for _ in range(3):
+                models.wifi.poll(time.monotonic())
+                settle(1)
+            _tap_item(find(window.contentItem(), "wifiOpen"))
+            for _ in range(3):
+                models.wifi.poll(time.monotonic())
+                settle(1)
+            stem = "wifi"
+            if args.wifi_password:
+                rows = find_all(window.contentItem(), "wifiRow")
+                _tap_item(next(r for r in rows if r.property("ssid") == "MakerSpace-5G"))
+                stem = "wifi-password"
+        settle(4)
+        run_for(0.1)
+        image = window.grabWindow()
+        if image.isNull():
+            print(f"grab failed for {stem}", file=sys.stderr)
+            return 1
+        path = args.out / f"v2-{stem}.png"
+        image.save(str(path))
+        print(f"{path}  {image.width()}x{image.height()}")
+        return 0
+
     if args.settings or args.save_setting:
         if args.settings:
             if not models.view.go("presets"):
@@ -1366,6 +1424,15 @@ def main() -> int:
                              "two invented saved settings under it — the "
                              "setting cell: no star, its name, and the "
                              "preset it belongs to beneath")
+    parser.add_argument("--fake-wifi", action="store_true",
+                        help="build the shell with the scripted four-network "
+                             "Wi-Fi (implied by --wifi and --wifi-password)")
+    parser.add_argument("--wifi", action="store_true",
+                        help="SYSTEM → DEVICE → WI-FI…, against --fake-wifi")
+    parser.add_argument("--wifi-password", action="store_true",
+                        help="the Wi-Fi view's password entry for MakerSpace-5G")
+    parser.add_argument("--keyboard-symbols", action="store_true",
+                        help="the browser's search keyboard on its 123 page")
     parser.add_argument("--save-setting", action="store_true",
                         help="the SAVE modal open, as the panel's + opens it: "
                              "the name prefilled, the keyboard up")
