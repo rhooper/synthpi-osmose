@@ -61,6 +61,25 @@ below is what the suite and the Mac's renders could not answer.
   modals were rendered on the Mac only (`render_ui.py --settings`,
   `--save-setting`; the face is per machine). `measure_panel.py` still says
   190 of 190 with 0 spare, so a face 35% wider has nowhere to go.
+- **Wi-Fi from the panel is unverified on the Pi** (built 2026-11-23 against
+  `FakeNmcli`). To check, owner present or over ssh, with a phone hotspot to
+  spare: (1) `nmcli --ask --wait 30 device wifi connect SSID` takes the key on
+  a pipe and SAVES it — reboot and see it rejoin; (2) the polkit rule lets the
+  session change networks without a prompt; (3) `ps -ef | grep nmcli` during a
+  join shows no key; (4) whether real `device wifi connect` makes a NEW
+  profile beside an existing same-SSID one (the service handles either, and
+  CHANGE PASSWORD relies on it); (5) `nmcli -t -g 802-11-wireless.ssid`
+  escapes `:` the way `-f` output does (`split_terse` assumes so); (6) a wrong
+  key reports "wrong password; reconnected to …" and leaves no profile behind.
+- **A USB keyboard on the Pi**: the session runs no window manager, so check
+  that keys reach the window at all; if not, `requestActivate()` on the shell
+  window is the fix in scope.
+- **Pi renders of the Wi-Fi view and the keyboard's pages**
+  (`render_ui.py --wifi`, `--wifi-password`, `--keyboard-symbols`) — Mac only
+  so far; the faces are per machine.
+- **`scripts/backup_pi.sh` does not save Wi-Fi on Trixie**: it copies
+  `wpa_supplicant.conf`, but the networks live in `/etc/netplan` — which is
+  exactly what the 2026-11-23 power cut emptied with nothing to restore from.
 - **PRE-EXISTING, found during this work, not caused by it: a recall issued
   while the idle poll is mid-dump of the SAME preset loses its real answer.**
   The leftover dump names the awaited preset, so `Conversation.admit` takes it

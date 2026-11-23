@@ -560,6 +560,59 @@ quietly: pip and venv, X and lightdm, a condensed font, Qt 6's eight xcb
 libraries, and `graphical.target` — without which lightdm is *enabled and never
 started*, and the panel is simply black.
 
+### Wi-Fi, from the panel
+
+SYSTEM → DEVICE shows the network the panel is on, and `WI-FI…` opens a view
+that joins, reconnects, re-passwords and forgets networks — for the occasional
+move (a maker space, a changed home password), and as the recovery when an
+unclean power-off zeroes the saved networks, which it did on 2026-11-23.
+`docs/superpowers/specs/2026-11-23-wifi-settings-design.md` is the design.
+
+**Through `nmcli`, never through a file.** NetworkManager owns the networks
+(on Trixie it keeps them as netplan files, `/etc/netplan/90-NM-*.yaml`), and
+polkit lets an active local session in `netdev` or `sudo` change them, which
+the autologin session is. `osmose/core/wifi.py` holds the parsers, a
+`WifiService` and `FakeNmcli`:
+
+- **One operation at a time, on one worker thread** — refresh, rescan, join,
+  connect, change password, forget. The GUI never waits: the `Wifi` model
+  (`osmose/qt/models/wifi.py`) reads the service's snapshot on the tick and its
+  slots only queue. While DEVICE or the view is on screen it refreshes every
+  5 s.
+- **A key never goes in argv.** It reaches `nmcli --ask` on stdin;
+  `/proc/*/cmdline` is world-readable, the same reason the control token is
+  never in argv. It is never logged, stored or published.
+- **A failed join is undone** (the owner's rule): every profile the attempt
+  made is deleted and the connection that was active before is re-activated,
+  so a typo never leaves a bad key saved or the panel offline. CHANGE PASSWORD
+  is a join that replaces the old profiles only on success — which is also how
+  it avoids `connection modify … psk KEY`, a key in argv. A failed CONNECT goes
+  back too.
+- **Every change is on the card before it is reported:** `os.sync()` runs
+  before the result is published, because a change that never reached the card
+  is exactly what the power cut left behind.
+- **What is supported:** open (and OWE) and PSK networks — WPA, WPA2, WPA3.
+  Enterprise and WEP are listed and refused in words; hidden networks are not
+  offered.
+- **`--fake-wifi`** swaps in `FakeNmcli` (four networks) and runs the queue on
+  the tick with no thread — the suite, `render_ui.py` and the bench. It is
+  never on the appliance; the real worker is started by `main()`.
+
+**What is not yet measured on the Pi** is in `TODO.md`: that `nmcli --ask`
+takes the key from a pipe and saves it across a reboot, and that a USB key
+reaches a window with no window manager.
+
+### A USB keyboard
+
+There are no text fields on this surface — the search and `TextEntryEditor`
+are labels a `Keyboard.qml` fills through its signals — so a plugged-in
+keyboard is handled in one place. `osmose/qt/keyinput.py`'s application filter,
+while an on-screen keyboard is visible, turns key presses addressed to a window
+into that keyboard's signals (a character, Backspace, Return as accept, Escape
+as cancel); with none visible it consumes nothing. A KeyPress is WAKING for the
+idle policy and is not swallowed. Characters come from `event.text()`, so the
+Pi's X keymap decides the layout.
+
 ---
 
 ## 9. Testing

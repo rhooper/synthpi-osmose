@@ -342,6 +342,27 @@ Layout is **preset panel top left, controls from the left edge below it**.
 
 ## 5. Affordances
 
+### The keyboard and the text editor
+
+One `Keyboard.qml` serves the browser's search, a saved setting's name and a
+Wi-Fi password. Two pages: letters, and `123` (digits and symbols); SHIFT gives
+one capital, a double tap within 400 ms locks it (the key reads `SHIFT`, lit
+coral), and on the symbols page it is a third set — brackets, `\` and the
+backtick — that stays until tapped off. Every key is at least 28 px on every
+host. `TextEntryEditor.qml` is the one line of text above it: the field and its
+CANCEL / verb (SAVE, RENAME, JOIN) on one row, and a `secret` mode that draws
+dots until SHOW and never trims what was typed.
+
+### Wi-Fi
+
+`WifiView.qml` takes over DEVICE's own area: a 40 px head (the connection,
+RESCAN, CLOSE), a line of words for what the last operation did, and the list —
+visible networks strongest first, the connected one ringed coral, then SAVED,
+NOT IN RANGE. Signal is four drawn bars (`SignalBars.qml`) and security is a
+word, never a glyph: a face the Pi lacks draws a block character or an emoji as
+a box. Destructive actions ask twice; on the network the panel is connected
+through, the second tap's warning says the panel and ssh will go offline.
+
 **Everything that leads somewhere says so, in one of three ways:**
 
 - `›` — a section of a dense page that leads elsewhere (patch detail captions).
