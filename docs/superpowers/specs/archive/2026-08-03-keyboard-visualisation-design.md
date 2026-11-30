@@ -604,3 +604,33 @@ axis stale through the one gesture — a long slow bend off the end — that mos
 obviously needs it; and settling after the rows would lay every voice out on
 the old axis for a frame and then move them, a visible jump on exactly the
 note that caused the shift.
+
+## Sixth addendum, 2026-11-30: the axis is C0..C8 and does not move
+
+The owner: *"adjust the spacing and behavior of the keypress overlay such that
+all 8 octaves fit without shifting left/right."* This **reverses the fifth
+addendum**. The axis is C0..C8 (MIDI 12..108): the C2..C6 keybed plus the two
+octave-shifts each way its buttons reach, so every note the keybed can play is
+on screen at once and nothing slides. `_shift`, `_shift_for`, `_settle_axis`,
+`axisChanged` and `SHIFT_MIN/MAX` are gone; `pitchLo`/`pitchHi` are constant
+again, which is safe now for the reason it was a bug then — nothing moves.
+
+**The hue table grew to nine**, over the same 312°→108° arc, so the steps are
+~25.5° rather than 34°. The fifth addendum declined this ("spending the 34°
+separation to colour octaves only reachable by shifting"); with those octaves
+permanently on screen they need their own colours, and position carries the
+reading with the hue confirming it, as before.
+
+**The names stagger**, because a semitone is now ~13.3px and a name ~20px.
+The fourth addendum's "one line, at one height" held while a semitone was
+~17.8px and a collision was a few pixels; at 13px every chromatic step is a
+collision. `Voices._tiers` walks the voices by pitch and drops a name within
+`LABEL_GAP` (2 semitones, ~26.7px) of the last baseline name onto a second
+line — BELOW the macro bay, in the gutter above the lower tiles, the owner's
+choice after a render showed a raised line over each knob's tick dash. The x
+never moves; three names inside two semitones still overlap on the baseline,
+because a name moved sideways would stand over a note it is not.
+
+The lane's bars narrowed 4 → 3px for its ~5.7px semitone, and its ruler reads
+nine ticks, C0..C8, off the model as before.
+

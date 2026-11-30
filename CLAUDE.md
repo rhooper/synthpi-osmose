@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,417: 3,412 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,432: 3,427 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -1328,16 +1328,15 @@ the word without renaming it; the sharp is raised and smaller
 (`Theme.noteMarkup`, `Text.RichText` — `StyledText` silently drops `<sup>`),
 in `Theme.faceNarrow` at `Theme.sizeNote`.
 
-**THE AXIS IS C1..C7 AT HOME AND IT SLIDES**, in WHOLE octaves, when a note
-is played outside it (2026-09-18) — `Voices.PITCH_LO/HI` are the home
-window, `shift` is the slide. The LOWEST sounding note decides (so reaching
-up over a held bass note moves nothing), it returns home the moment nothing
-sounds, and `SHIFT_MIN/MAX` bound it because `Voice.pitch` is continuous.
-**The hue does NOT move with it**: the `Octave` role reads the HOME
-`PITCH_LO`, so a held note never recolours because another note shifted the
-window, and `Theme.voiceHue`'s seven entries are untouched. `Theme.noteName`
-is the one note table (middle C is C4). The reasoning is the
-keyboard-visualisation design doc's fourth and fifth addenda.
+**THE AXIS IS C0..C8 AND FIXED** (2026-11-30, the owner's "all 8 octaves
+fit without shifting") — the C2..C6 keybed plus two octave-shifts each way,
+`Voices.PITCH_LO/HI`, constant; the whole-octave slide it replaced is in git
+history. `Theme.voiceHue` has nine entries (`Voices.OCTAVES`, `test_design`
+holds the count). At ~13px a semitone, colliding NOTE NAMES stagger: the
+`tier` role drops a name within `Voices.LABEL_GAP` of its neighbour one line
+BELOW the bay — down because a raised line covered the knobs' tick dashes.
+`Theme.noteName` is the one note table (middle C is C4). The reasoning is the
+keyboard-visualisation design doc's fourth through sixth addenda.
 
 **THE LOOPER** (`osmose/core/looper.py`) records a take off the wire,
 strips CC 117/114, and plays any number back at once through one shared
