@@ -10,10 +10,10 @@
 // x is `pitch` — the CONTINUOUS pitch, note plus bend, because on an Osmose
 // the pitch under a finger moves and a picture drawn on note numbers alone
 // shows a keyboard played by somebody who never does (core/keyboard.py says
-// this on `Voice.pitch`). The axis is C1..C7 — the keybed's measured C2..C6
-// plus an octave each side, the owner's request, so MIDI-injected notes the
-// engine allocates have somewhere to stand instead of pinning at the keybed's
-// edge; `models/voices.py` records the override of the measured choice.
+// this on `Voice.pitch`). The axis is C0..C8 — the keybed's measured C2..C6
+// plus two octave-shifts each side, the owner's request, so every note the
+// keybed can play under any octave shift has somewhere to stand and the axis
+// never has to move; `models/voices.py` records the history.
 // FIXED for the badge's reason: a fixed silhouette makes two moments
 // comparable. The bounds live on `Voices` (one home, the underlay binds the
 // same two), and pitches beyond them still clamp to the ends rather than
@@ -54,7 +54,7 @@ import Osmose
 Rectangle {
     id: root
 
-    // C1 (24) .. C7 (96): the keybed plus an octave each side. BOUND, never
+    // C0 (12) .. C8 (108): the keybed plus two octaves each side. BOUND, never
     // declared — the underlay shares this axis and two local copies is how
     // they would drift.
     readonly property real pitchLo: Voices.pitchLo
@@ -118,21 +118,16 @@ Rectangle {
         color: Theme.fade(Theme.ink, 0.16)
     }
 
-    // A tick and a label at every C. Seven of them — still sparse enough to
-    // be a ruler rather than a grid at ~91px apart on the lane's usual width.
+    // A tick and a label at every C. Nine of them — still sparse enough to
+    // be a ruler rather than a grid at ~68px apart on the lane's usual width.
     // The first and last sit ON the axis ends, so their labels align INWARD
     // from their ticks: a centred end label overhangs the plot inset, which
     // is how C8 rendered half off the lane's edge on the original 88-key axis.
     //
-    // EVERY NUMBER HERE USED TO BE HARDCODED, AND THE AXIS NOW MOVES. This
-    // read `octaves: 7`, `24 + index * 12` and `"C" + (index + 1)` — three
-    // copies of an origin that was fixed when they were written and is not
-    // any more (2026-09-18: the window slides in whole octaves when a note
-    // is played outside it). Left alone, the bars and the glow would have
-    // moved while this ruler stayed put, labelling C1 where C3 now stands —
-    // and nothing would have failed, because no test on the underlay or the
-    // note labels reads a tick's own text. `test_the_ruler_FOLLOWS_the_axis`
-    // is the gate that does.
+    // Every number comes off `Voices` and `Theme.noteName`, never a literal
+    // origin: this once read `octaves: 7`, `24 + index * 12` and
+    // `"C" + (index + 1)`, three copies of an origin that has since moved
+    // twice.
     readonly property int octaves: Voices.octaves
     Repeater {
         model: root.octaves
@@ -197,15 +192,15 @@ Rectangle {
             readonly property real level: model.velocityKnown ? model.velocity
                                                               : model.pressure
 
-            // 4, against ~7.6px per semitone at the lane's usual width —
-            // what the C1..C7 axis pays for its two extra octaves. The
+            // 3, against ~5.7px per semitone at the lane's usual width —
+            // what the C0..C8 axis pays for its four extra octaves. The
             // history is spacing-driven each time: 7px at the 88-key axis's
             // ~5.5px a semitone was too wide, 5px on the keybed's ~11px was
-            // comfortable, and the widened axis brings the spacing down to
-            // ~7.6px, where 5px leaves 2.6px between chromatic neighbours —
-            // a cluster of adjacent notes is what MPE hands actually
-            // produce — and 4px leaves 3.6px, which still reads as two bars.
-            width: 4
+            // comfortable, 4px on C1..C7's ~7.6px, and at ~5.7px 4px would
+            // leave 1.7px between chromatic neighbours — a cluster of
+            // adjacent notes is what MPE hands actually produce — where 3px
+            // leaves 2.7px, which still reads as two bars.
+            width: 3
             radius: 2
             x: root.pitchX(model.pitch) - width / 2
             height: stub + level * (root.room - stub)

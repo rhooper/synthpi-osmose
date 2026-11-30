@@ -75,15 +75,17 @@ import Osmose
 Item {
     id: root
 
-    // The axis, from the SAME home the lane and the underlay bind — C1 (24)
-    // .. C7 (96). A local copy is how three drawings of one fact would come
+    // The axis, from the SAME home the lane and the underlay bind — C0 (12)
+    // .. C8 (108). A local copy is how three drawings of one fact would come
     // to disagree about where that fact is.
     readonly property real pitchLo: Voices.pitchLo
     readonly property real pitchHi: Voices.pitchHi
 
     // One line of type with room for its descender. Fixed rather than derived
     // from the label that happens to be longest, so the band does not move
-    // when a `C4` is joined by an `A#3`.
+    // when a `C4` is joined by an `A#3`. The stagger line (below) hangs
+    // UNDER this item, outside its height, on purpose.
+    readonly property real linePitch: Theme.sizeNote + 1
     height: Theme.sizeNote + 6
 
     // Arrival and departure on the underlay's own 180 ms, for the obvious
@@ -147,17 +149,21 @@ Item {
             // Centred over the column, and CLAMPED ON TO THE PANEL — the
             // axis itself already clamps an out-of-range pitch to an end,
             // and a label centred on an end would hang half off the edge.
-            // Notes close together still overlap, which is honest: this
-            // is one line at a fixed height by instruction, so a cluster of
-            // semitones is drawn as the cluster it is rather than moved
-            // somewhere it is not. The condensed face and the raised sharp
-            // both made the collision SMALLER — a sharp costs ~6.2px on a
-            // 19.6px name where a full-size `#` cost half again — and
-            // neither made it go away: at ~17.8px a semitone two adjacent
-            // labels share pixels whatever is done to the glyphs.
+            //
+            // STAGGERED, since the axis became C0..C8 (2026-11-30): a
+            // semitone is ~13.3px there and a name ~20px, so neighbours
+            // collide on every chromatic step. `model.tier` (Voices'
+            // `_tiers`) DROPS the colliding name one line, below the bay's
+            // bottom edge — the owner's choice: a raised line sat over each
+            // macro knob's tick dash. The x never moves, so a name still
+            // stands over its own column. Three
+            // names inside two semitones still overlap on the baseline —
+            // two lines cannot separate them, and moving one sideways
+            // would put it over a note it is not.
             x: Math.max(0, Math.min(root.width - width,
                                     root.pitchX(model.pitch) - width / 2))
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: -model.tier * root.linePitch
         }
     }
 }

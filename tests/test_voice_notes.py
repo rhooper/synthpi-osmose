@@ -102,19 +102,19 @@ def test_every_sounding_voice_is_NAMED(surface):
 
 
 def test_MIDDLE_C_IS_C4_which_is_the_convention_the_whole_panel_uses(surface):
-    """MIDI 60 is C4 here — the voice axis runs C1 (24) to C7 (96), the lane
+    """MIDI 60 is C4 here — the voice axis runs C0 (12) to C8 (108), the lane
     labels its ticks off that, and the vendor's presets are written against
     it. An octave-out note table is the one thing `Theme.noteName` can get
     wrong while every count and position test in this file still passes."""
     surface.models.voices.set_voices((
-        constructed(note=24, pressure=0.5),     # C1, the axis floor
+        constructed(note=12, pressure=0.5),     # C0, the axis floor
         constructed(note=60, pressure=0.5),     # middle C
         constructed(note=61, pressure=0.5),     # sharps, never flats
-        constructed(note=96, pressure=0.5),     # C7, the axis ceiling
+        constructed(note=108, pressure=0.5),    # C8, the axis ceiling
     ))
     surface.settle()
     assert [spoken(item) for item in labels(surface)] == \
-        ["C1", "C4", "C#4", "C7"]
+        ["C0", "C4", "C#4", "C8"]
 
 
 def test_the_WORD_is_the_key_struck_and_only_the_POSITION_follows_the_bend(
@@ -124,7 +124,7 @@ def test_the_WORD_is_the_key_struck_and_only_the_POSITION_follows_the_bend(
     continuous pitch, which is what makes the label read as belonging to the
     column of light under it. Bound the other way round the letter changes
     under a finger that never moved."""
-    # A SMALL bend, on purpose: the axis clamps anything past C7, and a
+    # A SMALL bend, on purpose: the axis clamps anything past C8, and a
     # clamped voice would prove the clamp rather than the binding.
     bent = Voice(channel=1, note=60, velocity=127, bend=0.05, pressure=0.5,
                  slide=0.0, started_at=0.0, velocity_known=False)
@@ -220,8 +220,14 @@ def test_the_band_sits_JUST_ABOVE_the_bottom_of_the_macro_cells(surface):
     bottom IS the bay's bottom — anchored rather than computed from
     `Theme.headerHeight + Theme.macroHeight`, so the band follows if either
     metric moves. Never past the bay's edge into the detail row underneath,
-    and never floating up off its floor."""
+    and never floating up off its floor. Baseline names only — a staggered
+    name hangs one line BELOW, by design (see the stagger tests)."""
     floor = scene_bottom(surface.named("macroBay"))
+    surface.models.voices.set_voices((
+        constructed(note=30, pressure=0.5),
+        constructed(note=64, pressure=0.5),
+    ))
+    surface.settle()
     assert labels(surface)
     for label in labels(surface):
         bottom = scene_bottom(label)
@@ -318,9 +324,9 @@ def test_the_narrow_role_FALLS_BACK_so_it_can_never_be_empty(surface):
     assert asked.faceNarrow == "A Narrow One"
 
 
-def test_every_label_shares_ONE_baseline_whatever_its_note(surface):
-    """One line, at one height, by instruction — a drawing that staggered
-    labels to dodge a cluster would be answering a question nobody asked."""
+def test_SPACED_labels_share_ONE_baseline_whatever_their_note(surface):
+    """Names that do not collide stay on one line, whatever their pressure
+    or octave — the stagger is for collisions and nothing else."""
     surface.models.voices.set_voices((
         constructed(note=30, pressure=0.1),
         constructed(note=64, pressure=0.9),
@@ -332,7 +338,7 @@ def test_every_label_shares_ONE_baseline_whatever_its_note(surface):
 
 def test_the_x_is_NOT_confined_to_the_macro_bay(surface):
     """"...not a constraint on where on the x axis to draw." The real
-    chord is C2..F2, which on the C1..C7 axis is nowhere near the bay: these
+    chord is C2..F2, which on the C0..C8 axis is nowhere near the bay: these
     labels land on the preset panel's own lower chassis, and that is
     correct. A later tidy-up that parented this inside the bay would pass
     every other test in this file and fail this one."""
@@ -435,3 +441,22 @@ def test_the_fade_is_fed_by_the_ease_the_freeze_reaches(surface):
     assert all(a.property("duration") == 0 for a in found), (
         "an animation in the note labels holds a duration freeze_animations "
         "could not zero — a local constant is the offline notice's bug")
+
+
+def test_a_SEMITONE_neighbour_drops_ONE_line_below_and_keeps_its_x(surface):
+    """THE STAGGER (2026-11-30). On the C0..C8 axis a semitone is ~13px and
+    a name ~20px, so a chromatic neighbour drops one `linePitch` under the
+    baseline — DOWN, the owner's choice, because a raised line sat over each
+    macro knob's tick dash — and its x still centres on its own column."""
+    surface.models.voices.set_voices((
+        constructed(note=60, pressure=0.5),
+        constructed(note=61, pressure=0.5),
+    ))
+    surface.settle()
+    notes = surface.named("voiceNotes")
+    by_name = {spoken(item): item for item in labels(surface)}
+    low, high = by_name["C4"], by_name["C#4"]
+    drop = scene_bottom(high) - scene_bottom(low)
+    assert abs(drop - notes.property("linePitch")) < 0.6, drop
+    floor = scene_bottom(surface.named("macroBay"))
+    assert scene_bottom(low) <= floor, "the BASELINE name left the bay"

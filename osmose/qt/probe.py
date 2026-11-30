@@ -730,7 +730,7 @@ WELL_KNOWN: dict[str, str] = {
                "by default and one tap either way; named so a test can open it "
                "and prove the voice lane's stated compression rule reverses.",
     "voiceLane": "the keyboard, drawn — every sounding note on the fixed "
-                 "C1..C7 axis, in the arp page's free band. x is the "
+                 "C0..C8 axis, in the arp page's free band. x is the "
                  "CONTINUOUS pitch, height is the measured STRIKE (pressure "
                  "where no strike correlated), colour the octave warmed to "
                  "orange by pressure. Hides itself below its stated "
@@ -894,7 +894,7 @@ REPEATED: dict[str, str] = {
                 "while somebody plays on another page. Tests therefore drive "
                 "the page BEFORE counting these.",
     "voiceGlow": "one sounding note in the underlay behind the page — a soft "
-                 "column of light on the lane's own fixed axis (C1..C7, off "
+                 "column of light on the lane's own fixed axis (C0..C8, off "
                  "`Voices`), intensity AND spread from pressure, hue from "
                  "the shared octave/orange rule. Occurs on EVERY "
                  "page while notes are down (the resting fixture seeds a real "

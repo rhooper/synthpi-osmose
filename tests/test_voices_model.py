@@ -24,7 +24,7 @@
 import mido
 import pytest
 
-from osmose.core.keyboard import Keyboard, Voice
+from osmose.core.keyboard import BEND_RANGE_SEMITONES, Keyboard, Voice
 from osmose.qt.models.voices import Voices
 
 from . import corpus
@@ -152,7 +152,7 @@ def test_REAL_expression_moving_is_an_update_and_never_a_reset():
 def test_REAL_the_sample_moment_is_a_usable_fixture():
     """`sample_voices()` is what every surface and every screenshot seeds, so
     its shape is load-bearing: several voices, real pressure on at least one,
-    and pitches inside the lane's C1..C7 axis."""
+    and pitches inside the lane's C0..C8 axis."""
     picture = sample_voices()
     assert len(picture) >= 4
     assert any(v.pressure > 0.1 for v in picture)
@@ -169,9 +169,8 @@ def test_REAL_the_sample_moment_is_a_usable_fixture():
 def test_REAL_the_keybed_sits_INSIDE_the_axis_and_the_captures_place_it():
     """This was `test_REAL_the_axis_is_the_keybed_and_the_captures_prove_it`,
     asserting equality — and the AXIS WIDENED PAST THE EVIDENCE on
-    2026-08-03, by the owner's call: C1..C7 where the measured keybed is
-    C2..C6, so MIDI-injected voices have somewhere to stand instead of
-    pinning at the keybed's edge. Re-provoked rather than loosened: the
+    2026-08-03, by the owner's call (C1..C7, then C0..C8 on 2026-11-30)
+    where the measured keybed is C2..C6. Re-provoked rather than loosened: the
     MEASUREMENT is still asserted exactly — the mpe-haken performance
     touches 36.0 and 84.0, both extremes of the 49 keys, and the continuous
     pitch never leaves them in any capture — and the axis must contain it
@@ -190,14 +189,14 @@ def test_REAL_the_keybed_sits_INSIDE_the_axis_and_the_captures_place_it():
 
 
 def test_a_note_from_beyond_the_axis_wears_the_end_band():
-    """MIDI runs 0..127 and the axis is 24..96, so out-of-range notes are
+    """MIDI runs 0..127 and the axis is 12..108, so out-of-range notes are
     still reachable — from MIDI injection, not from the keybed — and the
     `octave` role must clamp to the end bands rather than index off the hue
     table. (The x clamp is the drawings' own `pitchX` and is asserted at the
     surface; this is the model's half.)"""
     model = Voices()
     model.set_voices((
-        Voice(channel=1, note=12, velocity=127, bend=0.0, pressure=0.0,
+        Voice(channel=1, note=6, velocity=127, bend=0.0, pressure=0.0,
               slide=0.0, started_at=0.0),
         Voice(channel=2, note=120, velocity=127, bend=0.0, pressure=0.0,
               slide=0.0, started_at=0.0),
@@ -280,7 +279,7 @@ def test_the_roles_are_what_the_lane_reads():
     dict, and a renamed role is a lane that silently reads `undefined`."""
     assert {bytes(name) for name in Voices().roleNames().values()} == {
         b"channel", b"note", b"pitch", b"pressure",
-        b"velocity", b"velocityKnown", b"octave", b"flare"}
+        b"velocity", b"velocityKnown", b"octave", b"flare", b"tier"}
 
 
 def test_the_velocity_role_EXISTS_and_the_slide_role_does_not():
@@ -436,143 +435,76 @@ def test_the_flare_CANNOT_push_the_underlay_past_its_measured_ceiling():
         assert 0.0 <= flare_of(model) <= 1.0
 
 
-# ── The axis slides, in whole octaves ────────────────────────────────────
+# ── The axis is FIXED, C0..C8 ────────────────────────────────────────────
 #
-# The owner, 2026-09-18: "add the ability to shift the scale to the left or
-# right when a note below or above the currently visible scale is played. do
-# the shift in octaves, as that's what the octave shift on the keyboard does."
-#
-# Three rules were settled before it was built, and each has a test here: the
-# window returns HOME when nothing sounds, it moves in WHOLE octaves only, and
-# the LOWEST sounding note decides where it goes. The fourth — that a note's
-# COLOUR must not change when the window moves — needed no code at all, and
-# `test_the_hue_band_is_pinned_to_the_NOTE_not_to_the_window` is why.
+# The owner, 2026-11-30: "all 8 octaves fit without shifting left/right". It
+# replaces the whole-octave slide of 2026-09-18 (git history has its tests).
 
 
-def test_the_window_starts_home_and_says_so():
+def test_the_axis_is_C0_to_C8_and_constant():
     model = Voices()
-    assert model.shift == 0
+    assert (model.pitchLo, model.pitchHi) == (12.0, 108.0)
+    assert model.octaves == 9, "eight octaves plus the top C"
+
+
+@pytest.mark.parametrize("note", [0, 11, 12, 60, 108, 109, 127])
+def test_no_note_moves_the_axis(note):
+    model = Voices()
+    model.set_voices((voice(note=note),))
+    model.set_voices((voice(note=note, bend=-1.0),))
     assert (model.pitchLo, model.pitchHi) == (Voices.PITCH_LO, Voices.PITCH_HI)
 
 
-def test_a_note_under_the_floor_slides_the_window_DOWN_a_whole_octave():
+# ── The note names' stagger ──────────────────────────────────────────────────
+
+
+def tiers(model: Voices) -> list[int]:
+    return [model.data(model.index(row, 0), Voices.Tier)
+            for row in range(model.rowCount())]
+
+
+def chord(*notes):
+    return tuple(voice(channel=i + 2, note=n) for i, n in enumerate(notes))
+
+
+@pytest.mark.parametrize("notes, want", [
+    ((60,), [0]),
+    ((60, 64, 67), [0, 0, 0]),            # spaced: nothing collides
+    ((60, 62), [0, 0]),                   # a whole tone clears LABEL_GAP
+    ((60, 61), [0, 1]),                   # a semitone does not
+    ((60, 61, 62, 63), [0, 1, 0, 1]),     # a chromatic run alternates
+])
+def test_a_name_that_would_collide_takes_the_second_line(notes, want):
     model = Voices()
-    below = Voices.PITCH_LO - 1                  # one semitone under C1
-    model.set_voices((voice(note=int(below)),))
-    assert model.shift == -1, "a note under the floor did not move the window"
-    assert model.pitchLo == Voices.PITCH_LO - 12
-    assert model.pitchHi == Voices.PITCH_HI - 12
-    assert model.pitchLo <= below <= model.pitchHi, "and it is not inside it"
+    model.set_voices(chord(*notes))
+    assert tiers(model) == want
 
 
-def test_a_note_over_the_ceiling_slides_the_window_UP():
+def test_three_names_inside_two_semitones_overlap_on_the_baseline():
+    """Two lines cannot separate three; the third goes back to the baseline
+    over its own column rather than somewhere it is not."""
     model = Voices()
-    above = int(Voices.PITCH_HI) + 13            # more than one octave over
-    model.set_voices((voice(note=above),))
-    assert model.shift == 2, "two octaves over needs two octaves of window"
-    assert model.pitchLo <= above <= model.pitchHi
+    half = 0.5 / BEND_RANGE_SEMITONES
+    model.set_voices((voice(channel=2, note=60),
+                      voice(channel=3, note=60, bend=half),
+                      voice(channel=4, note=61)))
+    assert tiers(model) == [0, 1, 0]
 
 
-def test_the_slide_is_always_a_WHOLE_number_of_octaves():
-    """"...as that's what the octave shift on the keyboard does." A window
-    that moved by the exact gap would put the offending note precisely on the
-    edge, where a few cents of bend starts it oscillating."""
+def test_the_stagger_follows_PITCH_not_row_order():
+    """Rows are in the decoder's order; the stagger walks by pitch."""
     model = Voices()
-    for note in range(int(Voices.PITCH_LO) - 11, int(Voices.PITCH_LO)):
-        model.set_voices(())                     # home between each
-        model.set_voices((voice(note=note),))
-        assert model.shift == -1
-        assert (model.pitchLo - Voices.PITCH_LO) % 12 == 0
+    model.set_voices(chord(61, 60))
+    assert sorted(zip([61, 60], tiers(model))) == [(60, 0), (61, 1)]
 
 
-def test_nothing_sounding_puts_the_window_back_HOME():
-    """Without this one stray note out of range parks the panel on the wrong
-    six octaves for the rest of the session with nothing to bring it back."""
+def test_a_bend_that_brings_two_names_together_re_staggers():
     model = Voices()
-    model.set_voices((voice(note=int(Voices.PITCH_LO) - 1),))
-    assert model.shift == -1
-    model.set_voices(())
-    assert model.shift == 0
-    assert (model.pitchLo, model.pitchHi) == (Voices.PITCH_LO, Voices.PITCH_HI)
-
-
-def test_the_LOWEST_sounding_note_decides_where_the_window_goes():
-    """A chord can span more than the window's six octaves, so no shift can
-    show all of it and something has to win. The bass anchors what is being
-    played; anything still above it clamps to the end exactly as it always
-    did."""
-    model = Voices()
-    low = int(Voices.PITCH_LO) - 5
-    high = int(Voices.PITCH_HI) + 5
-    model.set_voices((voice(channel=2, note=low), voice(channel=3, note=high)))
-    assert model.pitchLo <= low <= model.pitchHi, "the bass fell off the axis"
-    assert high > model.pitchHi, "the fixture stopped spanning past the window"
-
-
-def test_a_high_note_UNDER_a_held_bass_does_not_move_the_window():
-    """The other face of the same rule, and the one that keeps the panel
-    still: reaching up while a low note is held must not drag the window off
-    the note being held."""
-    model = Voices()
-    model.set_voices((voice(channel=2, note=int(Voices.PITCH_LO) + 2),))
-    assert model.shift == 0
-    model.set_voices((voice(channel=2, note=int(Voices.PITCH_LO) + 2),
-                      voice(channel=3, note=int(Voices.PITCH_HI) + 20)))
-    assert model.shift == 0, "reaching up moved the window off the bass"
-
-
-def test_a_BEND_off_the_end_moves_the_window_with_the_voice_set_unchanged():
-    """The easy thing to get wrong. A bend carries a held note out of the
-    window with the row set completely unchanged, so an axis settled only
-    where rows are added and removed goes stale through the one gesture — a
-    long slow bend off the end — that most obviously needs it."""
-    model = Voices()
-    model.set_voices((voice(note=int(Voices.PITCH_LO) + 2),))
-    assert model.shift == 0
-    model.set_voices((voice(note=int(Voices.PITCH_LO) + 2, bend=-0.5),))
-    assert model.shift < 0, "a bend off the end left the axis where it was"
-
-
-def test_the_slide_is_BOUNDED_so_an_absurd_bend_cannot_blank_the_panel():
-    """`Voice.pitch` is continuous: note 127 with the bend range wide open
-    reads as 175. Unbounded, one such value parks the window somewhere no key
-    can reach and the panel goes empty."""
-    model = Voices()
-    model.set_voices((voice(note=127, bend=1.0),))
-    assert model.shift == Voices.SHIFT_MAX
-    model.set_voices((voice(note=0, bend=-1.0),))
-    assert model.shift == Voices.SHIFT_MIN
-
-
-def test_the_axis_says_so_ONCE_and_only_when_it_moves():
-    model = Voices()
-    moved = emissions(model.axisChanged)
-    model.set_voices((voice(note=60),))          # well inside home
-    assert moved == [], "the window announced a move it did not make"
-    model.set_voices((voice(note=int(Voices.PITCH_LO) - 1),))
-    assert len(moved) == 1
-    model.set_voices((voice(note=int(Voices.PITCH_LO) - 2),))
-    assert len(moved) == 1, "still in the same octave — nothing moved"
-
-
-def test_the_hue_band_is_pinned_to_the_NOTE_not_to_the_window():
-    """THE DECISION THIS FEATURE TURNED ON, and it cost no code: the `Octave`
-    role reads `PITCH_LO`, which stayed the HOME constant while `pitchLo`
-    became the moving one. So a held note keeps its colour when the window
-    slides under it — which is what a shift caused by some OTHER note must
-    never disturb — and `Theme.voiceHue`'s seven entries and `test_design`'s
-    count check are untouched by the whole feature.
-
-    Outside home the end bands repeat, deliberately: the alternative was
-    regenerating the table to ~11 hues at 20° steps, spending the 34°
-    separation `gen_hues.py` argues for, to colour octaves only reachable by
-    shifting."""
-    model = Voices()
-    held = voice(channel=2, note=60)
-    model.set_voices((held,))
-    at_home = read(model)[0]
-
-    model.set_voices((held, voice(channel=3, note=int(Voices.PITCH_LO) - 1)))
-    assert model.shift == -1, "the fixture stopped moving the window"
-    assert read(model)[0] == at_home, \
-        "a held note changed colour because another note moved the window"
+    model.set_voices(chord(60, 64))
+    assert tiers(model) == [0, 0]
+    moved = emissions(model.dataChanged)
+    model.set_voices(chord(60, 64)[:1]
+                     + (voice(channel=3, note=64,
+                              bend=-3.0 / BEND_RANGE_SEMITONES),))
+    assert tiers(model) == [0, 1]
+    assert Voices.Tier in moved[-1][2], "a delegate would never re-read it"

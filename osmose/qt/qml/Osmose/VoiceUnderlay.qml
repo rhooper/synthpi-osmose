@@ -59,7 +59,7 @@
 // a measurement. `docs/superpowers/specs/archive/2026-08-04-underlay-strike-flare-design.md`.
 //
 // x is the CONTINUOUS pitch (note plus bend) on the lane's own fixed axis —
-// C1..C7, the keybed plus an octave each side, bound off `Voices` so neither
+// C0..C8, the keybed plus two octaves each side, bound off `Voices` so neither
 // drawing can drift from the other; intensity is pressure; the COLOUR is
 // `Theme.voiceColour`, the
 // octave hue warmed toward orange by pressure — the identical rule the
@@ -108,8 +108,8 @@ import Osmose
 Item {
     id: root
 
-    // The lane's axis, from the SAME home: C1 (24) .. C7 (96), the keybed
-    // plus an octave each side, bound off `Voices` so a note glows here
+    // The lane's axis, from the SAME home: C0 (12) .. C8 (108), the keybed
+    // plus two octaves each side, bound off `Voices` so a note glows here
     // exactly under where its bar stands there — two local copies is how
     // the two drawings would drift.
     readonly property real pitchLo: Voices.pitchLo

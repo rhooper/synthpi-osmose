@@ -192,38 +192,19 @@ def ruler(surface):
             for item in probe.find_all(surface.window, "octaveLabel")]
 
 
-def test_the_ruler_FOLLOWS_the_axis(surface):
-    """THE GATE THIS WHOLE FEATURE NEEDED, and the one nothing else gives.
-
-    `VoiceLane.qml` carried three copies of a fixed origin — `octaves: 7`,
-    `24 + index * 12`, and `"C" + (index + 1)` with a comment explaining its
-    own off-by-one. All three were correct while the axis could not move.
-    Once it slides (2026-09-18), the bars and the glow move and an unfixed
-    ruler stays put, labelling C1 where C3 now stands — and every other test
-    in this suite still passes, because none of them reads a tick's own text.
-    """
+def test_the_ruler_reads_C0_to_C8_and_STAYS_there(surface):
+    """Nine ticks, C0..C8 — and a note far outside the keybed moves nothing:
+    the axis is fixed since 2026-11-30, the owner's "without shifting"."""
     surface.models.view.go("arp")
     surface.settle()
-    assert ruler(surface) == ["C1", "C2", "C3", "C4", "C5", "C6", "C7"]
-
-    # ...a note under the floor slides the window down one octave.
-    surface.models.voices.set_voices((constructed(note=23, pressure=0.5),))
+    want = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
+    assert ruler(surface) == want
+    surface.models.voices.set_voices((constructed(note=5, pressure=0.5),))
     surface.settle()
-    assert surface.models.voices.shift == -1, "the fixture stopped shifting"
-    assert ruler(surface) == ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
-
-    # ...and home again when the hands come off.
-    surface.models.voices.set_voices(())
-    surface.settle()
-    assert ruler(surface) == ["C1", "C2", "C3", "C4", "C5", "C6", "C7"]
+    assert ruler(surface) == want
 
 
-def test_the_axis_REACHES_QML_after_a_shift(surface):
-    """`pitchLo`/`pitchHi` were `Property(..., constant=True)`, and QML reads
-    a constant property exactly ONCE. Left that way the Python would shift,
-    every test in test_voices_model.py would pass, and all three drawings
-    would go on using the axis they read at load — with nothing failing
-    anywhere. Read off the LIVE items, which is the only place that shows."""
+def test_every_drawing_binds_the_model_s_one_axis(surface):
     from osmose.qt import probe
     from osmose.qt.models.voices import Voices
 
@@ -231,12 +212,7 @@ def test_the_axis_REACHES_QML_after_a_shift(surface):
     surface.settle()
     lane = surface.named("voiceLane")
     assert lane.property("pitchLo") == Voices.PITCH_LO
-
-    surface.models.voices.set_voices((constructed(note=23, pressure=0.5),))
-    surface.settle()
-    assert lane.property("pitchLo") == Voices.PITCH_LO - 12, \
-        "the shift never reached QML — is the property still constant=True?"
-    assert lane.property("pitchHi") == Voices.PITCH_HI - 12
+    assert lane.property("pitchHi") == Voices.PITCH_HI
 
     # ...and every drawing that shares the axis agrees about where it is.
     for name in ("voiceUnderlay", "voiceNotes"):
@@ -245,14 +221,13 @@ def test_the_axis_REACHES_QML_after_a_shift(surface):
         assert item.property("pitchHi") == lane.property("pitchHi"), name
 
 
-def test_a_shifted_note_is_drawn_INSIDE_the_lane_not_pinned_to_its_edge(surface):
-    """What the shift is FOR. Before it, a note under the axis clamped to the
-    floor and sat there — visible and wrong-looking, which was the honest
-    state when the window could not move. Now the window comes to it."""
+def test_an_octave_shifted_note_is_drawn_INSIDE_the_lane(surface):
+    """B0 — under the old C1 floor, reachable with the octave buttons —
+    stands inside the lane rather than pinned to its edge."""
     surface.models.view.go("arp")
     surface.models.voices.set_voices((constructed(note=23, pressure=0.5),))
     surface.settle()
     bar, = bars(surface)
     lane = surface.named("voiceLane")
     left = lane.property("plotLeft")
-    assert bar.property("x") > left + 4, "the note is still pinned to the end"
+    assert bar.property("x") > left + 4, "the note is pinned to the end"
