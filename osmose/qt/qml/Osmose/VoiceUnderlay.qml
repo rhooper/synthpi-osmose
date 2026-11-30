@@ -37,7 +37,13 @@
 //     peak, not the peak itself. The OLD rule's ceiling was ~2:1
 //     (near-white under a caption); the orange rule's own measured
 //     ceiling is 4.81:1 or better everywhere probed, so both changes
-//     since have only relaxed the budget, never spent it.
+//     since have only relaxed the budget, never spent it. RE-RUN
+//     2026-11-30 when the spread narrowed again, 60 -> 45px: 4.81:1 idle
+//     and under the glow, +0.0139 on a tile pixel — unchanged. The
+//     bare-chassis figure now reads +0.3584, IDENTICAL at v3.1.3 before
+//     this narrowing, so it is not the glow's width; the likeliest cause is
+//     the note names (2026-09-18), which paint text into that column and
+//     postdate the +0.0322 above. Not yet confirmed.
 //
 // So this layer's brightness (0.06..0.24 below) is now LOAD-BEARING for
 // tile legibility, not merely aesthetic: raise it, or raise `glassAlpha`'s
@@ -184,11 +190,13 @@ Item {
             readonly property real strength:
                 Math.min(0.24, 0.06 + model.pressure * 0.18 + model.flare * 0.18)
 
-            // THE DIFFUSION FOLLOWS PRESSURE: 20px barely held — a defined
-            // line of light through a 9px seam — up to 60 flat out, wide
-            // enough to read as a glow. It was a fixed 72, then 28..92;
-            // NARROWED AGAIN 2026-08-10, the owner's own ask, the same day
-            // as the lane's own halo — it composes with `strength` so a
+            // THE DIFFUSION FOLLOWS PRESSURE: 15px barely held — a defined
+            // line of light through a 9px seam — up to 45 flat out, wide
+            // enough to read as a glow. It was a fixed 72, then 28..92,
+            // then 20..60 (2026-08-10, the owner's ask, the same day as the
+            // lane's own halo); NARROWED by 0.75 on 2026-11-30 with the
+            // C0..C8 axis — the ratio a semitone shrank by, 17.8 to 13.3px
+            // — the owner's ask again. It composes with `strength` so a
             // light touch is tight AND dim, a hard press wide AND warm. A
             // held property for the same reason `strength` is one.
             //
@@ -196,13 +204,13 @@ Item {
             // asked for the attack to read more strongly, RESCALED to the
             // narrower ceiling the same day the ceiling itself narrowed.
             // `measure_underlay_contrast.py` was RE-RUN against this new,
-            // SMALLER worst case (60px, not 92) — see its own comment below
+            // SMALLER worst case (45px; 60 before, 92 before that) — see its own comment below
             // for the result — so capping here still spends headroom and
             // never creates any: a barely-held note struck hard flares the
             // whole way, and a note already pressed flat out has nothing
             // left to give.
             readonly property real spread:
-                Math.min(60, 20 + model.pressure * 40 + model.flare * 40)
+                Math.min(45, 15 + model.pressure * 30 + model.flare * 30)
             width: spread
             // THE HEIGHT FEATURE, PORTED FROM THE LANE — see `level`/`stub`
             // above. Bottom-anchored so a column RISES from the floor the

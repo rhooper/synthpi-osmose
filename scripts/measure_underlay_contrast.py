@@ -5,7 +5,7 @@ Usage:
     QT_QPA_PLATFORM=offscreen python3 scripts/measure_underlay_contrast.py
 
 NO HARDWARE. Renders the EQ page twice — nothing sounding, then one
-constructed WORST-CASE voice (full pressure: peak alpha 0.24, full 92px
+constructed WORST-CASE voice (full pressure: peak alpha 0.24, full 45px
 spread, the colour rule's hottest orange) parked directly under the first
 tile's caption — and reports:
 

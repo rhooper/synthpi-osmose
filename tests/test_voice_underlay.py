@@ -359,8 +359,8 @@ def test_the_flare_NEVER_pushes_past_the_measured_contrast_CEILING(surface):
 
 def test_the_flare_WIDENS_the_column_as_well_as_brightening_it(surface):
     """The owner asked for the attack to read more strongly, and spread is the
-    half that costs nothing: 60px (NARROWED 2026-08-10 from 92 — the owner's
-    own ask) is already the worst case `measure_underlay_contrast.py`
+    half that costs nothing: 45px (NARROWED 2026-11-30 from 60, which was
+    narrowed from 92 — the owner's own asks both times) is already the worst case `measure_underlay_contrast.py`
     measured a caption against, so capping here spends headroom exactly as
     the brightness cap does."""
     voice = Voice(channel=2, note=60, velocity=127, bend=0.0, pressure=0.0,
@@ -374,15 +374,15 @@ def test_the_flare_WIDENS_the_column_as_well_as_brightening_it(surface):
     settled = [item.property("spread") for item in glows(surface)]
 
     assert struck[0] > settled[0], "the strike did not widen the column"
-    assert settled[0] == pytest.approx(20), "and it relaxes to pressure's own"
+    assert settled[0] == pytest.approx(15), "and it relaxes to pressure's own"
 
 
 def test_neither_half_of_the_flare_can_pass_its_MEASURED_ceiling(surface):
-    """Struck flat out AND pressed flat out — 0.42 and 100px uncapped."""
+    """Struck flat out AND pressed flat out — 0.42 and 75px uncapped."""
     worst = Voice(channel=2, note=60, velocity=127, bend=0.0, pressure=1.0,
                   slide=0.5, started_at=100.0, velocity_known=True)
     surface.models.voices.set_voices((worst,), 100.0)
     run_for(0.05)
     glow = glows(surface)[0]
     assert glow.property("strength") == pytest.approx(0.24)
-    assert glow.property("spread") == pytest.approx(60)
+    assert glow.property("spread") == pytest.approx(45)
