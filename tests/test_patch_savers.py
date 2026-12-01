@@ -141,3 +141,40 @@ def test_an_all_constant_patch_launches_from_every_link(surface):
     surface.models.note_echo.struck.emit(60, 4, 0.7, True)
     run_for(0.1)
     assert len(visible_named(root, "constellationPacket")) == 3
+
+
+# ── Final review fixes ───────────────────────────────────────────────────────
+
+from pathlib import Path  # noqa: E402
+
+QML = Path(__file__).resolve().parent.parent / "osmose/qt/qml/Osmose"
+
+
+def test_the_patch_is_read_ONCE_per_piece_not_once_per_delegate():
+    """Final review, Important 2: `Matrix.points` and `CurrentPreset.ribbon`
+    are Python getters that rebuild and convert a whole list per read; read
+    inside an 80-bar delegate that is 80 rebuilds per preset change, a hitch
+    on the Pi. Each piece reads each ONCE, into a root property."""
+    for name in ("HorizonSaver.qml", "ReactorSaver.qml", "ConstellationSaver.qml"):
+        text = (QML / name).read_text()
+        for getter in ("Matrix.points", "CurrentPreset.ribbon"):
+            assert text.count(getter) <= 1, f"{name} reads {getter} {text.count(getter)} times"
+
+
+def test_constellation_dots_read_precomputed_positions():
+    """Final review, Important 3: the curve is solved once per tick for every
+    dot in `recompute()`, never per dot in a binding."""
+    text = (QML / "ConstellationSaver.qml").read_text()
+    delegates = text[text.index("// ── Chains"):text.index("// ── Stars")]
+    assert "cs.curve(" not in delegates
+
+
+@pytest.mark.parametrize("name, prop", [("horizon", "vpX"), ("reactor", "cx")])
+def test_nothing_bright_is_PARKED_the_centre_drifts(surface, name, prop):
+    """Final review: the horizon's glow line and vanishing point, and the
+    reactor's heart, stood still for the whole dwell — and `--saver-order`
+    can pin one piece for ever. Their centre drifts."""
+    _, root = put_up(surface, name)
+    first = root.property(prop)
+    run_for(1.0)
+    assert root.property(prop) != first, f"{name}'s {prop} never moves"

@@ -72,9 +72,12 @@ Item {
         "direct": Theme.voiceHue[5], "other": Theme.voiceHue[0] })
 
     // ── The patch, as stars and links ────────────────────────────────────
+    // The patch, read ONCE here (final review): a Python getter rebuilds and
+    // converts a whole list per read.
+    readonly property var pts: Matrix.points
     readonly property var sources: Matrix.sources
     readonly property var dests: {
-        var seen = {}, out = [], pts = Matrix.points
+        var seen = {}, out = [], pts = cs.pts
         for (var i = 0; i < pts.length; i++)
             if (seen[pts[i].col] === undefined) {
                 seen[pts[i].col] = out.length
@@ -83,7 +86,7 @@ Item {
         return out
     }
     readonly property var links: {
-        var pts = Matrix.points, out = []
+        var pts = cs.pts, out = []
         var srcAt = {}, dstAt = {}
         for (var s = 0; s < sources.length; s++)
             srcAt[sources[s].row] = s
@@ -110,7 +113,7 @@ Item {
         return out
     }
     readonly property var nebulaHues: {
-        var tally = {}, pts = Matrix.points
+        var tally = {}, pts = cs.pts
         for (var i = 0; i < pts.length; i++) {
             var c = sectionCategory(pts[i].section)
             tally[c] = (tally[c] || 0) + 1
@@ -137,6 +140,36 @@ Item {
         for (var j = 0; j < dests.length; j++)
             dst.push(place(dests.length, j, width * 0.22, height * 0.22, -turn * 1.4 + 0.7))
         geo = { "src": src, "dst": dst }
+        // EVERY DOT'S POSITION, ONCE A TICK (final review): solving the curve
+        // per dot in a binding was ~5,000 evaluations a tick. Flat arrays,
+        // [x, y, near] per link dot and [x, y] per chain dot, indexed by the
+        // delegate's own index; a dot past its link's count stays off-screen.
+        var d = new Array(linkPool * dotsPerLink * 3).fill(-100)
+        for (var k = 0; k < links.length; k++) {
+            var a = src[links[k].src], b = dst[links[k].dst]
+            if (a === undefined || b === undefined)
+                continue
+            for (var n = 0; n < shownDots(links[k]); n++) {
+                var p = curve(a, b, (n + 0.5) / dotsPerLink)
+                var at = (k * dotsPerLink + n) * 3
+                d[at] = p.x; d[at + 1] = p.y; d[at + 2] = b.depth
+            }
+        }
+        var c = new Array(chainPool * 6 * 2).fill(-100)
+        for (var h = 0; h < chainLinks.length; h++) {
+            var from = dst[chainLinks[h].dst], to = src[chainLinks[h].src]
+            for (var m = 0; m < 6; m++) {
+                var q = curve(from, to, (m + 0.5) / 6)
+                c[(h * 6 + m) * 2] = q.x; c[(h * 6 + m) * 2 + 1] = q.y
+            }
+        }
+        dots = d
+        chainDots = c
+    }
+    property var dots: []
+    property var chainDots: []
+    function shownDots(link) {
+        return link.muted ? 3 : 6 + Math.round(link.magnitude * (dotsPerLink - 6))
     }
     // A point on a link's curve, t 0 (source) .. 1 (destination); bowed
     // toward the centre so the map reads as a web rather than a hairball.
@@ -152,6 +185,8 @@ Item {
 
     onSourcesChanged: recompute()
     onDestsChanged: recompute()
+    onLinksChanged: recompute()
+    onChainLinksChanged: recompute()
     Component.onCompleted: recompute()
 
     Timer {
@@ -202,6 +237,19 @@ Item {
             }
             cs.flareAt = flares
         }
+    }
+    // Bounds-checked HERE, not by the packet's own `alive`: when a preset
+    // change shrinks `links`, a packet's position can be asked for in the
+    // same frame, before its `alive` has caught up.
+    function packetAt(link, chain, t) {
+        if (t <= 1) {
+            if (link < 0 || link >= links.length)
+                return null
+            return curve(geo.src[links[link].src], geo.dst[links[link].dst], t)
+        }
+        if (chain < 0 || chain >= chainLinks.length)
+            return null
+        return curve(geo.dst[chainLinks[chain].dst], geo.src[chainLinks[chain].src], t - 1)
     }
     function chainFrom(col) {
         for (var i = 0; i < chainLinks.length; i++)
@@ -258,13 +306,10 @@ Item {
             readonly property int which: Math.floor(index / 6)
             readonly property var chain: which < cs.chainLinks.length
                                          ? cs.chainLinks[which] : null
-            readonly property var at: chain === null ? null
-                : cs.curve(cs.geo.dst[chain.dst], cs.geo.src[chain.src],
-                           (index % 6 + 0.5) / 6)
-            visible: at !== null
+            visible: chain !== null
             width: 2; height: 2; radius: 1
-            x: at === null ? 0 : at.x - 1
-            y: at === null ? 0 : at.y - 1
+            x: (cs.chainDots[index * 2] || -100) - 1
+            y: (cs.chainDots[index * 2 + 1] || -100) - 1
             color: "#8FA9C8"
             opacity: 0.3
         }
@@ -278,17 +323,12 @@ Item {
             readonly property int which: Math.floor(index / cs.dotsPerLink)
             readonly property int step: index % cs.dotsPerLink
             readonly property var link: which < cs.links.length ? cs.links[which] : null
-            readonly property int shown: link === null ? 0
-                : (link.muted ? 3 : 6 + Math.round(link.magnitude * (cs.dotsPerLink - 6)))
-            readonly property var at: link === null ? null
-                : cs.curve(cs.geo.src[link.src], cs.geo.dst[link.dst],
-                           (step + 0.5) / cs.dotsPerLink)
+            readonly property int shown: link === null ? 0 : cs.shownDots(link)
             visible: link !== null && step < shown
-            readonly property real near: link === null || cs.geo.dst[link.dst] === undefined
-                                         ? 0.5 : cs.geo.dst[link.dst].depth
+            readonly property real near: visible ? (cs.dots[index * 3 + 2] || 0.5) : 0.5
             width: 2 + near * 1.5; height: width; radius: width / 2
-            x: at === null ? 0 : at.x - width / 2
-            y: at === null ? 0 : at.y - height / 2
+            x: (cs.dots[index * 3] || -100) - width / 2
+            y: (cs.dots[index * 3 + 1] || -100) - height / 2
             color: link === null ? "transparent"
                  : Theme.blend(Theme.categoryColour(cs.kindCategory(link.kind), true, false),
                                "#FF8000", link.edited ? 0.5 : 0)
@@ -359,11 +399,7 @@ Item {
             readonly property bool alive: born > -1000 && link >= 0
                                           && link < cs.links.length
                                           && (t <= 1 || (onChain && t <= 2))
-            readonly property var at: !alive ? null
-                : (t <= 1 ? cs.curve(cs.geo.src[cs.links[link].src],
-                                     cs.geo.dst[cs.links[link].dst], t)
-                          : cs.curve(cs.geo.dst[cs.chainLinks[chain].dst],
-                                     cs.geo.src[cs.chainLinks[chain].src], t - 1))
+            readonly property var at: alive ? cs.packetAt(link, chain, t) : null
             visible: alive
             readonly property real size: (6 + energy * 6) * (onChain ? 0.6 : 1)
             width: size; height: size; radius: size / 2

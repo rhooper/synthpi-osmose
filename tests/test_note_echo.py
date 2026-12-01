@@ -77,7 +77,7 @@ def test_live_emits_each_strike_and_down_emits_nothing():
     echo.poll(2.0)
     assert seen == []
     echo.live = True
-    echo.set_voices((voice(60), voice(64, channel=2)), 3.0)
+    echo.set_voices((voice(60), voice(64, channel=2, velocity=80, known=True)), 3.0)
     assert [(key, live) for key, _o, _e, live in seen] == [(64, True)]
 
 
@@ -147,3 +147,55 @@ def test_the_shell_makes_the_echo_LIVE_only_for_a_hand_started_saver(
         assert (echo.live, echo.replaying) == (False, False)
     finally:
         surface.close()
+
+
+def test_a_LIVE_strike_waits_for_its_late_velocity_before_it_is_drawn():
+    """Final review, Important 1: the play port draining a poll after the
+    Haken port is the NORMAL case, and a live strike emitted at first sight
+    is sized by onset pressure (near 0) on screen. So it waits — for the
+    join, or for `JOIN_S` — and is emitted once, with the real energy."""
+    echo = NoteEcho()
+    echo.live = True
+    seen = caught(echo)
+    echo.set_voices((voice(60, pressure=0.05),), 1.0)
+    assert seen == [], "emitted before the velocity had a chance to join"
+    echo.set_voices((voice(60, velocity=110, known=True, pressure=0.05),), 1.02)
+    assert [(k, round(e, 3)) for k, _o, e, _l in seen] == [(60, round(110 / 127, 3))]
+    echo.set_voices((voice(60, velocity=110, known=True, pressure=0.2),), 1.04)
+    assert len(seen) == 1, "emitted twice"
+
+
+def test_a_LIVE_strike_whose_velocity_never_joins_is_still_drawn():
+    echo = NoteEcho()
+    echo.live = True
+    seen = caught(echo)
+    echo.poll(50.0)
+    echo.set_voices((voice(60, pressure=0.3),), 1.0)
+    echo.poll(50.0 + NoteEcho.JOIN_S / 2)
+    assert seen == []
+    echo.poll(50.0 + NoteEcho.JOIN_S + 0.05)
+    assert [(k, round(e, 2)) for k, _o, e, _l in seen] == [(60, 0.3)]
+
+
+def test_a_live_strike_with_KNOWN_velocity_is_drawn_at_once():
+    echo = NoteEcho()
+    echo.live = True
+    seen = caught(echo)
+    echo.set_voices((voice(60, velocity=90, known=True),), 1.0)
+    assert len(seen) == 1
+
+
+def test_a_STALLED_replay_restarts_instead_of_bursting_every_missed_pass():
+    """Final review: a multi-second stall (a scan, a GC) must not emit every
+    missed pass of the phrase in one frame."""
+    echo = NoteEcho()
+    for at, key in ((0.0, 60), (0.2, 62)):
+        echo.set_voices((voice(key),), at)
+        echo.set_voices((), at + 0.1)
+    seen = caught(echo)
+    echo.replaying = True
+    echo.poll(100.0)
+    echo.poll(100.3)
+    assert len(seen) == 2
+    echo.poll(160.0)                                 # a minute's stall
+    assert len(seen) <= 2 + 2, f"burst {len(seen) - 2} strikes after a stall"

@@ -29,7 +29,14 @@ Item {
 
     readonly property real horizonY: height * 0.58
     readonly property real floorH: height - horizonY
-    readonly property real vpX: width / 2
+    // The vanishing point DRIFTS (final review): the horizon's glow and the
+    // grid's 25 converging lines otherwise stand still for the whole dwell.
+    readonly property real vpX: width / 2 + Math.sin(drift / width * 4 * Math.PI) * 70
+
+    // The patch, read ONCE here: each is a Python getter that rebuilds and
+    // converts a whole list per read (final review).
+    readonly property var pts: Matrix.points
+    readonly property var ribbon: CurrentPreset.ribbon
 
     // ── Motion: a few animated reals everything else binds to ───────────
     property real drift: 0          // 0..width, the skyline's parallax
@@ -72,7 +79,7 @@ Item {
         var load = []
         for (var c = 0; c < 61; c++)
             load.push(0)
-        var pts = Matrix.points
+        var pts = hz.pts
         for (var i = 0; i < pts.length; i++)
             if (pts[i].col >= 0 && pts[i].col < 61)
                 load[pts[i].col] += 1
@@ -80,7 +87,7 @@ Item {
     }
     readonly property color gridColour: {
         var tally = {}, best = "", most = 0
-        var pts = Matrix.points
+        var pts = hz.pts
         for (var i = 0; i < pts.length; i++) {
             var cat = sectionCategory(pts[i].section)
             if (cat === "")
@@ -178,8 +185,8 @@ Item {
                 model: 61
                 Rectangle {
                     required property int index
-                    readonly property var stripe: index < CurrentPreset.ribbon.length
-                                                  ? CurrentPreset.ribbon[index] : null
+                    readonly property var stripe: index < hz.ribbon.length
+                                                  ? hz.ribbon[index] : null
                     readonly property bool lit: stripe !== null && stripe.lit
                     readonly property real band: sun.height / 61
                     // Slice centre, scrolled down through the disc and wrapped.
@@ -275,7 +282,7 @@ Item {
         y: hz.horizonY - 1
         height: 2
         color: hz.gridColour
-        opacity: 0.9
+        opacity: 0.55 + 0.35 * Math.abs(Math.sin(hz.slide * Math.PI))
     }
     Repeater {                                   // lines coming toward you
         model: 14

@@ -62,6 +62,12 @@ class NoteEcho(QObject):
         self._offsets: list[float] = []
         self._phrase: list = []
         self._next = 0
+        #: LIVE strikes not yet emitted, waiting for their velocity:
+        #: [strike, clock-at-first-sight]. See `set_voices`.
+        self._pending: list = []
+        #: The last `poll` time — the clock a pending strike's wait is
+        #: measured on when no further keyboard event arrives.
+        self._clock: float | None = None
 
     # ── Qt's side ────────────────────────────────────────────────────────
 
@@ -109,13 +115,38 @@ class NoteEcho(QObject):
                           self._energy(voice), at, voice.velocity_known]
                 self._history.append(strike)
                 if self._live:
-                    self.struck.emit(strike[0], strike[1], strike[2], True)
+                    # A LIVE STRIKE WAITS FOR ITS VELOCITY (final review):
+                    # the play port draining a poll after the Haken port is
+                    # the normal case, and one drawn at first sight would be
+                    # sized by onset pressure, near 0.
+                    if strike[4]:
+                        self._emit_live(strike)
+                    else:
+                        self._pending.append([strike, self._clock])
             elif (voice.velocity_known and not strike[4]
                   and at - strike[3] <= self.JOIN_S):
                 strike[2] = self._energy(voice)
                 strike[4] = True
             now[ident] = strike
         self._sounding = now
+        # Emit what has joined, what was released unjoined, and what has
+        # waited past `JOIN_S` on the keyboard's own clock.
+        sounding = {id(s) for s in now.values()}
+        self._flush(lambda strike, _since: strike[4]
+                    or id(strike) not in sounding
+                    or at - strike[3] > self.JOIN_S)
+
+    def _emit_live(self, strike) -> None:
+        self.struck.emit(strike[0], strike[1], strike[2], True)
+
+    def _flush(self, ready) -> None:
+        keep = []
+        for strike, since in self._pending:
+            if ready(strike, since):
+                self._emit_live(strike)
+            else:
+                keep.append([strike, since])
+        self._pending = keep
 
     def history(self) -> list[dict]:
         """The remembered strikes, oldest first."""
@@ -132,7 +163,18 @@ class NoteEcho(QObject):
         self._next = 0
 
     def poll(self, now: float) -> None:
-        """The app tick. Advances the echo; does nothing unless replaying."""
+        """The app tick. Releases a live strike that waited out `JOIN_S`, and
+        advances the echo; nothing at all while the saver is down."""
+        self._clock = now
+        if self._pending:
+            if not self._live:
+                self._pending = []
+            else:
+                self._flush(lambda _strike, since: since is not None
+                            and now - since > self.JOIN_S)
+                for entry in self._pending:
+                    if entry[1] is None:
+                        entry[1] = now
         if not self._replaying or not self._history:
             return
         if self._cycle_start is None:
@@ -147,4 +189,7 @@ class NoteEcho(QObject):
             end = self._offsets[-1] + self.REST_S
             if self._next < len(self._phrase) or elapsed < end:
                 return
-            self._begin_cycle(self._cycle_start + end)
+            # A STALL (a scan, a GC) restarts the echo rather than catching
+            # up: every missed pass in one frame would be a burst of light.
+            due = self._cycle_start + end
+            self._begin_cycle(now if now - due > self.GAP_CAP_S else due)

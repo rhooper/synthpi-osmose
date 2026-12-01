@@ -30,8 +30,15 @@ Item {
 
     property bool active: false
 
-    readonly property real cx: width / 2
-    readonly property real cy: height / 2
+    // The core DRIFTS (final review): a centred heart and rings otherwise
+    // stand still for the whole dwell.
+    readonly property real cx: width / 2 + Math.sin(turn * Math.PI / 90) * 50
+    readonly property real cy: height / 2 + Math.cos(turn * Math.PI / 45) * 10
+
+    // The patch, read ONCE here (final review): each is a Python getter that
+    // rebuilds and converts a whole list per read.
+    readonly property var pts: Matrix.points
+    readonly property var ribbon: CurrentPreset.ribbon
     readonly property real rimR: 192
     readonly property real tickR: 168
     readonly property real gaugeR: 134
@@ -159,8 +166,8 @@ Item {
             Item {
                 id: tickArm
                 required property int index
-                readonly property var stripe: index < CurrentPreset.ribbon.length
-                                              ? CurrentPreset.ribbon[index] : null
+                readonly property var stripe: index < rx.ribbon.length
+                                              ? rx.ribbon[index] : null
                 readonly property bool lit: stripe !== null && stripe.lit
                 rotation: index * 360 / 61
                 // Brightened by the radar arm as it passes (both in the
@@ -333,7 +340,7 @@ Item {
             id: bar
             objectName: "reactorBar"
             required property int index
-            readonly property var points: Matrix.points
+            readonly property var points: rx.pts
             readonly property bool onRight: index >= rx.rowsPerWing
             readonly property int slot: index % rx.rowsPerWing
             readonly property var point: points.length > 0
