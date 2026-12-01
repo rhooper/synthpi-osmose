@@ -227,8 +227,8 @@ def test_the_arp_page_keeps_its_lane_and_gains_the_light(surface):
 
 
 def test_the_two_drawings_bind_the_model_s_one_axis(surface):
-    """The lane and the underlay deliberately share one pitch axis — MIDI
-    0..127, every note the wire can name, homed on `Voices` — so a note glows
+    """The lane and the underlay deliberately share one pitch axis — C0..C8,
+    the keybed plus two octaves each side, homed on `Voices` — so a note glows
     under the page exactly
     where its bar stands on the lane. Read off the LIVE items, not the QML
     text: a local `pitchLo: 36` in either file would agree today and drift

@@ -10,9 +10,9 @@
 // x is `pitch` — the CONTINUOUS pitch, note plus bend, because on an Osmose
 // the pitch under a finger moves and a picture drawn on note numbers alone
 // shows a keyboard played by somebody who never does (core/keyboard.py says
-// this on `Voice.pitch`). The axis is all of MIDI, 0..127 (C-1..G9), the
-// owner's call: the Haken port reports the note AFTER a preset's own
-// transposition, so no narrower fixed axis holds every preset, and the axis
+// this on `Voice.pitch`). The axis is C0..C8 — the keybed's measured C2..C6
+// plus two octave-shifts each side, the owner's request, so every note the
+// keybed can play under any octave shift has somewhere to stand and the axis
 // never has to move; `models/voices.py` records the history.
 // FIXED for the badge's reason: a fixed silhouette makes two moments
 // comparable. The bounds live on `Voices` (one home, the underlay binds the
@@ -54,7 +54,7 @@ import Osmose
 Rectangle {
     id: root
 
-    // MIDI 0 .. 127, C-1..G9: every note the wire can name. BOUND, never
+    // C0 (12) .. C8 (108): the keybed plus two octaves each side. BOUND, never
     // declared — the underlay shares this axis and two local copies is how
     // they would drift.
     readonly property real pitchLo: Voices.pitchLo
@@ -118,10 +118,10 @@ Rectangle {
         color: Theme.fade(Theme.ink, 0.16)
     }
 
-    // A tick and a label at every C, C-1..C9. Eleven of them — ~52px apart
-    // on the lane's usual width, still a ruler rather than a grid. The first
-    // sits ON the axis floor and the last (C9, seven semitones short of the
-    // G9 ceiling) near it, so both labels align INWARD from their ticks: a centred end label overhangs the plot inset, which
+    // A tick and a label at every C. Nine of them — still sparse enough to
+    // be a ruler rather than a grid at ~68px apart on the lane's usual width.
+    // The first and last sit ON the axis ends, so their labels align INWARD
+    // from their ticks: a centred end label overhangs the plot inset, which
     // is how C8 rendered half off the lane's edge on the original 88-key axis.
     //
     // Every number comes off `Voices` and `Theme.noteName`, never a literal
@@ -192,16 +192,16 @@ Rectangle {
             readonly property real level: model.velocityKnown ? model.velocity
                                                               : model.pressure
 
-            // 2, against ~4.3px per semitone at the lane's usual width —
-            // what the MIDI 0..127 axis pays for covering every preset. The
+            // 3, against ~5.7px per semitone at the lane's usual width —
+            // what the C0..C8 axis pays for its four extra octaves. The
             // history is spacing-driven each time: 7px at the 88-key axis's
             // ~5.5px a semitone was too wide, 5px on the keybed's ~11px was
-            // comfortable, 4px on C1..C7's ~7.6px, 3px on C0..C8's ~5.7px,
-            // and at ~4.3px 3px would leave 1.3px between chromatic
-            // neighbours — a cluster of adjacent notes is what MPE hands
-            // actually produce — where 2px leaves 2.3px, still two bars.
-            width: 2
-            radius: 1
+            // comfortable, 4px on C1..C7's ~7.6px, and at ~5.7px 4px would
+            // leave 1.7px between chromatic neighbours — a cluster of
+            // adjacent notes is what MPE hands actually produce — where 3px
+            // leaves 2.7px, which still reads as two bars.
+            width: 3
+            radius: 2
             x: root.pitchX(model.pitch) - width / 2
             height: stub + level * (root.room - stub)
             y: root.floorLine - height

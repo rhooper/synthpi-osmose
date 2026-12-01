@@ -152,7 +152,7 @@ def test_REAL_expression_moving_is_an_update_and_never_a_reset():
 def test_REAL_the_sample_moment_is_a_usable_fixture():
     """`sample_voices()` is what every surface and every screenshot seeds, so
     its shape is load-bearing: several voices, real pressure on at least one,
-    and pitches inside the lane's MIDI 0..127 axis."""
+    and pitches inside the lane's C0..C8 axis."""
     picture = sample_voices()
     assert len(picture) >= 4
     assert any(v.pressure > 0.1 for v in picture)
@@ -169,8 +169,8 @@ def test_REAL_the_sample_moment_is_a_usable_fixture():
 def test_REAL_the_keybed_sits_INSIDE_the_axis_and_the_captures_place_it():
     """This was `test_REAL_the_axis_is_the_keybed_and_the_captures_prove_it`,
     asserting equality — and the AXIS WIDENED PAST THE EVIDENCE on
-    2026-08-03, by the owner's call (C1..C7, then C0..C8 on 2026-11-30,
-    then all of MIDI on 2026-12-01) where the measured keybed is C2..C6. Re-provoked rather than loosened: the
+    2026-08-03, by the owner's call (C1..C7, then C0..C8 on 2026-11-30)
+    where the measured keybed is C2..C6. Re-provoked rather than loosened: the
     MEASUREMENT is still asserted exactly — the mpe-haken performance
     touches 36.0 and 84.0, both extremes of the 49 keys, and the continuous
     pitch never leaves them in any capture — and the axis must contain it
@@ -188,17 +188,17 @@ def test_REAL_the_keybed_sits_INSIDE_the_axis_and_the_captures_place_it():
     assert hi < Voices.PITCH_HI, "the axis no longer clears the keybed's ceiling"
 
 
-def test_a_pitch_bent_beyond_the_axis_wears_the_end_band():
-    """The axis is all of MIDI, so no NOTE is outside it — but a bend still
-    carries a pitch past either end, and the `octave` role must clamp to the
-    end bands rather than index off the hue table. (The x clamp is the
-    drawings' own `pitchX` and is asserted at the surface; this is the
-    model's half.)"""
+def test_a_note_from_beyond_the_axis_wears_the_end_band():
+    """MIDI runs 0..127 and the axis is 12..108, so out-of-range notes are
+    still reachable — from MIDI injection, not from the keybed — and the
+    `octave` role must clamp to the end bands rather than index off the hue
+    table. (The x clamp is the drawings' own `pitchX` and is asserted at the
+    surface; this is the model's half.)"""
     model = Voices()
     model.set_voices((
-        Voice(channel=1, note=0, velocity=127, bend=-1.0, pressure=0.0,
+        Voice(channel=1, note=6, velocity=127, bend=0.0, pressure=0.0,
               slide=0.0, started_at=0.0),
-        Voice(channel=2, note=127, velocity=127, bend=1.0, pressure=0.0,
+        Voice(channel=2, note=120, velocity=127, bend=0.0, pressure=0.0,
               slide=0.0, started_at=0.0),
     ))
     low, high = read(model)
@@ -435,18 +435,16 @@ def test_the_flare_CANNOT_push_the_underlay_past_its_measured_ceiling():
         assert 0.0 <= flare_of(model) <= 1.0
 
 
-# ── The axis is FIXED, all of MIDI ───────────────────────────────────────
+# ── The axis is FIXED, C0..C8 ────────────────────────────────────────────
 #
-# The owner, 2026-11-30: "all 8 octaves fit without shifting left/right";
-# widened to 0..127 on 2026-12-01 after a transposing preset ('distortion
-# guitar', an octave down) put its bottom octave below C0. It replaces the
-# whole-octave slide of 2026-09-18 (git history has its tests).
+# The owner, 2026-11-30: "all 8 octaves fit without shifting left/right". It
+# replaces the whole-octave slide of 2026-09-18 (git history has its tests).
 
 
-def test_the_axis_is_all_of_MIDI_and_constant():
+def test_the_axis_is_C0_to_C8_and_constant():
     model = Voices()
-    assert (model.pitchLo, model.pitchHi) == (0.0, 127.0)
-    assert model.octaves == 11, "C-1..B8 whole, plus C9..G9"
+    assert (model.pitchLo, model.pitchHi) == (12.0, 108.0)
+    assert model.octaves == 9, "eight octaves plus the top C"
 
 
 @pytest.mark.parametrize("note", [0, 11, 12, 60, 108, 109, 127])
