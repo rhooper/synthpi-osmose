@@ -806,7 +806,8 @@ WELL_KNOWN: dict[str, str] = {
                     "rather than a single sentence since 2026-08-09, so a "
                     "second silent piece joins the first rather than "
                     "displacing it (two were live until the 3D pieces went, "
-                    "2026-09-25; the spectrogram's no-ring fact remains). "
+                    "2026-09-25; the spectrogram's no-ring fact went with it, "
+                    "2026-12-01). "
                     "Empty (and invisible) when nothing is silent.",
 }
 
@@ -885,16 +886,6 @@ REPEATED: dict[str, str] = {
                  "piece 3. Named so a test can read `stars` and check the sky "
                  "itself: Polaris at the observer's latitude, and the figures "
                  "shape-true.",
-    "saverSpectrogram": "the eighth screensaver piece's root — the MIDI "
-                        "ring's raw bytes as a horizontally scrolling band "
-                        "of small squares, coloured by STATUS vs DATA "
-                        "(`midiColour()`/`dataColour()`/`statusColour()`), "
-                        "not the original Adafruit rainbow wheel. In THIS "
-                        "table because it exists only while the "
-                        "screensaver's Loader holds piece 7. Named so a "
-                        "test can call `midiColour(byte)`/`recycle()` "
-                        "directly, and read `columnData`, without waiting "
-                        "on the piece's own 130ms Timer.",
     "voiceBar": "one sounding note in the voice lane — one per voice, up to "
                 "the member-channel count, and ZERO anywhere but the arp "
                 "page: the Repeater's model is gated on effective visibility "
@@ -1371,12 +1362,6 @@ UNREACHABLE: dict[str, str] = {
                 "construction and not merely absent from a resting surface.",
     "starField": "the screensaver's Loader holding piece 3, where no resting "
                  "fixture ever is",
-    # tests/test_screensaver.py drives the Loader to piece 7 and calls
-    # `wheel()`/`recycle()` directly, and reads `columnData` off it — the
-    # coverage the at-least-once walk cannot give a piece no resting
-    # fixture ever loads.
-    "saverSpectrogram": "the screensaver's Loader holding piece 7, where no "
-                        "resting fixture ever is",
     # No colon here either, for the same reason as above — this exemption is
     # about a page, not a widget. The lane's Repeater takes `null` for a model
     # anywhere but the arp page, deliberately (see VoiceLane.qml), so on the

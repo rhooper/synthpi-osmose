@@ -962,8 +962,8 @@ Item {
     // ── The takeover's own editor bodies — one Component per field kind.
     // Every binding inside guards on `view.editingEntry` being non-null:
     // clearing `editingKey` re-evaluates them against null in the frame
-    // before the Loader tears the item down (the spectrogram's own
-    // teardown lesson, one step milder), and a dereference there is a
+    // before the Loader tears the item down (the removed spectrogram
+    // saver's teardown lesson, one step milder), and a dereference there is a
     // TypeError four times a frame in a live log.
     Component {
         id: choiceEditor

@@ -81,7 +81,6 @@ from .models import (
     NoteEcho,
     Params,
     Remote,
-    Spectrogram,
     Stale,
     Stash,
     Transport,
@@ -123,7 +122,6 @@ class Singletons:
     voices: Voices
     log: Log
     wire: Wire
-    spectrogram: Spectrogram
     note_echo: NoteEcho
     stash: Stash
     remote: Remote
@@ -138,7 +136,7 @@ class Singletons:
                 "Stale": self.stale, "CurrentPreset": self.current,
                 "Library": self.library, "Matrix": self.matrix,
                 "Voices": self.voices, "Log": self.log,
-                "Wire": self.wire, "Spectrogram": self.spectrogram,
+                "Wire": self.wire,
                 "NoteEcho": self.note_echo,
                 "Stash": self.stash,
                 "Remote": self.remote, "Looper": self.looper,
@@ -173,7 +171,6 @@ def build(param_map: ParamMap, *, face_label: str, face_value: str,
         voices=Voices(parent=parent),
         log=Log(parent=parent),
         wire=Wire(parent=parent),
-        spectrogram=Spectrogram(parent=parent),
         note_echo=NoteEcho(parent=parent),
         stash=Stash(parent=parent),
         remote=Remote(parent=parent),
@@ -198,7 +195,7 @@ REGISTERED = (("Ui", Ui), ("ViewState", ViewState), ("Params", Params),
               ("Device", Device), ("Transport", Transport), ("Stale", Stale),
               ("CurrentPreset", CurrentPreset), ("Library", Library),
               ("Matrix", Matrix), ("Voices", Voices), ("Log", Log),
-              ("Wire", Wire), ("Spectrogram", Spectrogram),
+              ("Wire", Wire),
               ("NoteEcho", NoteEcho),
               ("Stash", Stash), ("Remote", Remote),
               ("Looper", Looper), ("Wifi", Wifi),

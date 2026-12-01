@@ -162,7 +162,7 @@ def test_points_is_the_whole_patch_and_not_the_window():
     # since 2026-08-09.
     for p in got:
         assert set(p) == {"row", "col", "value", "muted", "kind", "section",
-                          "brief", "edited"}
+                          "brief", "edited", "magnitude", "touched"}
 
 
 def test_points_carry_the_pending_overlay():
@@ -342,9 +342,8 @@ def test_the_names_still_say_what_the_pieces_are(surface):
     saver = surface.find("screensaver")
     # A QML `var` list crosses as a QJSValue, which is not iterable.
     assert saver.property("names").toVariant() == [
-        "lissajous", "partials", "chladni", "aurora", "arpeggio",
-        "spectrogram"]
-    assert saver.property("count") == 6
+        "lissajous", "partials", "chladni", "aurora", "arpeggio"]
+    assert saver.property("count") == 5
 
 
 # ── --saver-order and --saver-now ─────────────────────────────────────────────
@@ -352,8 +351,8 @@ def test_the_names_still_say_what_the_pieces_are(surface):
 def test_the_python_and_qml_piece_lists_are_THE_SAME_LIST():
     """`SAVER_PIECES` is a second copy, and this is what makes that safe.
 
-    The QML must keep its own `names` — `silent()` asks whether a piece is the
-    spectrogram BY NAME, and the `Loader` switches on the INDEX, so the QML is the
+    The QML must keep its own `names` — `silent()` asks about a piece BY
+    NAME, and the `Loader` switches on the INDEX, so the QML is the
     authority on which index is which piece and cannot delegate it. Python
     needs the list too, so `--saver-order chladni` can fail at STARTUP rather
     than silently drop a piece from the cycle an hour later.
@@ -364,7 +363,7 @@ def test_the_python_and_qml_piece_lists_are_THE_SAME_LIST():
     """
     from osmose.qt.idle import SAVER_PIECES
     assert SAVER_PIECES == ("lissajous", "partials", "chladni",
-                            "aurora", "arpeggio", "spectrogram")
+                            "aurora", "arpeggio")
 
 
 def test_the_qml_agrees_with_SAVER_PIECES(surface):
@@ -514,7 +513,7 @@ def test_the_ORDER_REACHES_THE_QML_THROUGH_THE_MODEL(surface):
     read.
     """
     saver = surface.find("screensaver")
-    assert tuple(_as_list(saver.property("cycle"))) == (0, 1, 2, 3, 4, 5), \
+    assert tuple(_as_list(saver.property("cycle"))) == tuple(range(saver.property("count"))), \
         "the surface did not open on the default cycle"
 
     surface.models.device.set_saver_order([5, 3])
@@ -526,26 +525,14 @@ def test_the_ORDER_REACHES_THE_QML_THROUGH_THE_MODEL(surface):
     # unset must not leave the panel cycling nothing.
     surface.models.device.set_saver_order([])
     surface.settle(0.02)
-    assert tuple(_as_list(saver.property("cycle"))) == (0, 1, 2, 3, 4, 5)
+    assert tuple(_as_list(saver.property("cycle"))) == tuple(range(saver.property("count")))
     surface.assert_quiet()
-
-
-def test_an_all_silent_order_GIVES_UP_after_one_lap(surface):
-    """The old `advance` skipped ONE silent piece, which was enough while only
-    one piece could be silent and the cycle was every piece. An order of
-    `spectrogram` alone with no ring is EVERY entry silent — and a loop that
-    kept looking would hang the UI thread rather than draw nothing.
-    """
-    surface.models.spectrogram.attach(None)      # spectrogram is now silent
-    saver = surface.find("screensaver")
-    saver.setProperty("order", [5])
-    assert _call(saver, "advance", 5) == 5       # returns, rather than hanging
 
 
 def test_an_empty_order_MEANS_ALL_OF_THEM_not_none(surface):
     saver = surface.find("screensaver")
     saver.setProperty("order", [])
-    assert tuple(_as_list(saver.property("cycle"))) == (0, 1, 2, 3, 4, 5)
+    assert tuple(_as_list(saver.property("cycle"))) == tuple(range(saver.property("count")))
 
 
 # ── The random draw and its memory (2026-08-03) ──────────────────────────────
@@ -631,8 +618,9 @@ def test_the_draw_can_NEVER_land_on_the_last_three_shown(surface):
         saver.setProperty("index", i)
 
     pool = _as_list(_call0(saver, "candidates"))
-    assert pool == [0, 3, 5], \
-        "the pool is not the six pieces minus the last three shown"
+    assert pool == [i for i in range(saver.property("count"))
+                    if i not in (1, 4, 2)], \
+        "the pool is not every piece minus the last three shown"
 
     # Pinned to the middle of each of the pool's own thirds, so every
     # position is exercised.
@@ -649,8 +637,8 @@ def test_the_memory_ADAPTS_to_a_small_pool_rather_than_emptying_it(surface):
 
     Pinned at the FUNCTION, because the state is unreachable from the panel
     today: the random draw only ever runs over the default pool of six, which
-    only `silent()` can shrink, and only the spectrogram can be silent. The
-    rule exists for the day a second piece can be — a hang must not be what
+    only `silent()` can shrink, and no piece is silent since the spectrogram
+    went (2026-12-01). The rule exists for the day a second piece can be — a hang must not be what
     discovers it — and `candidates()` computes from whatever cycle it is
     given, so an explicit two-piece order is how the small pool is reached."""
     surface.models.matrix.set_cells(sample_cells())
@@ -662,17 +650,6 @@ def test_the_memory_ADAPTS_to_a_small_pool_rather_than_emptying_it(surface):
     # excludes both. Adapted to min(3, 2 - 1) = 1, only the newest is out.
     assert _as_list(_call0(saver, "candidates")) == [3]
     saver.setProperty("order", [])
-
-
-def test_an_all_silent_pool_is_EMPTY_and_the_draw_stays_put(surface):
-    """The empty answer means exactly "everything is silent" — the adaptive
-    memory can never empty the pool on its own, so this is the one state in
-    which `advance` has nothing to offer and stays where it is, the same
-    give-up the sequential lap has always had."""
-    surface.models.spectrogram.attach(None)
-    saver = surface.find("screensaver")
-    saver.setProperty("order", [5, 5])
-    assert _as_list(_call0(saver, "candidates")) == []
 
 
 def test_the_WAKE_honours_the_memory_too(surface):
@@ -748,21 +725,6 @@ def test_a_manual_pick_opens_on_that_piece_and_is_CONSUMED(surface):
     assert saver.property("nextPiece") == -1
     pool = _as_list(_call0(saver, "candidates"))
     assert 2 not in pool, "the shown pick is not in the draw's memory"
-
-
-def test_a_manual_pick_of_a_SILENT_piece_falls_through_to_advance(surface):
-    """Defensive: the menu disables a silent piece's button, but a guard that
-    lives in the caller is a guard the next caller has not got — a stale
-    `nextPiece` of 5 with no ring must not buy a whole dwell of
-    nothing, which on a saver is indistinguishable from a hang."""
-    surface.models.spectrogram.attach(None)
-    saver = surface.find("screensaver")
-    saver.setProperty("nextPiece", 5)
-    surface.models.device.set_idle_state("saver")
-    assert saver.property("index") != 5, \
-        "a silent pick was honoured and the panel is drawing nothing"
-    assert saver.property("nextPiece") == -1
-    surface.models.device.set_idle_state("awake")
 
 
 # ── The aurora (piece 3), 2026-08-04 ─────────────────────────────────────────
@@ -1358,310 +1320,3 @@ def test_the_zoom_runs_over_the_DWELL_and_the_freeze_can_reach_it(surface):
     assert animations, "the Scale carries no animation"
     for animation in animations:
         assert animation.property("duration") == saver.property("dwell") * 1000
-
-
-# ── The spectrogram (piece 5; piece 7 until 2026-09-25), 2026-08-09 ────────────────────────────────────
-#
-# "create a screensaver that is a horizontally moving band of colored 3x3
-# squares based how a spectrogram scrolls, but based on the midi ring buffer
-# as the raw data. use the standard adafruit-style rainbow() to map bytes to
-# colors." Design: docs/superpowers/specs/
-# 2026-08-09-spectrogram-screensaver-design.md.
-
-def _spectrogram(surface):
-    """Put the spectrogram up and hand back (saver, the piece's root Item).
-
-    `order` pinned to the one piece for `_aurora`'s own reason: the wake path
-    draws at random, and every test below needs the draw to land somewhere
-    known.
-    """
-    surface.models.device.set_idle_state("saver")
-    saver = surface.find("screensaver")
-    saver.setProperty("order", [7])
-    saver.setProperty("index", 7)
-    run_for(0.25)
-    stage = next(c for c in saver.childItems()
-                 if "Loader" in c.metaObject().className())
-    piece = stage.property("item")
-    assert piece is not None, "the spectrogram piece did not load"
-    return saver, piece
-
-
-def _rgb(colour):
-    """A QColor's channels as 0..255 ints, from whatever `_call` handed back."""
-    colour = colour.toVariant() if hasattr(colour, "toVariant") else colour
-    return colour.red(), colour.green(), colour.blue()
-
-
-def test_a_ZERO_data_byte_is_PURE_BLACK(surface):
-    """By request: "maybe have the 0's be black." Falls out of the ramp by
-    construction (0/127 lightness) rather than a special-cased branch —
-    `dataColour(0)` and `midiColour(0)` must agree, and both must be exact
-    black, not merely dark."""
-    _, piece = _spectrogram(surface)
-    assert _rgb(_call(piece, "dataColour", 0)) == (0, 0, 0)
-    assert _rgb(_call(piece, "midiColour", 0)) == (0, 0, 0)
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_DATA_bytes_are_a_GRAYSCALE_ramp_LINEAR_in_value(surface):
-    """A data byte (bit 7 clear) is a MAGNITUDE, drawn with no hue at all —
-    R, G and B must always agree — brightness proportional to the byte's
-    own value, replacing the old Adafruit rainbow wheel that gave a
-    numerically meaningless hue to what is actually a plain number."""
-    _, piece = _spectrogram(surface)
-    for value in (0, 1, 32, 64, 96, 127):
-        r, g, b = _rgb(_call(piece, "dataColour", value))
-        assert r == g == b, f"dataColour({value}) must be a true grey: {(r, g, b)}"
-    dark = _rgb(_call(piece, "dataColour", 1))[0]
-    mid = _rgb(_call(piece, "dataColour", 64))[0]
-    bright = _rgb(_call(piece, "dataColour", 127))[0]
-    assert dark < mid < bright, (
-        "brightness must increase MONOTONICALLY with value — that is the "
-        "whole point of a sequential ramp over a hue wheel")
-    assert bright >= 250, "127 (the 7-bit maximum) must read as (near-)full brightness"
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_STATUS_bytes_are_HUED_CATEGORICALLY_by_message_type(surface):
-    """A status byte (bit 7 set) is an IDENTITY (which of eight message
-    types the upper nibble names), drawn as one of eight FIXED hues — never
-    a function of the byte's numeric position the way the old rainbow
-    wheel drew it. Two status bytes of the SAME type (same upper nibble,
-    different channel/lower nibble) must draw the SAME colour; two of
-    DIFFERENT types must draw DIFFERENT colours."""
-    _, piece = _spectrogram(surface)
-    note_off_ch0 = _rgb(_call(piece, "statusColour", 0x80))
-    note_off_ch15 = _rgb(_call(piece, "statusColour", 0x8F))
-    assert note_off_ch0 == note_off_ch15, (
-        "the CHANNEL (lower nibble) must not change a status byte's colour "
-        "— only the message TYPE (upper nibble) may")
-    note_on = _rgb(_call(piece, "statusColour", 0x90))
-    cc = _rgb(_call(piece, "statusColour", 0xB0))
-    system = _rgb(_call(piece, "statusColour", 0xF8))   # a clock tick
-    assert len({note_off_ch0, note_on, cc, system}) == 4, (
-        "four distinct message types must draw four distinct colours")
-    # None of the eight is grayscale — a status byte must never be
-    # confusable with a data byte's own achromatic ramp.
-    for byte in (0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0):
-        r, g, b = _rgb(_call(piece, "statusColour", byte))
-        assert not (r == g == b), f"statusColour(0x{byte:02X}) must carry a hue"
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_midiColour_ROUTES_ON_BIT_7_exactly_at_the_boundary(surface):
-    """127 (the top of the 7-bit data range) and 128 (the bottom of the
-    status range) must draw through DIFFERENT functions — the single-bit
-    boundary MIDI itself draws between a data byte and a status byte."""
-    _, piece = _spectrogram(surface)
-    assert _rgb(_call(piece, "midiColour", 127)) == _rgb(_call(piece, "dataColour", 127))
-    assert _rgb(_call(piece, "midiColour", 128)) == _rgb(_call(piece, "statusColour", 128))
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_the_band_fills_the_full_1280x400_panel(surface):
-    """2026-08-09, by request: "make the midi-matrix be the full width and
-    height of the screen - if that means bigger cells do it." `columns`
-    (64) is unchanged from the original 640x80 band; `rows` is now 9
-    (`messageRows` x `columnMessages`, the message-aligned layout — see
-    the tests below) rather than the original flat-byte-stream 8. Either
-    way the item count `(columns + 1) * rows` stays comfortably under
-    chladni's proven-safe 690 (585, up from 520) — only the per-cell PITCH
-    grew, in both dimensions independently, to cover the whole panel
-    exactly rather than a corner of it."""
-    _, piece = _spectrogram(surface)
-    assert piece.property("bandWidth") == 1280
-    assert piece.property("bandHeight") == 400
-    assert piece.property("rows") == 9
-    assert piece.property("messageRows") == 3
-    assert piece.property("columnMessages") == 3
-    assert piece.property("columns") == 64
-    assert (piece.property("columns") + 1) * piece.property("rows") <= 690, (
-        "the item count must stay under chladni's own proven-safe ceiling")
-    assert piece.property("squareWidth") > 8, (
-        "the cell must have grown to fill the width, not stayed at 8px")
-    assert piece.property("squareHeight") > 8, (
-        "the cell must have grown to fill the height, not stayed at 8px")
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_a_quiet_slice_draws_the_MUTED_TONE_not_an_invented_colour(surface):
-    """`-1` is not a byte the wire can produce — conflating it with a real
-    zero DATA byte (now legitimately pure black) would make "no message
-    here yet" indistinguishable from "a message arrived and its value was
-    0". The muted tone must differ from black, and from a real near-zero
-    value too (a genuine 1 or 2 is a very dark GREY, not the muted BLUE-
-    grey `quietSquare` is)."""
-    _, piece = _spectrogram(surface)
-    quiet = _rgb(piece.property("quietSquare"))
-    zero = _rgb(_call(piece, "midiColour", 0))
-    near_zero = _rgb(_call(piece, "midiColour", 2))
-    assert zero == (0, 0, 0), "a real zero DATA byte must be exact black"
-    assert quiet != zero, "the -1 sentinel must not draw the same colour a real 0 does"
-    assert quiet != near_zero, (
-        "the -1 sentinel must not be confusable with a genuinely small real value")
-    assert _rgb(_call(piece, "colourFor", -1)) == quiet
-    assert _rgb(_call(piece, "colourFor", 0)) == zero
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_recycle_PULLS_FROM_THE_LIVE_RING_and_columnData_reflects_it(surface):
-    """End to end: a real message on the ring reaches `columnData` through
-    `Spectrogram.takeMessages()`, in order, undecoded — status byte
-    included — filling its own 3-row message-slot; the column's other two
-    message-slots, with no message behind them, come back fully padded.
-    """
-    _, piece = _spectrogram(surface)
-    ring = surface.shell.engine.ring
-    assert ring is not None, "the fixture built no ring — see tests/surface.py"
-
-    # DRAINED FIRST. The piece has already been on screen for `run_for(0.25)`
-    # — long enough for its own 130ms Timer to have recycled once or twice
-    # off the fixture's OWN seeded history — so whatever the model is still
-    # holding has to be cleared before a controlled message can be asserted
-    # as THE newest column. `takeMessages` is a public Slot; called directly
-    # from Python it is an ordinary method.
-    surface.models.spectrogram.takeMessages(1_000_000)
-
-    # ONE clean 3-byte CC message — a whole message-slot with nothing left
-    # over, and the ONLY message on the ring, so the column's other two
-    # message-slots must come back fully padded.
-    ring.port("Osmose Haken").outbound(bytes([0xB0 | 15, 109, 21]))
-    surface.models.spectrogram.poll(1.0)
-
-    _call0(piece, "recycle")
-    columns = _as_list(piece.property("columnData"))
-    newest = _as_list(columns[-1])
-    rows = piece.property("rows")
-    message_rows = piece.property("messageRows")
-    assert len(newest) == rows
-    assert newest[:3] == [0xB0 | 15, 109, 21], (
-        "the first message-slot must hold the bytes just fed to the ring, "
-        "in order, status byte included")
-    assert newest[message_rows:] == [-1] * (rows - message_rows), (
-        "the OTHER message-slots, with no message behind them, must be "
-        "fully padded with -1, never invented or repeated data")
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_a_SHORT_message_is_PADDED_to_fill_its_own_message_slot(surface):
-    """By request: "pad 2 and 1 char messages." A Program Change (2 bytes)
-    and a bare clock tick (1 byte) each get their own 3-row message-slot,
-    the shortfall filled with -1 — never left shorter, and never bleeding
-    into the NEXT message's own slot."""
-    _, piece = _spectrogram(surface)
-    ring = surface.shell.engine.ring
-    surface.models.spectrogram.takeMessages(1_000_000)
-
-    haken = ring.port("Osmose Haken")
-    haken.outbound(bytes([0xC0 | 3, 12]))     # Program Change: 2 bytes
-    haken.outbound(bytes([0xF8]))             # a bare clock tick: 1 byte
-    surface.models.spectrogram.poll(1.0)
-
-    _call0(piece, "recycle")
-    newest = _as_list(_as_list(piece.property("columnData"))[-1])
-    message_rows = piece.property("messageRows")
-    assert newest[0:message_rows] == [0xC0 | 3, 12, -1], (
-        "a 2-byte message must keep both its own real bytes and pad ONE -1")
-    assert newest[message_rows:2 * message_rows] == [0xF8, -1, -1], (
-        "a 1-byte message must keep its own real byte and pad TWO -1s")
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_a_LONG_message_is_TRUNCATED_to_its_own_message_slot(surface):
-    """A framed sysex is the only message on this wire longer than 3 bytes
-    — `Spectrogram.takeMessages()` hands it back FULL LENGTH (see the model
-    test of the same shape), and this PIECE crops it to its own slot rather
-    than growing the grid or spilling into the next one."""
-    _, piece = _spectrogram(surface)
-    ring = surface.shell.engine.ring
-    surface.models.spectrogram.takeMessages(1_000_000)
-
-    ring.port("Osmose Haken").inbound(bytes([0xF0, 0x00, 0x00, 0x37, 0xF7]))
-    surface.models.spectrogram.poll(1.0)
-
-    _call0(piece, "recycle")
-    newest = _as_list(_as_list(piece.property("columnData"))[-1])
-    message_rows = piece.property("messageRows")
-    assert newest[0:message_rows] == [0xF0, 0x00, 0x00], (
-        "a message longer than one slot must be cropped to its first "
-        "messageRows bytes, never overflow into the next slot")
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_a_TEARDOWN_MID_FLIGHT_never_evaluates_a_script_on_a_dead_item(surface):
-    """Regression test for the bug the design doc's §4 records by name:
-    a `SequentialAnimation` whose middle step was a `ScriptAction` calling
-    back into this item's own `recycle()` evaluated that script against a
-    half-destroyed context whenever the screensaver's `Loader` swapped
-    pieces mid-flight — invisible running this piece alone, reproducible
-    only by tearing it down WHILE its own conveyor is mid-cycle.
-
-    So this drives exactly that: load the piece, wait less than one
-    `columnIntervalMs` (so the belt is mid-slide), then swap to a DIFFERENT
-    piece — the Loader destroys this one immediately — and require no QML
-    warning to follow.
-    """
-    saver, piece = _spectrogram(surface)
-    interval_s = piece.property("columnIntervalMs") / 1000.0
-    run_for(interval_s * 0.4)               # mid-slide, well before a recycle
-    saver.setProperty("index", 0)           # tears the spectrogram item down
-    run_for(interval_s * 1.5)               # past where the old recycle would fire
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_watching_FOLLOWS_THE_PIECES_OWN_LIFETIME(surface):
-    """No pane, no `visible` — the piece's own existence is the gate. The
-    screensaver's `Loader` destroys the previous item and creates this one
-    on every fade and every sleep/wake, so `Component.onCompleted`/
-    `onDestruction` already mean exactly "on screen right now".
-    """
-    assert surface.models.spectrogram.watching is False, \
-        "nothing has loaded the piece yet"
-    _spectrogram(surface)
-    assert surface.models.spectrogram.watching is True
-
-    saver = surface.find("screensaver")
-    saver.setProperty("index", 0)           # tears the spectrogram item down
-    run_for(0.05)
-    assert surface.models.spectrogram.watching is False
-    surface.assert_quiet()
-    surface.models.device.set_idle_state("awake")
-
-
-def test_the_piece_is_SILENT_when_the_ring_is_UNAVAILABLE_not_merely_quiet(surface):
-    """The permanent nothing (`--ring-mb 0`) silences it, exactly as an
-    empty patch silenced the 3D pieces until 2026-09-25; a merely QUIET wire —
-    the ordinary case here, since the fixture's ring is real — does not.
-    """
-    saver = surface.find("screensaver")
-    index = _as_list(saver.property("names")).index("spectrogram")
-    assert _call(saver, "silent", index) is False, (
-        "the fixture's ring is real and available — the piece must not be "
-        "silenced by a merely quiet one")
-
-    surface.models.spectrogram.attach(None)   # simulates --ring-mb 0
-    assert _call(saver, "silent", index) is True
-    surface.assert_quiet()
-
-
-def test_the_pool_drops_the_spectrogram_when_the_ring_goes_off(surface):
-    """The same fact, read through `candidates()` — what the random draw
-    may actually land on."""
-    saver = surface.find("screensaver")
-    index = _as_list(saver.property("names")).index("spectrogram")
-    saver.setProperty("order", [])
-    assert index in _as_list(_call0(saver, "candidates"))
-
-    surface.models.spectrogram.attach(None)
-    assert index not in _as_list(_call0(saver, "candidates"))

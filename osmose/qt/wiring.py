@@ -97,17 +97,6 @@ class Wiring:
         # (`resolve_proxy`'s own output), so it is threaded through here
         # rather than reconstructed.
         models.wire.attach(engine.ring, proxied=proxied)
-        # THE SPECTROGRAM SCREENSAVER PIECE reads the same ring through its
-        # OWN small model — not `Wire`, which already owns one cursor and one
-        # set of filter chips for the WIRE pane; see `Spectrogram`'s own
-        # header for why sharing would mean the two fight over what "the
-        # next unread record" is. `proxied` is not threaded here: the piece
-        # is silenced by `Spectrogram.available` alone (see
-        # `Screensaver.qml`'s `silent()`), and a proxied session's ring is
-        # `available` exactly like a genuinely quiet local one — the same
-        # "real object, permanently empty" state `Wire.proxied` exists to
-        # describe in words this piece has no caption to draw.
-        models.spectrogram.attach(engine.ring)
         models.view.browsingChanged.connect(engine.set_browsing)
         models.params.valueRequested.connect(engine.set_value)
         models.library.recallRequested.connect(self._on_recall_requested)

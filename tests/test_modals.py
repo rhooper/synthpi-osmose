@@ -239,52 +239,6 @@ def test_the_menu_offers_every_piece_the_saver_has_at_finger_size(surface):
             f"seeded — nothing here is silent")
 
 
-def test_a_silent_spectrogram_DISABLES_only_its_OWN_button(surface):
-    """No midi ring at all (`--ring-mb 0`), 2026-08-09 — and it must silence
-    exactly one button and no other. (Until 2026-09-25 the 3D pieces had
-    their own cause, an empty patch, which this had to leave alone.)"""
-    surface.models.view.infoOpen = True
-    surface.models.view.infoView = "device"
-    run_for(0.08)
-    button = _piece_button(surface, "SPECTROGRAM")
-    assert button.isEnabled(), "the fixture's ring is real; nothing is silent"
-
-    surface.models.spectrogram.attach(None)   # simulates --ring-mb 0
-    run_for(0.05)
-    assert not button.isEnabled(), (
-        "the spectrogram button still answers a finger with no ring at "
-        "all — the tap would buy a whole dwell of deliberate nothing")
-    others = [b for b in probe.find_all(surface.window, "saverPiece")
-              if b is not button]
-    assert all(b.isEnabled() for b in others), \
-        "an unavailable ring disabled more than the one piece it silences"
-
-
-def test_the_screensaver_caption_NAMES_the_piece_that_is_ACTUALLY_silent(surface):
-    """The caption is composed from LIVE causes, not a single fixed sentence:
-    that a reason is computed correctly is not proof it ever reaches a pixel.
-    One cause is live today (the 3D pieces' empty-patch cause went with them,
-    2026-09-25); the composition is what lets a second join it.
-    """
-    surface.models.view.infoOpen = True
-    surface.models.view.infoView = "device"
-    run_for(0.08)
-    caption = probe.named(surface.window, "saverCaption")
-    assert not caption.isVisible(), \
-        "nothing is silent, and the caption is showing text anyway"
-
-    surface.models.matrix.set_cells({})
-    run_for(0.05)
-    assert not caption.isVisible(), (
-        "an empty patch silences nothing since the 3D pieces went — the "
-        "caption is blaming a piece that is not there")
-
-    surface.models.spectrogram.attach(None)   # simulates --ring-mb 0
-    run_for(0.05)
-    assert caption.isVisible()
-    assert "spectrogram has no midi ring" in caption.property("text")
-
-
 def _device_tab_open(surface) -> bool:
     """Is `InfoView` up on its DEVICE tab — the screensaver picker's own
     screen since 2026-08-07, and the two-property idiom (`infoOpen` AND
@@ -436,11 +390,14 @@ def test_a_PLAYING_wake_of_a_hand_started_saver_leaves_the_surface_clear(surface
     surface.shell.idle.pump()
     run_for(0.05)
 
-    assert surface.models.device.idleState == "awake", \
-        "playing did not wake the panel"
+    # Since 2026-12-01 playing does not wake a HAND-started saver at all —
+    # it is a performance visual (patch-savers design §5.2) — so the saver
+    # stays up and, above all, no menu appears over it.
+    assert surface.models.device.idleState == "saver", \
+        "playing woke a hand-started saver"
     assert not surface.models.view.infoOpen, (
-        "a PLAYING wake reopened the screensaver picker — the menu must "
-        "only return for a touch")
+        "playing under a hand-started saver opened the picker — the menu "
+        "must only return for a touch")
     surface.assert_quiet()
 
 

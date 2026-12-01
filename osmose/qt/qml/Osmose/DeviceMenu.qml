@@ -52,16 +52,15 @@ Item {
     // A FUNCTION, NOT A SINGLE TERNARY, since 2026-08-09: composed from
     // whichever causes are live right now, so a caption is never shown, or
     // half-shown, for a reason that is not the case. Two causes were live
-    // until the 3D pieces went (2026-09-25); the spectrogram's remains, and
-    // the next live-data piece adds a line here rather than a sentence.
+    // until the 3D pieces went (2026-09-25), and the spectrogram's went with
+    // it (2026-12-01); none is live now, and the next live-data piece adds
+    // a line here rather than a sentence.
     function saverCaption() {
         if (!Device.saverAllowed)
             return "off — --no-saver"
         if (root.saver === null)
             return ""
         var reasons = []
-        if (root.saver.silent(root.saver.names.indexOf("spectrogram")))
-            reasons.push("the spectrogram has no midi ring to draw yet")
         return reasons.join(" · ")
     }
 

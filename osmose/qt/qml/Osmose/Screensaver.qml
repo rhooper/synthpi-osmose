@@ -70,13 +70,13 @@ Item {
     property int fadeMs: 1200
 
     property int index: 0
-    readonly property int count: 6
+    readonly property int count: 5
 
     // The names are for the tests and for anyone reading a log, not for the
     // screen. Nothing here is labelled: a screensaver that captions itself is
     // a screensaver you read instead of ignore.
     readonly property var names: ["lissajous", "partials", "chladni",
-                                  "aurora", "arpeggio", "spectrogram"]
+                                  "aurora", "arpeggio"]
 
     // A piece with nothing true to say yields its slot. A piece reading live
     // data can have nothing to draw, and a whole dwell of deliberate nothing
@@ -84,21 +84,16 @@ Item {
     // indistinguishable from a hang. Skipping is the saver's form of
     // silence — the grid has room to say WHICH nothing; this does not.
     //
-    // THE SPECTROGRAM (2026-08-09) IS SILENT ON ONE FACT — no MIDI ring at
-    // all (`--ring-mb 0`), a permanent nothing. A merely QUIET wire (ring
-    // present, no recent traffic) is deliberately NOT silence: the band
-    // still scrolls and still shows honest "no data" squares, which is
-    // genuine motion rather than a hang — the same distinction
-    // `Wire.notice` draws between "the ring is off" and "nothing has crossed
-    // the wire yet". See the design doc §5.
-    //
     // Until 2026-09-25 the molecule and chain pieces were silent here too,
     // on an empty or unread patch (`Matrix.points`); they were removed on
     // the owner's call and are in git history. The shape survives them: a
     // piece is silenced BY NAME, on its own fact, and the pool adapts.
+    //
+    // NO PIECE IS SILENT since the spectrogram went (2026-12-01, replaced by
+    // pieces that read the patch and the playing, which always have
+    // something to draw). The function stays, so the next piece reading
+    // live data has its door.
     function silent(i) {
-        if (names[i] === "spectrogram")
-            return !Spectrogram.available
         return false
     }
 
@@ -165,12 +160,12 @@ Item {
     // min(memory, pool - 1) recent pieces can exclude at most pool - 1
     // distinct values, so a non-empty pool always leaves at least one
     // candidate and the empty answer means exactly "everything is silent".
-    // One piece can be silent now (the spectrogram, on a no-ring fact) —
-    // the default pool of six still leaves five, above the 3-deep memory,
-    // so the adaptation is reachable only through an explicit order, which
-    // the random draw never uses. Re-done rather than trusted at every
-    // change of `silent()` (the chain, 2026-08-03; spectrogram, 2026-08-09;
-    // the 3D pieces' removal, 2026-09-25), exactly as the old sentence here
+    // No piece can be silent now (the spectrogram's no-ring fact went with
+    // it, 2026-12-01), so the adaptation is reachable only through an
+    // explicit order, which the random draw never uses. Re-done rather than
+    // trusted at every change of `silent()` (the chain, 2026-08-03;
+    // spectrogram, 2026-08-09; the 3D pieces' removal, 2026-09-25; the
+    // spectrogram's removal, 2026-12-01), exactly as the old sentence here
     // asked.
     function candidates() {
         var c = cycle
@@ -212,9 +207,10 @@ Item {
     //
     // AND IT GIVES UP AFTER A FULL LAP. The old form skipped ONE silent piece,
     // which was sufficient while only one piece could be silent and the
-    // cycle was every piece. An order of `spectrogram` alone, with no ring,
-    // is every entry silent — and a loop that kept looking would hang the
-    // UI thread rather than draw nothing. A full lap with no survivor means
+    // cycle was every piece. An order of a silent piece alone (the
+    // spectrogram with no ring, until 2026-12-01) is every entry silent —
+    // and a loop that kept looking would hang the UI thread rather than draw
+    // nothing. A full lap with no survivor means
     // there is nothing to show, so it stays where it is.
     function advance(from) {
         if (randomised) {
@@ -309,8 +305,7 @@ Item {
                        : root.index === 1 ? partials
                        : root.index === 2 ? chladni
                        : root.index === 3 ? aurora
-                       : root.index === 4 ? arpeggio
-                       : spectrogramPiece
+                       : arpeggio
     }
 
     // ── 1. LISSAJOUS ────────────────────────────────────────────────────
@@ -1034,26 +1029,5 @@ Item {
                 }
             }
         }
-    }
-
-    // ── 6. SPECTROGRAM ──────────────────────────────────────────────────
-    // The MIDI ring's raw bytes, live, as a horizontally scrolling band of
-    // small squares — a spectrogram waterfall. Coloured by STATUS vs DATA,
-    // not the original Adafruit rainbow wheel: a DATA byte is grayscale
-    // (brightness linear in value, 0 is black), a STATUS byte is one of
-    // eight fixed hues by message type — see `SpectrogramSaver.qml`'s own
-    // `midiColour()` for the full reasoning. Every byte crossing either
-    // port in either direction, undecoded; `-1` (no byte, not a byte value
-    // of zero) draws a fixed muted tone rather than an invented colour, so
-    // a quiet wire reads as quiet.
-    //
-    // Silenced by `!Spectrogram.available` (no ring at all, `--ring-mb 0`)
-    // — see `silent()` above — never by a merely quiet one, which the band
-    // keeps scrolling through honestly.
-    //
-    // Design: docs/superpowers/specs/archive/2026-08-09-spectrogram-screensaver-design.md.
-    Component {
-        id: spectrogramPiece
-        SpectrogramSaver { active: root.active }
     }
 }

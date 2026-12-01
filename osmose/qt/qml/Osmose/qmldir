@@ -61,7 +61,6 @@ VoiceNotes 1.0 VoiceNotes.qml
 OfflineNotice 1.0 OfflineNotice.qml
 Screensaver 1.0 Screensaver.qml
 StarField 1.0 StarField.qml
-SpectrogramSaver 1.0 SpectrogramSaver.qml
 
 Control 1.0 Control.qml
 RelativeDrag 1.0 RelativeDrag.qml

@@ -448,10 +448,9 @@ def build_shell(param_map, *, no_midi: bool = False,
     # rtmidi's callback thread, so this crossing has to happen here for the
     # reason `models.log`'s does.
     #
-    # `models.spectrogram` polls for the same reason and off the same ring,
-    # but `watching` follows the SPECTROGRAM SCREENSAVER PIECE's own lifetime
-    # (`Component.onCompleted`/`onDestruction` in `SpectrogramSaver.qml`)
-    # rather than a pane's `visible` — see `Spectrogram`'s own header.
+    # `models.note_echo` polls to advance the screensavers' echo — a replay
+    # on the engine's tick rather than a QML Timer, and nothing at all while
+    # no saver is up (patch-savers design §5.1).
     #
     # ...and `control` polls for one: pushing new log lines to whoever asked
     # for `log.follow`. It is HERE and not in a thread for the reason
@@ -465,7 +464,7 @@ def build_shell(param_map, *, no_midi: bool = False,
     control.attach_model(models.remote)
     timers = Timers(engine, on_frame=on_frame, reloader=reloader,
                     pollers=[idle, models.matrix, models.log, models.wire,
-                             models.spectrogram, models.note_echo, control,
+                             models.note_echo, control,
                              models.wifi],
                     parent=parent)
 

@@ -209,7 +209,7 @@ def parts(socket_dir):
     models, log_ring = FakeModels(), FakeLogRing()
     deps = Deps(engine=engine, wiring=wiring, models=models, idle=idle,
                 log_ring=log_ring, version="2.9.0",
-                saver_pieces=("lissajous", "aurora", "spectrogram"))
+                saver_pieces=("lissajous", "aurora", "chladni"))
     server = ControlServer(deps)
     server.attach_model(models.remote)
     assert server.listen_unix(Endpoint(socket_dir / "osmose.ctl", "a test"))
@@ -580,7 +580,7 @@ def test_view_matrix_modules_is_refused_now_that_the_prototype_is_gone(peer):
 
 def test_saver_list_is_the_QMLs_own_order(peer):
     assert peer.one(id=2, cmd="saver.list")["pieces"] == [
-        "lissajous", "aurora", "spectrogram"]
+        "lissajous", "aurora", "chladni"]
 
 
 def test_saver_start_with_no_piece_just_sleeps(parts, peer):
@@ -598,8 +598,8 @@ def test_saver_start_on_a_PIECE_pins_it_and_saver_stop_puts_the_order_back(
     session."""
     _server, deps = parts
     deps.models.device.set_saver_order([0, 1, 2])
-    reply = peer.one(id=2, cmd="saver.start", piece="spectrogram")
-    assert reply["piece"] == "spectrogram"
+    reply = peer.one(id=2, cmd="saver.start", piece="chladni")
+    assert reply["piece"] == "chladni"
     assert deps.models.device.saverOrder == [2]
 
     peer.one(id=3, cmd="saver.stop")

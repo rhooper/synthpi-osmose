@@ -27,7 +27,6 @@ from .matrix import Matrix
 from .note_echo import NoteEcho
 from .params import Params
 from .remote import Remote
-from .spectrogram import Spectrogram
 from .stale import Stale
 from .stash import Stash
 from .transport import Transport
@@ -38,5 +37,5 @@ from .wifi import Wifi
 from .wire import Wire
 
 __all__ = ["CurrentPreset", "Device", "Library", "Log", "Looper", "Matrix",
-           "NoteEcho", "Params", "Remote", "Spectrogram", "Stale", "Stash",
+           "NoteEcho", "Params", "Remote", "Stale", "Stash",
            "Transport", "Ui", "ViewState", "Voices", "Wifi", "Wire"]

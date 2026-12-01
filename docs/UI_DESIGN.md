@@ -575,15 +575,16 @@ transforms only.** `QtQuick.Particles` is not installed on the Pi, and
 `ShaderEffect` cannot be written once for Qt 5 and Qt 6. Curves are drawn as
 dots, which at this size reads better than a stroke and batches into one draw.
 The spectrogram (2026-08-09) joined this five as a sixth — the MIDI ring's
-raw bytes, scrolling — for the same reason: `Canvas` is banned outright, so
-its conveyor-belt scroll is a fixed set of `Rectangle`s and one transform,
-never a blitted texture.
+raw bytes, scrolling — and was REPLACED 2026-12-01 by three pieces drawn from
+the loaded patch and the most recent notes (`horizon`, `reactor`,
+`constellation`; `docs/superpowers/specs/2026-12-01-patch-savers-design.md`),
+under the same rule: `Canvas` is banned outright.
 
 **REMOVED 2026-09-25, on the owner's call: the molecule and the chain.** The
 grammar below is kept as the record of what was built and why —
 `git log --diff-filter=D --name-only -- osmose/qt/qml/Osmose/MoleculeSaver.qml`
-finds the piece — and the six remaining pieces are the 2D ones above plus
-the spectrogram.
+finds the piece — and the pieces now are the five 2D ones above plus the
+three patch pieces.
 
 **THE OTHER TWO WERE A REAL 3D SCENE, FROM 2026-08-05.** By request — *"make
 molecules and chain both be 3d not 2d"*, and, on what it was for, *"3d

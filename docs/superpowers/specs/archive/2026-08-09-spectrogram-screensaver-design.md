@@ -1,5 +1,11 @@
 # An eighth screensaver: the MIDI ring as a scrolling spectrogram
 
+> **REPLACED 2026-12-01.** The owner asked for something more visually
+> stimulating, built from the loaded patch and the most recent notes; three
+> pieces took its place — see `docs/superpowers/specs/2026-12-01-patch-savers-design.md`.
+> The piece, its model and its tests are in git history:
+> `git log --diff-filter=D --name-only -- osmose/qt/qml/Osmose/SpectrogramSaver.qml`.
+
 The owner's request, verbatim: "create a screensaver that is a horizontally
 moving band of colored 3x3 squares based how a spectrogram scrolls, but based
 on the midi ring buffer as the raw data. use the standard adafruit-style

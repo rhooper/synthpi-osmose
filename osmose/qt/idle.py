@@ -102,8 +102,8 @@ PERIOD_S = 1.0
 #: the cycle an hour later.
 #:
 #: IT IS A SECOND COPY, AND THE TEST IS WHAT MAKES THAT SAFE. `Screensaver.qml`
-#: declares `names` for its own use — `silent()` asks whether a piece is the
-#: spectrogram by NAME — and the `Loader` switches on the INDEX, so the QML is the
+#: declares `names` for its own use — `silent()` asks about a piece by NAME
+#: — and the `Loader` switches on the INDEX, so the QML is the
 #: authority on which index is which piece and cannot delegate that to Python.
 #: Restating it here is the same situation as `Modal.inset`, whose numbers two
 #: Python modules derive from in prose, and it gets the same answer:
@@ -112,7 +112,7 @@ PERIOD_S = 1.0
 #: is the `--saver -1` fault — a count restated in a second file going stale in
 #: exactly the change that makes it matter.
 SAVER_PIECES = ("lissajous", "partials", "chladni",
-                "aurora", "arpeggio", "spectrogram")
+                "aurora", "arpeggio")
 
 #: `--saver-order random` — the reserved word that asks for the DEFAULT
 #: cycling, a random draw over all the pieces avoiding the last 3 shown. It
