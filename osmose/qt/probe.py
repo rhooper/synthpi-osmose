@@ -824,6 +824,13 @@ WELL_KNOWN: dict[str, str] = {
 #: So these are checked for AT LEAST ONE, and every test that uses them has to
 #: say which it means — `find_all()`, not `find()`.
 REPEATED: dict[str, str] = {
+    "saverHorizon": "the horizon screensaver piece's root — the loaded "
+                    "patch as a neon landscape, the notes as light (patch-"
+                    "savers design §6.1). Exists only while the saver's "
+                    "Loader holds it.",
+    "horizonPillar": "one of the horizon piece's 48 note pillars, pooled and "
+                     "recycled oldest-first; visible only while a strike "
+                     "is younger than its life.",
     "wifiRow": "one visible network in `wifiView`, strongest first; "
                "carries `ssid`.",
     "wifiSavedRow": "one saved network the radio cannot see; carries `ssid`.",
@@ -1347,6 +1354,10 @@ REPEATED: dict[str, str] = {
 #:
 #: An exemption is only honest with the map that justifies it named beside it.
 UNREACHABLE: dict[str, str] = {
+    "saverHorizon": "the screensaver's Loader holding the horizon piece, "
+                    "where no resting fixture ever is",
+    "horizonPillar": "inside the horizon piece, which no resting fixture "
+                     "ever loads",
     # tests/test_wifi_view.py opens the view and polls the fake service;
     # a resting fixture never asks Wi-Fi anything, so its lists are empty.
     "wifiRow": "a visible network's row — only once the Wi-Fi view has polled",

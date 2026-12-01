@@ -70,13 +70,13 @@ Item {
     property int fadeMs: 1200
 
     property int index: 0
-    readonly property int count: 5
+    readonly property int count: 6
 
     // The names are for the tests and for anyone reading a log, not for the
     // screen. Nothing here is labelled: a screensaver that captions itself is
     // a screensaver you read instead of ignore.
     readonly property var names: ["lissajous", "partials", "chladni",
-                                  "aurora", "arpeggio"]
+                                  "aurora", "arpeggio", "horizon"]
 
     // A piece with nothing true to say yields its slot. A piece reading live
     // data can have nothing to draw, and a whole dwell of deliberate nothing
@@ -305,7 +305,8 @@ Item {
                        : root.index === 1 ? partials
                        : root.index === 2 ? chladni
                        : root.index === 3 ? aurora
-                       : arpeggio
+                       : root.index === 4 ? arpeggio
+                       : horizon
     }
 
     // ── 1. LISSAJOUS ────────────────────────────────────────────────────
@@ -1029,5 +1030,14 @@ Item {
                 }
             }
         }
+    }
+
+    // ── 6. HORIZON ──────────────────────────────────────────────────────
+    // The loaded patch as a neon landscape and the notes as light — the
+    // first of three pieces drawn from the patch and the playing.
+    // Design: docs/superpowers/specs/2026-12-01-patch-savers-design.md §6.1.
+    Component {
+        id: horizon
+        HorizonSaver { active: root.active }
     }
 }
