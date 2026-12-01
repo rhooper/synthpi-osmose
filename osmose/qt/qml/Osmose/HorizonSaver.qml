@@ -92,7 +92,7 @@ Item {
     }
 
     // ── The notes' own geometry ─────────────────────────────────────────
-    readonly property real life: 8.0
+    readonly property real life: 10.0
     function keyX(pitch) {
         var t = (pitch - Voices.pitchLo) / (Voices.pitchHi - Voices.pitchLo)
         return 70 + Math.max(0, Math.min(1, t)) * (width - 140)
@@ -319,7 +319,7 @@ Item {
             property real energy: 0
             property real born: -1000
             readonly property real age: hz.now - born
-            readonly property real dist: 1 + age * 1.4
+            readonly property real dist: 1 + age * 0.55
             readonly property real fade: Math.max(0, 1 - age / hz.life)
             readonly property color tint: Theme.voiceColour(octave, energy)
             visible: born > -1000 && age < hz.life

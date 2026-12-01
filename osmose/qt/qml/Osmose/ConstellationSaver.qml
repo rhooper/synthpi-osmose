@@ -192,7 +192,7 @@ Item {
                     break
                 p.link = j
                 p.start = any ? 0.5 : 0.0
-                p.speed = 0.7 + energy * 1.3
+                p.speed = 0.3 + energy * 0.45
                 p.tint = tint
                 p.energy = energy
                 p.chain = cs.chainFrom(link.col)
@@ -286,14 +286,14 @@ Item {
             visible: link !== null && step < shown
             readonly property real near: link === null || cs.geo.dst[link.dst] === undefined
                                          ? 0.5 : cs.geo.dst[link.dst].depth
-            width: 1.5 + near * 1.5; height: width; radius: width / 2
+            width: 2 + near * 1.5; height: width; radius: width / 2
             x: at === null ? 0 : at.x - width / 2
             y: at === null ? 0 : at.y - height / 2
             color: link === null ? "transparent"
                  : Theme.blend(Theme.categoryColour(cs.kindCategory(link.kind), true, false),
                                "#FF8000", link.edited ? 0.5 : 0)
             opacity: link === null ? 0
-                     : (link.muted ? 0.2 : 0.35 + near * 0.35)
+                     : (link.muted ? 0.25 : 0.5 + near * 0.4)
                        + (link.touched ? cs.held * 0.4 : 0)
         }
     }

@@ -287,6 +287,19 @@ def hold_a_control(window, args, page: str):
 _LETTERS = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
 
+def echo_strikes(spec: str) -> list:
+    """`--echo 'C3,E4,G4'` as `(key, octave, energy)` strikes, the energy
+    spread 0.3..1.0 so the drawings' size and warmth rules are exercised."""
+    from osmose.qt.models.voices import Voices
+
+    voices = invented_voices(spec)
+    span = max(1, len(voices) - 1)
+    return [(v.note, max(0, min(Voices.OCTAVES - 1,
+                                int((v.note - Voices.PITCH_LO) // 12))),
+             0.3 + 0.7 * (i / span))
+            for i, v in enumerate(voices)]
+
+
 def invented_voices(spec: str) -> tuple:
     """`--voices 'F#4,G4'` as `Voice` rows, for LOOKING AT A DRAWING.
 
@@ -1148,6 +1161,14 @@ def render_v2(app, args, param_map) -> int:
         for i in (range(saver.property("count")) if args.saver < 0
                   else [args.saver]):
             saver.setProperty("index", i)
+            # `--echo`: a remembered phrase, struck into the piece one note
+            # every quarter-second so the still shows notes at different
+            # ages. INVENTED, like --voices: evidence about the drawing only.
+            if args.echo:
+                run_for(0.3)
+                for key, octave, energy in echo_strikes(args.echo):
+                    models.note_echo.struck.emit(key, octave, energy, False)
+                    run_for(0.25)
             # REAL TIME, not just processEvents. Every piece here is driven by
             # a QML `Timer`, and processEvents returns the moment the queue is
             # empty rather than waiting out its budget — so without sleeping
@@ -1344,6 +1365,11 @@ def main() -> int:
                              "which is what makes it genuinely empty rather "
                              "than the seeded one this script otherwise "
                              "always builds (implies --wire)")
+    parser.add_argument("--echo", metavar="NOTES", default=None,
+                        help="with --saver: strike these notes into the "
+                             "piece a quarter-second apart before the grab — "
+                             "`--echo 'C3,E3,G3,C4,G4,E5'`. INVENTED, like "
+                             "--voices")
     parser.add_argument("--transpose", metavar="SEMITONES", type=int,
                         default=0,
                         help="the loaded preset's transposition, as its "
