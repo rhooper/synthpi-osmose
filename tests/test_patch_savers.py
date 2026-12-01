@@ -51,7 +51,7 @@ def rectangles(root):
     return count
 
 
-PIECES = ["horizon"]
+PIECES = ["horizon", "reactor"]
 
 
 @pytest.mark.parametrize("name", PIECES)
@@ -93,3 +93,23 @@ def test_a_strike_raises_a_pillar(surface):
     surface.models.note_echo.struck.emit(60, 4, 0.9, True)
     run_for(0.1)
     assert len(visible_named(root, "horizonPillar")) == before + 1
+
+
+def test_a_strike_fires_a_spike_and_flashes_the_touched_bars(surface):
+    """Playing enters the patch at its TOUCHED points (an axis or a formula
+    value), so those are the wing bars a strike lights — and only those."""
+    surface.models.matrix.set_cells(sample_cells())
+    assert any(p["touched"] for p in surface.models.matrix.points), \
+        "the fixture's patch has no touched point to light"
+    _, root = put_up(surface, "reactor")
+    before = len(visible_named(root, "reactorSpike"))
+    surface.models.note_echo.struck.emit(64, 4, 0.8, True)
+    run_for(0.1)
+    assert len(visible_named(root, "reactorSpike")) == before + 1
+    bars = visible_named(root, "reactorBar")
+    assert bars, "the wings drew no bars for a patch with points"
+    for bar in bars:
+        if bar.property("touched"):
+            assert bar.property("flash") > 0, "a touched bar did not flash"
+        else:
+            assert bar.property("flash") == 0, "an untouched bar flashed"

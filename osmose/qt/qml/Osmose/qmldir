@@ -72,3 +72,4 @@ ControlRow 1.0 ControlRow.qml
 ControlSlot 1.0 ControlSlot.qml
 MacroBay 1.0 MacroBay.qml
 HorizonSaver 1.0 HorizonSaver.qml
+ReactorSaver 1.0 ReactorSaver.qml

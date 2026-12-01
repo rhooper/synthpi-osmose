@@ -824,6 +824,14 @@ WELL_KNOWN: dict[str, str] = {
 #: So these are checked for AT LEAST ONE, and every test that uses them has to
 #: say which it means — `find_all()`, not `find()`.
 REPEATED: dict[str, str] = {
+    "saverReactor": "the reactor screensaver piece's root — the patch as a "
+                    "turning console, the notes as a polar piano roll "
+                    "(patch-savers design §6.2).",
+    "reactorSpike": "one of the reactor's 48 note spikes, pooled; visible "
+                    "only while a strike is younger than its life.",
+    "reactorBar": "one telemetry bar in the reactor's wings, a patch point "
+                  "as a kind-coloured bar; carries `touched` and `flash` "
+                  "for the test that a strike lights where playing enters.",
     "saverHorizon": "the horizon screensaver piece's root — the loaded "
                     "patch as a neon landscape, the notes as light (patch-"
                     "savers design §6.1). Exists only while the saver's "
@@ -1354,6 +1362,10 @@ REPEATED: dict[str, str] = {
 #:
 #: An exemption is only honest with the map that justifies it named beside it.
 UNREACHABLE: dict[str, str] = {
+    "saverReactor": "the screensaver's Loader holding the reactor piece, "
+                    "where no resting fixture ever is",
+    "reactorSpike": "inside the reactor piece, which no resting fixture loads",
+    "reactorBar": "inside the reactor piece, which no resting fixture loads",
     "saverHorizon": "the screensaver's Loader holding the horizon piece, "
                     "where no resting fixture ever is",
     "horizonPillar": "inside the horizon piece, which no resting fixture "

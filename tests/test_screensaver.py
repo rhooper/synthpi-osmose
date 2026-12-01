@@ -343,8 +343,8 @@ def test_the_names_still_say_what_the_pieces_are(surface):
     # A QML `var` list crosses as a QJSValue, which is not iterable.
     assert saver.property("names").toVariant() == [
         "lissajous", "partials", "chladni", "aurora", "arpeggio",
-        "horizon"]
-    assert saver.property("count") == 6
+        "horizon", "reactor"]
+    assert saver.property("count") == 7
 
 
 # ── --saver-order and --saver-now ─────────────────────────────────────────────
@@ -364,7 +364,7 @@ def test_the_python_and_qml_piece_lists_are_THE_SAME_LIST():
     """
     from osmose.qt.idle import SAVER_PIECES
     assert SAVER_PIECES == ("lissajous", "partials", "chladni",
-                            "aurora", "arpeggio", "horizon")
+                            "aurora", "arpeggio", "horizon", "reactor")
 
 
 def test_the_qml_agrees_with_SAVER_PIECES(surface):
