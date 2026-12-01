@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,433: 3,428 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,440: 3,435 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -1328,21 +1328,24 @@ the word without renaming it; the sharp is raised and smaller
 (`Theme.noteMarkup`, `Text.RichText` — `StyledText` silently drops `<sup>`),
 in `Theme.faceNarrow` at `Theme.sizeNote`.
 
-**THE AXIS IS ALL OF MIDI, 0..127, AND FIXED** (2026-12-01). The Haken port
-reports the note the ENGINE plays, after the preset's own transposition, so a
-preset an octave down ('distortion guitar') put its bottom octave below the
-C0..C8 axis of the day before. No preset states that offset ahead of the
-notes, so the owner chose the whole wire range. `Voices.PITCH_LO/HI` are
-constant, and the whole-octave slide is in git history. `Theme.voiceHue` has
-eleven entries (`Voices.OCTAVES`; `test_design` holds the count). At ~10px a
-semitone, colliding NOTE NAMES stagger: the `tier` role drops a name within
-`Voices.LABEL_GAP` of its neighbour one line BELOW the bay. It goes down
-because a raised line covered the knobs' tick dashes.
-`Theme.noteName` is the one note table (middle C is C4). **`Voice.pitch`
-measures the bend FROM THE STRIKE**: the same preset sends a full-down member
-bend ahead of each channel's first note and never re-centres it. The
-reasoning is in the keyboard-visualisation design doc's fourth through seventh
-addenda.
+**THE AXIS IS C0..C8, FIXED, AND IT IS AN AXIS OF KEYS** (2026-12-01). The
+Haken port reports the key PLUS the preset's own transposition (stream-20
+`idMiddleC` less `nnMiddleC`; -24..+24 in the factory library, measured exact
+on five presets). `state.matrix_facets` states it as `transpose` and
+`Keyboard.transpose` takes it off, so a voice's `note` is the KEY pressed —
+which is also what lets the play port's velocity find a transposed note. Only
+the octave buttons move a note along the axis. The transposition is shown as a
+badge (`−1 OCT`, `+4 ST`), on trial in two places — beside the preset name
+(`presetTranspose`) and at the note line's end (`voiceTranspose`) — until the
+owner keeps one. `Theme.voiceHue` has nine entries (`Voices.OCTAVES`;
+`test_design` holds the count). At ~13px a semitone, colliding NOTE NAMES
+stagger: the `tier` role drops a name within `Voices.LABEL_GAP` of its
+neighbour one line BELOW the bay, because a raised line covered the knobs'
+tick dashes. `Theme.noteName` is the one note table (middle C is C4).
+**`Voice.pitch` measures the bend FROM THE STRIKE**: 'distortion guitar' sends
+a full-down member bend ahead of each channel's first note and never
+re-centres it. The keyboard-visualisation design doc's fourth through eighth
+addenda hold the reasoning.
 
 **THE LOOPER** (`osmose/core/looper.py`) records a take off the wire,
 strips CC 117/114, and plays any number back at once through one shared

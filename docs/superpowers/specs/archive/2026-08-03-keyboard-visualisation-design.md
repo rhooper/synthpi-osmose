@@ -660,3 +660,30 @@ The same day, separately, `Voice.pitch` started measuring the bend from the
 strike. The same preset sends a full-down member bend ahead of each channel's
 first note and never re-centres it, and read from centre that bend put every
 note 48 semitones low. `core/keyboard.py` records it.
+
+## Eighth addendum, 2026-12-01: an axis of keys, back to C0..C8
+
+The seventh addendum's "no preset parameter this project can read states that
+offset" was wrong. **Every preset stores its transposition as stream-20
+`idMiddleC`, against `nnMiddleC`** — 60 on 546 of the 609, and -24, -12, +4,
++12, +17 and +24 on the rest. Measured the same day by changing preset
+through the control socket while the owner played middle C and top C on five
+presets stored at -24, -12, 0, +12 and +24: the Haken note was the key plus
+exactly that, every key, and the play port named the key.
+
+The owner chose **the key played** as what the drawings show. So
+`state.matrix_facets` states the offset as `transpose` (absent, never 0, when
+the block lacks the id), the engine hands it to `Keyboard.transpose`, and a
+voice's `note` is the key, captured per voice at the strike so a preset change
+under a held key does not rename it. It also fixed the play-port velocity
+join, which matched the two ports by note number and so failed on every
+transposed preset.
+
+With notes as keys, only the octave buttons move them, so the axis went back
+to **C0..C8**: c4197b8c reverted, ~13.3px a semitone, nine hues, 3px lane
+bars.
+
+The sound being elsewhere is stated by a badge — `-1 OCT`, `+4 ST` —
+in two places on trial, the owner keeping whichever fits: beside the preset's
+name (`presetTranspose`) and at the right end of the note line while notes
+sound (`voiceTranspose`).
