@@ -651,4 +651,13 @@ Item {
         active: Device.idleState === "saver"
         order: Device.saverOrder
     }
+
+    // THE SAVERS' NOTES (patch-savers design §5.1/§5.2): live while a
+    // hand-started saver is up, an echo while an idle-started one is, and
+    // nothing at all while the panel is awake. `NoteEcho` is a singleton,
+    // so these are `Binding`s rather than property assignments.
+    Binding { target: NoteEcho; property: "live"
+              value: Device.idleState === "saver" && Device.saverLive }
+    Binding { target: NoteEcho; property: "replaying"
+              value: Device.idleState === "saver" && !Device.saverLive }
 }

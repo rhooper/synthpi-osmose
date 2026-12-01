@@ -126,3 +126,24 @@ def test_a_preset_change_does_not_clear_the_echo(param_map, tmp_path):
         assert len(echo.history()) == before + 1
     finally:
         surface.close()
+
+
+def test_the_shell_makes_the_echo_LIVE_only_for_a_hand_started_saver(
+        param_map, tmp_path):
+    from .surface import Surface
+    surface = Surface(param_map, tmp_path)
+    try:
+        echo, device = surface.models.note_echo, surface.models.device
+        assert (echo.live, echo.replaying) == (False, False)
+        device.set_idle_state("saver")
+        surface.settle()
+        assert (echo.live, echo.replaying) == (False, True)
+        device.set_saver_live(True)
+        surface.settle()
+        assert (echo.live, echo.replaying) == (True, False)
+        device.set_saver_live(False)
+        device.set_idle_state("awake")
+        surface.settle()
+        assert (echo.live, echo.replaying) == (False, False)
+    finally:
+        surface.close()

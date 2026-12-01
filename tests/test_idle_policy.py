@@ -242,7 +242,9 @@ def test_sleep_now_is_not_VETOED_by_notes_played_before_the_tap(application):
     """`pump` reads the activity counter, and notes played since the last poll
     would read as fresh activity and silently cancel the request — so
     `sleep_now` syncs the counter first: what has been played is history, not
-    a veto. Playing AFTER the trigger still wakes, exactly as it should."""
+    a veto. Playing AFTER the trigger does NOT wake it either, since
+    2026-12-01: a hand-started saver is a performance visual (the owner's
+    call, docs/superpowers/specs/2026-12-01-patch-savers-design.md §5.2)."""
     played = [0]
     made, device = policy(application, source=lambda: played[0])
     try:
@@ -253,7 +255,8 @@ def test_sleep_now_is_not_VETOED_by_notes_played_before_the_tap(application):
 
         played[0] += 1                           # a note under a running saver
         made.pump()
-        assert device.idleState == AWAKE, "playing no longer wakes the panel"
+        assert device.idleState == SAVER, "playing woke a HAND-STARTED saver"
+        assert device.saverLive is True
     finally:
         made.close()
 
@@ -301,12 +304,11 @@ def test_a_touch_wake_of_a_HAND_STARTED_saver_returns_to_the_picker(application)
         made.close()
 
 
-def test_a_PLAYING_wake_spends_the_intent_and_asks_for_nothing(application):
-    """The other half of the distinction, and the one that decides whether
-    this feature is pleasant or gets asked to be removed: a chord under a
-    hand-started saver wakes the panel and must NOT put a menu over the sound
-    under your hands. And the intent is SPENT by that wake — the next saver,
-    however it starts, owes the menu nothing."""
+def test_playing_does_not_wake_a_HAND_STARTED_saver(application):
+    """Since 2026-12-01 a hand-started saver is a PERFORMANCE VISUAL: it stays
+    up while the owner plays and answers every note (the owner's call,
+    patch-savers design §5.2). The intent is NOT spent by playing — a touch
+    afterwards still wakes it and still returns to the picker."""
     sink = Sink()
     played = [0]
     made, device = policy(application, source=lambda: played[0])
@@ -314,25 +316,53 @@ def test_a_PLAYING_wake_spends_the_intent_and_asks_for_nothing(application):
     made.handSaverWokenByTouch.connect(lambda: fired.append(1))
     try:
         made.sleep_now()
-        assert device.idleState == SAVER
+        assert device.saverLive is True
 
-        played[0] += 1                       # a chord, not a finger
-        made.pump()
-        assert device.idleState == AWAKE, "playing no longer wakes the panel"
-        assert fired == [], (
-            "a PLAYING wake asked for the picker — a menu appearing because "
-            "somebody played a chord is a fault, not a feature")
+        for _ in range(3):                   # a phrase, poll by poll
+            played[0] += 1
+            made.pump()
+        assert device.idleState == SAVER, "playing woke a hand-started saver"
+        assert device.saverLive is True
 
-        # ...and spent the intent: a natural saver, then a touch. Nothing.
-        made._machine.sleep(time.monotonic())
-        made.pump()
-        assert device.idleState == SAVER
         press(sink, application)
         release(sink, application)
         assert device.idleState == AWAKE
-        assert fired == [], (
-            "the playing wake left the intent standing, and the NEXT saver's "
-            "touch wake reopened a menu nobody had just been in")
+        assert device.saverLive is False
+        assert fired == [1], "the touch after playing lost the picker"
+        assert sink.seen == []
+    finally:
+        made.close()
+
+
+def test_playing_still_wakes_an_IDLE_started_saver(application):
+    """Only the hand-started saver is live: one the TIMEOUT started gives the
+    panel back at the first note, so it is ready the moment you return."""
+    played = [0]
+    machine = IdleMachine(dim_after=0, saver_after=0)
+    made, device = policy(application, machine=machine,
+                          source=lambda: played[0])
+    try:
+        made.pump()
+        assert device.idleState == SAVER
+        assert device.saverLive is False
+        played[0] += 1
+        made.pump()
+        assert device.idleState == AWAKE
+    finally:
+        made.close()
+
+
+def test_a_USB_KEY_still_wakes_a_live_saver(application):
+    """Only NOTES are ignored; a keyboard key is somebody at the panel."""
+    from PySide6.QtGui import QKeyEvent
+    sink = Sink()
+    made, device = policy(application)
+    try:
+        made.sleep_now()
+        application.sendEvent(sink, QKeyEvent(QEvent.KeyPress, Qt.Key_A,
+                                              Qt.NoModifier, "a"))
+        assert device.idleState == AWAKE
+        assert device.saverLive is False
     finally:
         made.close()
 

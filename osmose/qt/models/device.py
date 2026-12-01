@@ -81,6 +81,7 @@ class Device(QObject):
     portChanged = Signal()
     identityChanged = Signal()
     idleChanged = Signal()
+    saverLiveChanged = Signal()
     saverOrderChanged = Signal()
     saverAllowedChanged = Signal()
     scanChanged = Signal()
@@ -92,6 +93,7 @@ class Device(QObject):
         self._port_name = ""
         self._identity = ""
         self._idle_state = IDLE_STATES[0]
+        self._saver_live = False
         self._saver_order: list[int] = []
         self._saver_allowed = True
         self._scan = {"running": False, "done": 0, "total": 0, "found": 0,
@@ -185,6 +187,18 @@ class Device(QObject):
         if state != self._idle_state:
             self._idle_state = state
             self.idleChanged.emit()
+
+    @Property(bool, notify=saverLiveChanged)
+    def saverLive(self) -> bool:
+        """The saver is up AND was started by hand, so it stays up while the
+        owner plays and its pieces answer notes live (patch-savers design
+        §5.2). Set by `qt/idle.py`, which owns the hand-start intent."""
+        return self._saver_live
+
+    def set_saver_live(self, live: bool) -> None:
+        if bool(live) != self._saver_live:
+            self._saver_live = bool(live)
+            self.saverLiveChanged.emit()
 
     @Property(list, notify=saverOrderChanged)
     def saverOrder(self) -> list:

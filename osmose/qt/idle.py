@@ -374,6 +374,11 @@ class IdlePolicy(QObject):
             if was == SAVER:
                 self._hand_started = False
             log.info("panel %s", self._SAID[self._machine.state])
+        self._device.set_saver_live(self._live())
+
+    def _live(self) -> bool:
+        """The saver is up because somebody ASKED for it."""
+        return self._hand_started and self._machine.state == SAVER
 
     #: What each state is called in the log. Spelt out rather than printing the
     #: id, because "saver" alone does not say whether it just started or just
@@ -397,7 +402,15 @@ class IdlePolicy(QObject):
     def pump(self) -> None:
         """Recompute and publish. Public so a test can advance it directly."""
         count = self._read_source()
-        if count != self._last_count:
+        if count != self._last_count and self._live():
+            # A HAND-STARTED saver is a performance visual: notes under it
+            # are what it draws, not a wake (patch-savers design §5.2). The
+            # counter is still synced, so the first poll after a touch does
+            # not read a phrase's worth of notes as fresh activity.
+            self._last_count = count
+            self._machine.pump(time.monotonic(),
+                               device_present=bool(self._device.seen))
+        elif count != self._last_count:
             self._last_count = count
             self._machine.activity(time.monotonic())
         else:
