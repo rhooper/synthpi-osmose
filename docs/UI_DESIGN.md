@@ -570,7 +570,7 @@ zeroes all three so a test or a screenshot never catches a half-finished
 transition; **a literal duration cannot be frozen**, so anything that needs
 testing must use a Theme constant.
 
-**All six screensavers are built from `Rectangle`, `Repeater` and
+**All eight screensavers are built from `Rectangle`, `Repeater` and
 transforms only.** `QtQuick.Particles` is not installed on the Pi, and
 `ShaderEffect` cannot be written once for Qt 5 and Qt 6. Curves are drawn as
 dots, which at this size reads better than a stroke and batches into one draw.

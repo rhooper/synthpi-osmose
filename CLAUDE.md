@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,440: 3,435 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,448: 3,443 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -1353,12 +1353,22 @@ strips CC 117/114, and plays any number back at once through one shared
 currently unreachable (Seq, above); whether it stays as a feature at all is
 still the owner's open question, not a gap in the build.
 
-**Six screensaver pieces**, cycled randomly, last three remembered. The two
+**Eight screensaver pieces**, cycled randomly, last three remembered. The two
 Qt Quick 3D pieces, `molecule` and `chain`, were removed 2026-09-25 on the
-owner's call, with their real-window test route and the `PySide6-Addons`
-dependency; git history has all of it. `spectrogram` renders every raw MIDI byte crossing either
-port as a message-aligned grid, coloured by MIDI's own status/data bit-7 split
-— grayscale magnitude for data, eight fixed hues for status — not a rainbow.
+owner's call, and the byte-grid `spectrogram` 2026-12-01; git history has
+both. **Three pieces are drawn from the LOADED PATCH and the most recent
+NOTES** (2026-12-01): `horizon` (the patch as a neon landscape, notes as
+pillars of light), `reactor` (a turning console, notes as a polar roll) and
+`constellation` (a star map, notes as light through the patch's own wiring).
+`NoteEcho` (`qt/models/note_echo.py`) is their one stream of strikes: **LIVE
+while a HAND-STARTED saver is up — which playing no longer wakes; a touch or
+a key still does** — and a looping ECHO of the last phrase otherwise, one
+rolling memory across presets. Playing enters a patch at its TOUCHED points
+(an axis or formula value; rows are signal sources, not the performance), and
+a point's `value` is a CODE, so `Matrix.points` carries `magnitude` and
+`touched`. `render_ui.py --saver N --echo 'C3,E4,G4'` strikes a phrase into a
+piece for a still. `docs/superpowers/specs/2026-12-01-patch-savers-design.md`
+is the design.
 
 **THE PI'S LAYOUT: `~/osmose` is the app, `~/osmose-data` is the
 database.** One database, `~/osmose-data/preset_database_v2.db`, holding
