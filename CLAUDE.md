@@ -1328,15 +1328,21 @@ the word without renaming it; the sharp is raised and smaller
 (`Theme.noteMarkup`, `Text.RichText` — `StyledText` silently drops `<sup>`),
 in `Theme.faceNarrow` at `Theme.sizeNote`.
 
-**THE AXIS IS C0..C8 AND FIXED** (2026-11-30, the owner's "all 8 octaves
-fit without shifting") — the C2..C6 keybed plus two octave-shifts each way,
-`Voices.PITCH_LO/HI`, constant; the whole-octave slide it replaced is in git
-history. `Theme.voiceHue` has nine entries (`Voices.OCTAVES`, `test_design`
-holds the count). At ~13px a semitone, colliding NOTE NAMES stagger: the
-`tier` role drops a name within `Voices.LABEL_GAP` of its neighbour one line
-BELOW the bay — down because a raised line covered the knobs' tick dashes.
-`Theme.noteName` is the one note table (middle C is C4). The reasoning is the
-keyboard-visualisation design doc's fourth through sixth addenda.
+**THE AXIS IS ALL OF MIDI, 0..127, AND FIXED** (2026-12-01). The Haken port
+reports the note the ENGINE plays, after the preset's own transposition, so a
+preset an octave down ('distortion guitar') put its bottom octave below the
+C0..C8 axis of the day before. No preset states that offset ahead of the
+notes, so the owner chose the whole wire range. `Voices.PITCH_LO/HI` are
+constant, and the whole-octave slide is in git history. `Theme.voiceHue` has
+eleven entries (`Voices.OCTAVES`; `test_design` holds the count). At ~10px a
+semitone, colliding NOTE NAMES stagger: the `tier` role drops a name within
+`Voices.LABEL_GAP` of its neighbour one line BELOW the bay. It goes down
+because a raised line covered the knobs' tick dashes.
+`Theme.noteName` is the one note table (middle C is C4). **`Voice.pitch`
+measures the bend FROM THE STRIKE**: the same preset sends a full-down member
+bend ahead of each channel's first note and never re-centres it. The
+reasoning is in the keyboard-visualisation design doc's fourth through seventh
+addenda.
 
 **THE LOOPER** (`osmose/core/looper.py`) records a take off the wire,
 strips CC 117/114, and plays any number back at once through one shared

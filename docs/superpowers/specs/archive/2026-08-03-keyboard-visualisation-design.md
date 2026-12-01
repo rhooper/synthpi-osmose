@@ -634,3 +634,29 @@ because a name moved sideways would stand over a note it is not.
 The lane's bars narrowed 4 → 3px for its ~5.7px semitone, and its ruler reads
 nine ticks, C0..C8, off the model as before.
 
+
+## Seventh addendum, 2026-12-01: the axis is all of MIDI
+
+On the panel, on 'distortion guitar', the owner saw C-1 through C1 pile up at
+the left edge. **The Haken port reports the note the ENGINE plays, after the
+preset's own transposition**, not the key: this preset sounds an octave down,
+and played across every octave shift it reached MIDI 1..96 (the panel's own
+MIDI ring, 2026-12-01), so the sixth addendum's C0..C8, which assumed the
+keybed's own notes, lost its bottom octave. No preset parameter this project
+can read states that offset ahead of the notes.
+
+Offered a wider fixed axis, a sliding one, or drawing the Play-port key
+instead, the owner chose **the whole wire range, MIDI 0..127 (C-1..G9),
+still fixed**. Any preset's notes now land on the axis; only a bend can carry
+a pitch past an end, and that still clamps.
+
+The cost is density. A semitone is ~10.1px on the panel and ~4.3px on the
+lane, so the lane's bars narrowed 3 → 2px. The hue table grew to eleven over
+the same arc (~20.4° steps), and the ruler reads C-1..C9. `LABEL_GAP` stays 2
+semitones, which is now ~20.2px against a ~20px name. That is just clear,
+checked in a render on the Pi.
+
+The same day, separately, `Voice.pitch` started measuring the bend from the
+strike. The same preset sends a full-down member bend ahead of each channel's
+first note and never re-centres it, and read from centre that bend put every
+note 48 semitones low. `core/keyboard.py` records it.
