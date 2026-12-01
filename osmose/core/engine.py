@@ -2581,6 +2581,7 @@ class Engine:
         # editor and a fresh dump can never render the same block two ways.
         self._matrix_config[poke_id] = value
         self._patch = {**self._patch, **matrix_facets(self._matrix_config)}
+        self._follow_transpose()
         self.events.publish(PatchDetail(patch=self._patch))
         self.events.publish(ConfigWrite(
             state="sent", poke_id=poke_id, value=value,
@@ -3393,7 +3394,14 @@ class Engine:
         """
         self._patch = patch_from_dump(dump)
         self._matrix_config = dict(dump.matrix)
+        self._follow_transpose()
         self.events.publish(PatchDetail(patch=self._patch))
+
+    def _follow_transpose(self) -> None:
+        """Hand the keyboard the loaded preset's transposition, when the
+        patch states one — so a voice is named by the KEY pressed."""
+        if "transpose" in self._patch:
+            self._keyboard.transpose = self._patch["transpose"]
 
     # ── The initial paint ────────────────────────────────────────────────
 

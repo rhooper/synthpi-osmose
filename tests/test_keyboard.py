@@ -717,6 +717,34 @@ def test_REAL_SHAPE_a_full_down_bend_AT_THE_STRIKE_is_not_a_position():
     assert voice.pitch == pytest.approx(36 + BEND_RANGE_SEMITONES / 4)
 
 
+def test_REAL_SHAPE_a_TRANSPOSED_preset_names_the_KEY_and_still_joins_its_strike():
+    """Measured 2026-12-01, five presets, middle C and top C on each: the
+    Haken note was the key plus the preset's transposition (-24..+24), and
+    the play port named the key. So a voice is named by the key, a bend still
+    moves it from there, and the play port's velocity still finds it."""
+    keys = Keyboard()
+    keys.transpose = -12                   # 'distortion guitar'
+    keys.strike(strike_on(note=60, velocity=53), 1.0)
+    keys.feed(note_on(channel=2, note=48, velocity=127), 1.01)
+    keys.feed(note_on(channel=3, note=72, velocity=127), 1.02)
+    keys.strike(strike_on(note=84, velocity=41), 1.03)   # reaches back
+
+    low, high = keys.voices()
+    assert (low.note, low.pitch, low.velocity, low.velocity_known) == (60, 60.0, 53, True)
+    assert (high.note, high.velocity, high.velocity_known) == (84, 41, True)
+
+
+def test_a_transposition_that_changes_under_a_held_key_does_not_rename_it():
+    keys = Keyboard()
+    keys.transpose = 24
+    keys.feed(note_on(channel=1, note=84), 1.0)
+    keys.transpose = 0
+    voice, = keys.voices()
+    assert voice.note == 60
+    keys.feed(note_off(channel=1, note=84), 1.1)
+    assert keys.voices() == ()
+
+
 def test_channel_pressure_and_poly_pressure_reach_the_same_field():
     """One dimension, two spellings.
 

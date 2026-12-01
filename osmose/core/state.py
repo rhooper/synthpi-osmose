@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass
 
 from ..params.loader import ParamMap
+from ..wire import haken_header
 from ..wire.dump import Cell, Dump
 from ..wire.haken import Mat
 from . import matrix_view
@@ -285,7 +286,7 @@ def matrix_facets(matrix: dict[int, int]) -> dict:
     from, where `matrixColumns` is the same block packed for display.
     """
     view = matrix_view.columns_from(matrix)
-    return {
+    facets = {
         "matrix": len(matrix),
         "matrixColumns": view["columns"],
         "matrixNamed": view["named"],
@@ -293,6 +294,14 @@ def matrix_facets(matrix: dict[int, int]) -> dict:
         "matrixConfig": {str(number): value
                          for number, value in matrix.items()},
     }
+    # The preset's TRANSPOSITION, in semitones — what the Haken port adds to
+    # every key (`Keyboard.transpose`). ABSENT, never 0, when the block does
+    # not carry the id: a dump without stream 20 says nothing about it, and
+    # 0 would be a claim.
+    middle_c = matrix.get(haken_header.value("idMiddleC"))
+    if middle_c is not None:
+        facets["transpose"] = middle_c - haken_header.value("nnMiddleC")
+    return facets
 
 
 def patch_from_dump(dump: Dump) -> dict:

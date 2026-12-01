@@ -166,7 +166,9 @@ class Voice:
     """
 
     channel: int          # zero-based, as it is on the wire
-    note: int             # MIDI note number, 0..127
+    #: The KEY that was pressed, not the note the Haken port named: that one
+    #: is the key plus the preset's own transposition (`Keyboard.transpose`).
+    note: int
     velocity: int         # 0..127 — the strike, when correlated; else as fed
     bend: float           # -1.0..1.0 of BEND_RANGE_SEMITONES
     pressure: float       # 0.0..1.0 — channel pressure, or poly for this note
@@ -220,13 +222,22 @@ class Keyboard:
     """
 
     def __init__(self) -> None:
-        # (channel, note) -> (velocity, started_at, velocity_known,
-        # bend_at_strike). Keyed by
+        # (channel, wire note) -> (velocity, started_at, velocity_known,
+        # bend_at_strike, key). Keyed by
         # the pair rather than by the channel: strict MPE puts one note on a
         # channel, but the same key struck twice before the first release is a
         # real state and a decoder that lost the first note there would drop
         # it silently.
-        self._down: dict[tuple[int, int], tuple[int, float, bool, int]] = {}
+        self._down: dict[tuple[int, int], tuple[int, float, bool, int, int]] = {}
+
+        #: The loaded preset's transposition, in semitones: what the Haken
+        #: port's note number is, minus the key that was pressed. MEASURED
+        #: 2026-12-01 across five presets stored at -24, -12, 0, +12 and
+        #: +24: the Haken note was the key plus exactly that, on every key,
+        #: and the play port named the key. Read off the preset's own
+        #: `idMiddleC` (`state.matrix_facets`); captured per voice at the
+        #: strike, so a preset change under a held key does not rename it.
+        self.transpose = 0
 
         # note -> (velocity, at): strikes off the keybed's own port waiting
         # for the Haken note they belong to. Keyed by NOTE NUMBER because the
@@ -288,13 +299,14 @@ class Keyboard:
             # ports drain in one poll, in either order. Popped even when it
             # is stale: a strike beyond the window is garbage either way, and
             # leaving it would hand its velocity to the NEXT press of the key.
-            strike = self._strikes.pop(message.note, None)
+            key = message.note - self.transpose
+            strike = self._strikes.pop(key, None)
             if strike is not None and now - strike[1] <= STRIKE_WINDOW_S:
                 velocity, known = strike[0], True
             else:
                 velocity, known = message.velocity, False
             self._down[(message.channel, message.note)] = (
-                velocity, now, known, self._bend.get(message.channel, 0))
+                velocity, now, known, self._bend.get(message.channel, 0), key)
             self.notes_played += 1
             self._onsets.append(now)
             self.last_played_at = now
@@ -376,8 +388,9 @@ class Keyboard:
         the other side: real velocity, no expression fractions, channels
         allocated independently. It must not create voices — that would draw
         every note twice — so this reads exactly one thing from it, the
-        note-on, and joins it to the Haken stream BY NOTE NUMBER, which is the
-        one coordinate the two wires agree about.
+        note-on, and joins it to the Haken stream BY KEY — the play port's
+        note, and the Haken note less the preset's transposition, which is
+        the one coordinate the two wires agree about.
 
         THE JOIN'S FAILURE MODE, STATED: a fast re-strike of one key inside
         `STRIKE_WINDOW_S` where the two ports happen to interleave out of
@@ -404,14 +417,15 @@ class Keyboard:
         # same poll. Most recent unclaimed voice of this key wins.
         claimed = None
         claimed_at = -1.0
-        for key, (_velocity, at, known, _strike_bend) in self._down.items():
-            if key[1] != note or known or now - at > STRIKE_WINDOW_S:
+        for wire, (_velocity, at, known, _strike_bend, key) in self._down.items():
+            if key != note or known or now - at > STRIKE_WINDOW_S:
                 continue
             if at > claimed_at:
-                claimed, claimed_at = key, at
+                claimed, claimed_at = wire, at
         if claimed is not None:
+            _v, _at, _k, strike_bend, key = self._down[claimed]
             self._down[claimed] = (message.velocity, claimed_at, True,
-                                   self._down[claimed][3])
+                                   strike_bend, key)
             self._changed = True
             return True
         self._strikes[note] = (message.velocity, now)
@@ -475,15 +489,15 @@ class Keyboard:
     # ── The cold path ────────────────────────────────────────────────────
 
     def voices(self) -> tuple[Voice, ...]:
-        """Everything sounding, lowest note first.
+        """Everything sounding, lowest key first.
 
         SORTED HERE so that a caller drawing them does not have to, and by
-        (note, channel) rather than by note alone: the same note number on two
+        (key, channel) rather than by key alone: the same note number on two
         channels is a real MPE state, and a picture whose items swap places
         between frames for no reason is a picture that flickers.
         """
         return tuple(
-            Voice(channel=channel, note=note, velocity=velocity,
+            Voice(channel=channel, note=key, velocity=velocity,
                   bend=self._bend.get(channel, 0) / _BEND_FULL,
                   # CLAMPED, because a full 7-bit value carrying a fraction is
                   # 16383 against a full scale of 16256 — a hair over 1.0, and
@@ -493,8 +507,9 @@ class Keyboard:
                   slide=min(1.0, self._slide.get(channel, 0) / _FRAC_FULL),
                   started_at=at, velocity_known=known,
                   strike_bend=strike_bend / _BEND_FULL)
-            for (channel, note), (velocity, at, known, strike_bend)
-            in sorted(self._down.items(), key=lambda item: item[0][::-1])
+            for (channel, _wire), (velocity, at, known, strike_bend, key)
+            in sorted(self._down.items(),
+                      key=lambda item: (item[1][4], item[0][0]))
         )
 
     def take_change(self) -> bool:

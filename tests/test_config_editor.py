@@ -561,3 +561,14 @@ def test_NOTHING_the_editor_adds_is_under_the_finger_minimum(surface):
     sweep("a count editor", floor=4)           # 4 step chips + BACK
 
 
+
+
+def test_the_patch_states_the_TRANSPOSITION_only_when_the_block_carries_it():
+    """`idMiddleC` less `nnMiddleC`: 'distortion guitar' stores 48, an octave
+    down. A block without the id says nothing, and 0 would be a claim."""
+    from osmose.core.state import matrix_facets
+    from osmose.wire import haken_header
+    middle_c = haken_header.value("idMiddleC")
+    assert matrix_facets({middle_c: 48})["transpose"] == -12
+    assert matrix_facets({middle_c: 84})["transpose"] == 24
+    assert "transpose" not in matrix_facets({})
