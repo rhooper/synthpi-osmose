@@ -179,6 +179,10 @@ class Voice:
     #: not spend a dimension on a value this flag disowns: the honest fallback
     #: is pressure, which is today's picture.
     velocity_known: bool = False
+    #: `bend` as it stood when the note STRUCK, same units. `pitch` measures
+    #: the glide FROM here — see there for why the strike's own bend is not
+    #: a position.
+    strike_bend: float = 0.0
 
     @property
     def bend_semitones(self) -> float:
@@ -192,8 +196,18 @@ class Voice:
         the pitch under a finger is continuous, and a picture drawn on note
         numbers alone would show a keyboard being played by somebody who never
         moves.
+
+        THE BEND IS MEASURED FROM THE STRIKE, NOT FROM CENTRE (2026-12-01).
+        The Haken stream names the nearest note at the strike, so a real
+        starting bend is under half a semitone and dropping it costs at most
+        that. What it buys: on 'distortion guitar' (`BendRange` 107, MPE+)
+        the Osmose sends a full-down bend, -8192, ahead of the first note on
+        each member channel and never re-centres it, and read from centre
+        that put every note 48 semitones low — an A2..C1 run at pitch -3..-24,
+        all clamped to the axis's left edge. What -8192 MEANS there is
+        unanswered; a glide after the strike is still drawn either way.
         """
-        return self.note + self.bend * BEND_RANGE_SEMITONES
+        return self.note + (self.bend - self.strike_bend) * BEND_RANGE_SEMITONES
 
 
 class Keyboard:
@@ -206,12 +220,13 @@ class Keyboard:
     """
 
     def __init__(self) -> None:
-        # (channel, note) -> (velocity, started_at, velocity_known). Keyed by
+        # (channel, note) -> (velocity, started_at, velocity_known,
+        # bend_at_strike). Keyed by
         # the pair rather than by the channel: strict MPE puts one note on a
         # channel, but the same key struck twice before the first release is a
         # real state and a decoder that lost the first note there would drop
         # it silently.
-        self._down: dict[tuple[int, int], tuple[int, float, bool]] = {}
+        self._down: dict[tuple[int, int], tuple[int, float, bool, int]] = {}
 
         # note -> (velocity, at): strikes off the keybed's own port waiting
         # for the Haken note they belong to. Keyed by NOTE NUMBER because the
@@ -278,7 +293,8 @@ class Keyboard:
                 velocity, known = strike[0], True
             else:
                 velocity, known = message.velocity, False
-            self._down[(message.channel, message.note)] = (velocity, now, known)
+            self._down[(message.channel, message.note)] = (
+                velocity, now, known, self._bend.get(message.channel, 0))
             self.notes_played += 1
             self._onsets.append(now)
             self.last_played_at = now
@@ -388,13 +404,14 @@ class Keyboard:
         # same poll. Most recent unclaimed voice of this key wins.
         claimed = None
         claimed_at = -1.0
-        for key, (_velocity, at, known) in self._down.items():
+        for key, (_velocity, at, known, _strike_bend) in self._down.items():
             if key[1] != note or known or now - at > STRIKE_WINDOW_S:
                 continue
             if at > claimed_at:
                 claimed, claimed_at = key, at
         if claimed is not None:
-            self._down[claimed] = (message.velocity, claimed_at, True)
+            self._down[claimed] = (message.velocity, claimed_at, True,
+                                   self._down[claimed][3])
             self._changed = True
             return True
         self._strikes[note] = (message.velocity, now)
@@ -474,8 +491,9 @@ class Keyboard:
                   # end of the bar under the hardest press it will ever see.
                   pressure=min(1.0, self._pressure.get(channel, 0) / _FRAC_FULL),
                   slide=min(1.0, self._slide.get(channel, 0) / _FRAC_FULL),
-                  started_at=at, velocity_known=known)
-            for (channel, note), (velocity, at, known)
+                  started_at=at, velocity_known=known,
+                  strike_bend=strike_bend / _BEND_FULL)
+            for (channel, note), (velocity, at, known, strike_bend)
             in sorted(self._down.items(), key=lambda item: item[0][::-1])
         )
 

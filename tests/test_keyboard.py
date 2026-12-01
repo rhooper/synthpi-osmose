@@ -697,6 +697,26 @@ def test_pitch_bend_is_normalised_and_reported_in_semitones():
     assert voice.pitch == pytest.approx(60 + BEND_RANGE_SEMITONES, abs=0.1)
 
 
+def test_REAL_SHAPE_a_full_down_bend_AT_THE_STRIKE_is_not_a_position():
+    """'distortion guitar' (BendRange 107, MPE+), off the panel's own ring,
+    2026-12-01: `ch2 bend -8192` immediately ahead of `ch2 note on 36`, and
+    no bend on that channel again. Read from centre that is 48 semitones
+    down and every note clamps to the axis's left edge. `bend` still reports
+    the wire; `pitch` measures the glide from the strike, which still moves.
+    """
+    keys = Keyboard()
+    keys.feed(mido.Message("pitchwheel", channel=1, pitch=-8192), 1.0)
+    keys.feed(note_on(channel=1, note=36), 1.0)
+
+    voice, = keys.voices()
+    assert voice.bend == -1.0
+    assert voice.pitch == 36.0
+
+    keys.feed(mido.Message("pitchwheel", channel=1, pitch=-8192 + 2048), 1.1)
+    voice, = keys.voices()
+    assert voice.pitch == pytest.approx(36 + BEND_RANGE_SEMITONES / 4)
+
+
 def test_channel_pressure_and_poly_pressure_reach_the_same_field():
     """One dimension, two spellings.
 
