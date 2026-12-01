@@ -70,14 +70,14 @@ Item {
     property int fadeMs: 1200
 
     property int index: 0
-    readonly property int count: 7
+    readonly property int count: 8
 
     // The names are for the tests and for anyone reading a log, not for the
     // screen. Nothing here is labelled: a screensaver that captions itself is
     // a screensaver you read instead of ignore.
     readonly property var names: ["lissajous", "partials", "chladni",
                                   "aurora", "arpeggio", "horizon",
-                                  "reactor"]
+                                  "reactor", "constellation"]
 
     // A piece with nothing true to say yields its slot. A piece reading live
     // data can have nothing to draw, and a whole dwell of deliberate nothing
@@ -308,7 +308,8 @@ Item {
                        : root.index === 3 ? aurora
                        : root.index === 4 ? arpeggio
                        : root.index === 5 ? horizon
-                       : reactor
+                       : root.index === 6 ? reactor
+                       : constellation
     }
 
     // ── 1. LISSAJOUS ────────────────────────────────────────────────────
@@ -1049,5 +1050,14 @@ Item {
     Component {
         id: reactor
         ReactorSaver { active: root.active }
+    }
+
+    // ── 8. CONSTELLATION ────────────────────────────────────────────────
+    // The patch as a turning star map, the notes as light racing through
+    // its own wiring.
+    // Design: docs/superpowers/specs/2026-12-01-patch-savers-design.md §6.3.
+    Component {
+        id: constellation
+        ConstellationSaver { active: root.active }
     }
 }

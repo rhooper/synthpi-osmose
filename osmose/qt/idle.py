@@ -112,7 +112,8 @@ PERIOD_S = 1.0
 #: is the `--saver -1` fault — a count restated in a second file going stale in
 #: exactly the change that makes it matter.
 SAVER_PIECES = ("lissajous", "partials", "chladni",
-                "aurora", "arpeggio", "horizon", "reactor")
+                "aurora", "arpeggio", "horizon", "reactor",
+                "constellation")
 
 #: `--saver-order random` — the reserved word that asks for the DEFAULT
 #: cycling, a random draw over all the pieces avoiding the last 3 shown. It

@@ -11,6 +11,8 @@ piece, and the Rectangle budget.
 import pytest
 
 from osmose.qt import probe
+from osmose.wire import haken
+from osmose.wire.dump import Cell
 
 from .surface import Surface, run_for, sample_cells
 from .test_screensaver import _as_list
@@ -51,7 +53,7 @@ def rectangles(root):
     return count
 
 
-PIECES = ["horizon", "reactor"]
+PIECES = ["horizon", "reactor", "constellation"]
 
 
 @pytest.mark.parametrize("name", PIECES)
@@ -113,3 +115,29 @@ def test_a_strike_fires_a_spike_and_flashes_the_touched_bars(surface):
             assert bar.property("flash") > 0, "a touched bar did not flash"
         else:
             assert bar.property("flash") == 0, "an untouched bar flashed"
+
+
+def _three_links(touched):
+    """Three links from two source rows; `touched` of them carry an axis."""
+    V = haken.CellValue
+    noise, osc = haken.MATRIX_ROWS.index("Noise"), haken.MATRIX_ROWS.index("OscFil1")
+    values = [V.X, V.FORMULA_A, V.ONE][:touched] + [V.ONE] * (3 - touched)
+    return {(noise, 20): Cell(value=values[0]), (osc, 21): Cell(value=values[1]),
+            (osc, 30): Cell(value=values[2])}
+
+
+def test_a_strike_launches_packets_from_touched_links(surface):
+    surface.models.matrix.set_cells(_three_links(touched=2))
+    _, root = put_up(surface, "constellation")
+    assert visible_named(root, "constellationPacket") == []
+    surface.models.note_echo.struck.emit(60, 4, 0.7, True)
+    run_for(0.1)
+    assert len(visible_named(root, "constellationPacket")) == 2
+
+
+def test_an_all_constant_patch_launches_from_every_link(surface):
+    surface.models.matrix.set_cells(_three_links(touched=0))
+    _, root = put_up(surface, "constellation")
+    surface.models.note_echo.struck.emit(60, 4, 0.7, True)
+    run_for(0.1)
+    assert len(visible_named(root, "constellationPacket")) == 3

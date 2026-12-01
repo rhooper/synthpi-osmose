@@ -824,6 +824,11 @@ WELL_KNOWN: dict[str, str] = {
 #: So these are checked for AT LEAST ONE, and every test that uses them has to
 #: say which it means — `find_all()`, not `find()`.
 REPEATED: dict[str, str] = {
+    "saverConstellation": "the constellation screensaver piece's root — the "
+                          "patch as a turning star map, the notes as light "
+                          "through its wiring (patch-savers design §6.3).",
+    "constellationPacket": "one of the constellation's 96 pooled packets of "
+                           "light; visible only while it is travelling.",
     "saverReactor": "the reactor screensaver piece's root — the patch as a "
                     "turning console, the notes as a polar piano roll "
                     "(patch-savers design §6.2).",
@@ -1362,6 +1367,10 @@ REPEATED: dict[str, str] = {
 #:
 #: An exemption is only honest with the map that justifies it named beside it.
 UNREACHABLE: dict[str, str] = {
+    "saverConstellation": "the screensaver's Loader holding the "
+                          "constellation piece, where no resting fixture is",
+    "constellationPacket": "inside the constellation piece, which no resting "
+                           "fixture loads",
     "saverReactor": "the screensaver's Loader holding the reactor piece, "
                     "where no resting fixture ever is",
     "reactorSpike": "inside the reactor piece, which no resting fixture loads",
