@@ -24,6 +24,7 @@ from .eventlog import Log
 from .library import Library
 from .looper import Looper
 from .matrix import Matrix
+from .note_echo import NoteEcho
 from .params import Params
 from .remote import Remote
 from .spectrogram import Spectrogram
@@ -37,5 +38,5 @@ from .wifi import Wifi
 from .wire import Wire
 
 __all__ = ["CurrentPreset", "Device", "Library", "Log", "Looper", "Matrix",
-           "Params", "Remote", "Spectrogram", "Stale", "Stash", "Transport",
-           "Ui", "ViewState", "Voices", "Wifi", "Wire"]
+           "NoteEcho", "Params", "Remote", "Spectrogram", "Stale", "Stash",
+           "Transport", "Ui", "ViewState", "Voices", "Wifi", "Wire"]

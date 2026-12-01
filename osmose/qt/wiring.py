@@ -547,6 +547,8 @@ class Wiring:
         resets the rows. See `models/voices.py`.
         """
         self._models.voices.set_voices(event.voices, event.at)
+        # ...and the screensavers' strikes, off the same event.
+        self._models.note_echo.set_voices(event.voices, event.at)
 
     def _on_stash(self, event: ev.StashChanged) -> None:
         """The parked patches moved. The whole list, every time — it is at most

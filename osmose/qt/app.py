@@ -465,7 +465,8 @@ def build_shell(param_map, *, no_midi: bool = False,
     control.attach_model(models.remote)
     timers = Timers(engine, on_frame=on_frame, reloader=reloader,
                     pollers=[idle, models.matrix, models.log, models.wire,
-                             models.spectrogram, control, models.wifi],
+                             models.spectrogram, models.note_echo, control,
+                             models.wifi],
                     parent=parent)
 
     # `--fake-wifi` is the bench and the suite: no nmcli, no thread, the same
