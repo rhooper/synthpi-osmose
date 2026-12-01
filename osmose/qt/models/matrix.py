@@ -477,8 +477,20 @@ class Matrix(QObject):
                  "muted": p.muted, "kind": p.kind, "section": p.section,
                  "brief": p.brief,
                  # Same set `grid`'s own cells carry it off.
-                 "edited": (p.row, p.col) in edited}
+                 "edited": (p.row, p.col) in edited,
+                 # The screensavers' two (patch-savers design §5.3): how big
+                 # to draw it, and whether playing reaches it.
+                 "magnitude": patch_points.magnitude(p),
+                 "touched": patch_points.touched(p)}
                 for p in patch_points.points(self._shown)]
+
+    @Property(list, notify=patchChanged)
+    def sources(self) -> list:
+        """Every source ROW the patch uses, with its family — rows have no
+        section, so this is what colours one (patch-savers design §6.3)."""
+        rows = sorted({p.row for p in patch_points.points(self._shown)})
+        return [{"row": row, "family": patch_points.row_family(row)}
+                for row in rows]
 
     @Property(list, notify=patchChanged)
     def chains(self) -> list:

@@ -487,3 +487,60 @@ def test_row_choices_names_all_seventeen_and_marks_what_is_USED():
     assert used[0]["count"] == 2
     assert all(c["name"] and c["note"] for c in choices), \
         "a row named and unexplained is the thing MATRIX_ROW_NOTES exists for"
+
+
+# ── What the screensavers read (patch-savers design §5.3) ────────────────────
+
+def _pt(value, **kw):
+    return patch_points.Point(0, 20, value, **kw)
+
+
+def test_magnitude_is_the_points_own_number_or_a_size_by_kind():
+    V, m = haken.CellValue, patch_points.magnitude
+    assert m(_pt(V.DECIMAL, dec_hi=25)) == pytest.approx(0.25)
+    assert m(_pt(V.ONE)) == pytest.approx(1 / 9)
+    assert m(_pt(V.NINE)) == pytest.approx(1.0)
+    assert m(_pt(V.SQUARE)) == pytest.approx(0.7)
+    assert m(_pt(V.CUBE)) == pytest.approx(0.85)
+    assert m(_pt(V.X)) == pytest.approx(1.0)
+    assert m(_pt(V.FORMULA_A)) == pytest.approx(0.8)
+    assert m(_pt(V.FORMULA_V_PRIME)) == pytest.approx(0.8)
+
+
+def test_touched_is_where_playing_enters():
+    V, t = haken.CellValue, patch_points.touched
+    assert t(_pt(V.W))
+    assert t(_pt(V.FORMULA_A))
+    assert t(_pt(V.FORMULA_A_PRIME))
+    assert not t(_pt(V.ONE))
+    assert not t(_pt(V.DECIMAL, dec_hi=50))
+
+
+def test_every_source_row_has_a_family():
+    rows, family = haken.MATRIX_ROWS, patch_points.row_family
+    assert len(patch_points.ROW_FAMILIES) == 6
+    assert {family(r) for r in range(len(rows))} <= set(patch_points.ROW_FAMILIES)
+    assert family(rows.index("Noise")) == "other"
+    assert family(rows.index("Multiply")) == "other"
+    assert family(rows.index("OscFil3")) == "oscfil"
+    assert family(rows.index("BankB")) == "bank"
+    assert family(rows.index("AudioR")) == "audio"
+    assert family(rows.index("SubL")) == "sub"
+    assert family(rows.index("NegDirect")) == "direct"
+
+
+def test_the_matrix_model_hands_the_savers_magnitude_touched_and_sources():
+    from osmose.qt.models.matrix import Matrix
+
+    from .surface import app
+    app()
+    V = haken.CellValue
+    noise, osc2 = haken.MATRIX_ROWS.index("Noise"), haken.MATRIX_ROWS.index("OscFil2")
+    model = Matrix()
+    model.set_cells({(noise, 20): Cell(value=V.X), (osc2, 21): Cell(value=V.ONE)})
+    by_row = {p["row"]: p for p in model.points}
+    assert by_row[noise]["touched"] is True
+    assert by_row[noise]["magnitude"] == pytest.approx(1.0)
+    assert by_row[osc2]["touched"] is False
+    assert sorted((s["row"], s["family"]) for s in model.sources) == [
+        (noise, "other"), (osc2, "oscfil")]

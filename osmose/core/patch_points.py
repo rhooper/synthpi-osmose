@@ -1942,3 +1942,49 @@ def value_palette() -> list[dict]:
         rows.append(("", letters[WINDOW:]))
 
     return [{"name": name, "cells": cells} for name, cells in rows]
+
+
+# ── What the screensavers read ────────────────────────────────────────────────
+# docs/superpowers/specs/2026-12-01-patch-savers-design.md §5.3. A point's
+# `value` is a CODE, never an amount, so a drawing that wants a size gets one
+# here — the point's own number where it carries one, a fixed size by kind
+# otherwise — and never decodes cell values in QML.
+
+#: The fixed sizes, by what the value is. An axis is the whole of playing; a
+#: formula is built from the axes; a power reshapes its row.
+_SIZE_BY_KIND = {"axis": 1.0, "formula": 0.8, "formula_prime": 0.8}
+
+
+def magnitude(point: Point) -> float:
+    """0..1 — how BIG a drawing should make this point."""
+    value = haken.CellValue
+    if point.value == value.DECIMAL:
+        return point.decimal
+    if value.ONE <= point.value <= value.NINE:
+        return (point.value - value.ONE + 1) / 9
+    if point.value == value.SQUARE:
+        return 0.7
+    if point.value == value.CUBE:
+        return 0.85
+    return _SIZE_BY_KIND.get(point.kind, 0.5)
+
+
+def touched(point: Point) -> bool:
+    """Whether PLAYING reaches this point: its value is an axis (W/X/Y/Z) or
+    a formula, which is built from the axes. Rows are signal sources, not the
+    performance — this is where the hands enter the matrix."""
+    return point.kind in ("axis", "formula", "formula_prime")
+
+
+#: The source rows' families, for colouring a row that has no section.
+ROW_FAMILIES = ("oscfil", "bank", "audio", "sub", "direct", "other")
+
+
+def row_family(row: int) -> str:
+    name = haken.row_name(row)
+    for prefix, family in (("OscFil", "oscfil"), ("Bank", "bank"),
+                           ("Audio", "audio"), ("Sub", "sub"),
+                           ("Direct", "direct"), ("NegDirect", "direct")):
+        if name.startswith(prefix):
+            return family
+    return "other"
