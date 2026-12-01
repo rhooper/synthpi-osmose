@@ -166,4 +166,19 @@ Item {
             anchors.bottomMargin: -model.tier * root.linePitch
         }
     }
+
+    // THE PRESET'S TRANSPOSITION, at the end of the line, while notes sound
+    // and only when it has one. The names above are the KEYS pressed; this
+    // says the sound is elsewhere (`-1 OCT`). One of two homes being tried,
+    // with `PresetPanel`'s badge beside the name; the owner keeps whichever
+    // fits. It rides this item's own fade, so it comes and goes with them.
+    Text {
+        objectName: "voiceTranspose"
+        text: CurrentPreset.transposeLabel
+        visible: text !== ""
+        anchors { right: parent.right; rightMargin: Theme.gap
+                  bottom: parent.bottom }
+        color: Theme.inkDim
+        font { family: Theme.faceNarrow; pixelSize: Theme.sizeNote }
+    }
 }

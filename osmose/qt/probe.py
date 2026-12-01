@@ -126,6 +126,10 @@ WELL_KNOWN: dict[str, str] = {
     "patchRibbon": "the badge: sixty-one stripes, one per matrix column, one "
                    "device pixel each. Hidden and NOT removed when stale, "
                    "because dropping its 8px slides the name up under the eye.",
+    "presetTranspose": "the loaded preset's transposition beside its "
+                       "name — `\u22121 OCT`, `+4 ST` — shown only when it "
+                       "has one. On trial against `voiceTranspose`; the "
+                       "owner keeps whichever fits.",
     "presetName": "the name, at 40px shrinking to 28 rather than eliding. "
                   "Asserted to be hidden rather than BLANKED when stale: the "
                   "type shrinks to fit, so an empty string re-lays-out the "
@@ -761,6 +765,11 @@ WELL_KNOWN: dict[str, str] = {
                      "only ever show where the chassis is; idle it does not "
                      "exist at all (count 0 empties its Repeater). The KEYS "
                      "lane stays the readout — this is presence.",
+    "voiceTranspose": "the loaded preset's transposition at the right end "
+                      "of the note-name line, while notes sound and only "
+                      "when it has one: the names are the KEYS, this says "
+                      "the sound is elsewhere. On trial against "
+                      "`presetTranspose`.",
     "voiceNotes": "the note names — the band that says WHICH note is being "
                   "played, one line of type bottom-aligned to the macro "
                   "bay's own bottom edge (the owner's alignment) with the x "

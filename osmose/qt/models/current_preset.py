@@ -55,6 +55,15 @@ from ...core import matrix_view
 from ...core import tags as preset_tags
 
 
+def transpose_label(semitones: int) -> str:
+    """`CurrentPreset.transposeLabel`'s wording, testable without Qt."""
+    if not semitones:
+        return ""
+    sign = "+" if semitones > 0 else "\u2212"
+    size = abs(semitones)
+    return (f"{sign}{size // 12} OCT" if size % 12 == 0
+            else f"{sign}{size} ST")
+
 class CurrentPreset(QObject):
     """The loaded preset's identity, address, badge and patch.
 
@@ -253,6 +262,14 @@ class CurrentPreset(QObject):
         if patch != self._patch:
             self._patch = dict(patch)
             self.patchChanged.emit()
+
+    @Property(str, notify=patchChanged)
+    def transposeLabel(self) -> str:
+        """The preset's transposition, for the two badges that state it —
+        "" when it has none or the patch has not said. Whole octaves read as
+        octaves (`-1 OCT`), anything else in semitones (`+4 ST`); the minus
+        is U+2212, the sign and not a hyphen."""
+        return transpose_label(self._patch.get("transpose", 0))
 
     @Property("QVariant", constant=True)
     def matrixView(self) -> dict:

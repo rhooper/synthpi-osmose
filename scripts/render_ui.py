@@ -608,6 +608,11 @@ def build_v2(app, args, param_map):
     from tests.surface import sample_voices
     models.voices.set_voices(invented_voices(args.voices) if args.voices
                              else sample_voices())
+    # ...and a TRANSPOSED preset, for the badges that state it: the patch
+    # the fixture seeded, with only the offset changed.
+    if args.transpose:
+        models.current.set_patch({**models.current.patch,
+                                  "transpose": args.transpose})
 
     # THE MODALS, driven through `ViewState` rather than by poking the window.
     # That is the whole reason `ViewState` does double duty — it is the stable
@@ -1339,6 +1344,11 @@ def main() -> int:
                              "which is what makes it genuinely empty rather "
                              "than the seeded one this script otherwise "
                              "always builds (implies --wire)")
+    parser.add_argument("--transpose", metavar="SEMITONES", type=int,
+                        default=0,
+                        help="the loaded preset's transposition, as its "
+                             "patch would state it — `--transpose -12` shows "
+                             "the -1 OCT badges. INVENTED, like --voices")
     parser.add_argument("--voices", metavar="NOTES", default=None,
                         help="what is sounding, as note NAMES — "
                              "`--voices 'F#4,G4,A#4,B4'`. The default is the "

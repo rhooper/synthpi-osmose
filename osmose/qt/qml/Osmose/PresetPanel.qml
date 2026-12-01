@@ -165,44 +165,67 @@ Item {
                 width: parent.width - parent.nameLane
                 spacing: 4
 
-                Text {
-                    id: presetNameText
-                    objectName: "presetName"
-                    // ...AND THE SAVED SETTING ON IT, while one is applied —
-                    // the same line, because a setting is not a different
-                    // sound but this one as somebody left it. It shrinks with
-                    // the name rather than taking a row: the column has no
-                    // row to give.
-                    text: CurrentPreset.setting !== ""
-                          ? CurrentPreset.name + " \u00b7 " + CurrentPreset.setting
-                          : CurrentPreset.name
-                    // The macro hue while a dump is on the wire: the name is the
-                    // largest thing on the panel, so it is where "this is being
-                    // re-read" can be said without adding anything.
-                    color: Device.syncing
-                           ? Theme.categoryColour("macro", true, false) : Theme.ink
-                    // Nothing is known about the slot — not even its name — so the
-                    // previous preset's is not left standing in for it. Invisible
-                    // rather than blanked; see the header.
-                    opacity: Stale.name ? 0 : 1
-                    Behavior on opacity { NumberAnimation { duration: Theme.easeExternal } }
-                    // THE INNER COLUMN'S WIDTH, which is the row's less the
-                    // buttons' lane — the lane the (i)'s 44px margin became, on
-                    // the row that needs it, so the tag lane below keeps the
-                    // whole panel.
+                // THE NAME, AND THE PRESET'S TRANSPOSITION BESIDE IT when it
+                // has one (`-1 OCT`). The note names on the panel are the KEYS
+                // pressed, and this is what says the sound is elsewhere. One
+                // of two homes being tried, with `VoiceNotes`' chip; the
+                // owner keeps whichever fits.
+                Item {
                     width: parent.width
-                    horizontalAlignment: Text.AlignLeft
-                    elide: Text.ElideRight
-                    // Shrinks to fit rather than eliding: the longest name in the
-                    // scanned library ("transitor shimmer keys", 22 chars) overruns
-                    // this panel at 40px, and a name cut short is useless where a
-                    // slightly smaller one is not. The floor keeps a pathological
-                    // name from dwindling to a caption; elide stays as the backstop
-                    // past it.
-                    fontSizeMode: Text.HorizontalFit
-                    minimumPixelSize: 28
-                    font { family: Theme.faceLabel; pixelSize: 40; weight: Font.Medium }
-                    Behavior on color { ColorAnimation { duration: Theme.easeTouch } }
+                    height: presetNameText.height
+
+                    Text {
+                        id: presetNameText
+                        objectName: "presetName"
+                        // ...AND THE SAVED SETTING ON IT, while one is applied —
+                        // the same line, because a setting is not a different
+                        // sound but this one as somebody left it. It shrinks with
+                        // the name rather than taking a row: the column has no
+                        // row to give.
+                        text: CurrentPreset.setting !== ""
+                              ? CurrentPreset.name + " \u00b7 " + CurrentPreset.setting
+                              : CurrentPreset.name
+                        // The macro hue while a dump is on the wire: the name is the
+                        // largest thing on the panel, so it is where "this is being
+                        // re-read" can be said without adding anything.
+                        color: Device.syncing
+                               ? Theme.categoryColour("macro", true, false) : Theme.ink
+                        // Nothing is known about the slot — not even its name — so the
+                        // previous preset's is not left standing in for it. Invisible
+                        // rather than blanked; see the header.
+                        opacity: Stale.name ? 0 : 1
+                        Behavior on opacity { NumberAnimation { duration: Theme.easeExternal } }
+                        // THE INNER COLUMN'S WIDTH, which is the row's less the
+                        // buttons' lane — the lane the (i)'s 44px margin became, on
+                        // the row that needs it, so the tag lane below keeps the
+                        // whole panel.
+                        width: parent.width - (presetTranspose.visible
+                                               ? presetTranspose.width + 8 : 0)
+                        horizontalAlignment: Text.AlignLeft
+                        elide: Text.ElideRight
+                        // Shrinks to fit rather than eliding: the longest name in the
+                        // scanned library ("transitor shimmer keys", 22 chars) overruns
+                        // this panel at 40px, and a name cut short is useless where a
+                        // slightly smaller one is not. The floor keeps a pathological
+                        // name from dwindling to a caption; elide stays as the backstop
+                        // past it.
+                        fontSizeMode: Text.HorizontalFit
+                        minimumPixelSize: 28
+                        font { family: Theme.faceLabel; pixelSize: 40; weight: Font.Medium }
+                        Behavior on color { ColorAnimation { duration: Theme.easeTouch } }
+                    }
+
+                    Text {
+                        id: presetTranspose
+                        objectName: "presetTranspose"
+                        text: CurrentPreset.transposeLabel
+                        visible: text !== "" && !Stale.name
+                        anchors { right: parent.right
+                                  baseline: presetNameText.baseline }
+                        color: Theme.inkDim
+                        font { family: Theme.faceLabel; pixelSize: Theme.sizeLabel
+                               weight: Font.Medium }
+                    }
                 }
 
                 // THE CREDIT, under the name it credits. This is the panel's copy

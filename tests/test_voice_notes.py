@@ -460,3 +460,28 @@ def test_a_SEMITONE_neighbour_drops_ONE_line_below_and_keeps_its_x(surface):
     assert abs(drop - notes.property("linePitch")) < 0.6, drop
     floor = scene_bottom(surface.named("macroBay"))
     assert scene_bottom(low) <= floor, "the BASELINE name left the bay"
+
+
+# ── The transposition, stated where the names are ────────────────────────
+
+
+@pytest.mark.parametrize("transpose, said", [(-12, "−1 OCT"),
+                                             (24, "+2 OCT"), (4, "+4 ST")])
+def test_a_TRANSPOSED_preset_is_stated_at_the_line_end_AND_beside_the_name(
+        surface, transpose, said):
+    """The names are the KEYS pressed, so the sound being elsewhere has to be
+    said. Two homes on trial (the owner's call): the end of this line, and
+    beside the preset's name."""
+    surface.models.current.set_patch({"transpose": transpose})
+    surface.settle()
+    for name in ("voiceTranspose", "presetTranspose"):
+        badge = surface.named(name)
+        assert badge.property("visible"), name
+        assert badge.property("text") == said
+
+
+def test_an_UNTRANSPOSED_preset_wears_no_badge(surface):
+    surface.models.current.set_patch({"transpose": 0})
+    surface.settle()
+    assert not surface.named("voiceTranspose").property("visible")
+    assert not surface.named("presetTranspose").property("visible")
