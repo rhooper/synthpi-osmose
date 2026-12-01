@@ -470,8 +470,8 @@ def test_a_SEMITONE_neighbour_drops_ONE_line_below_and_keeps_its_x(surface):
 def test_a_TRANSPOSED_preset_is_stated_at_the_line_end_AND_beside_the_name(
         surface, transpose, said):
     """The names are the KEYS pressed, so the sound being elsewhere has to be
-    said. Two homes on trial (the owner's call): the end of this line, and
-    beside the preset's name."""
+    said, in two places the owner kept: the end of this line, and beside
+    the preset's name."""
     surface.models.current.set_patch({"transpose": transpose})
     surface.settle()
     for name in ("voiceTranspose", "presetTranspose"):

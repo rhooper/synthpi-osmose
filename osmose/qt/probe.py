@@ -128,8 +128,8 @@ WELL_KNOWN: dict[str, str] = {
                    "because dropping its 8px slides the name up under the eye.",
     "presetTranspose": "the loaded preset's transposition beside its "
                        "name — `\u22121 OCT`, `+4 ST` — shown only when it "
-                       "has one. On trial against `voiceTranspose`; the "
-                       "owner keeps whichever fits.",
+                       "has one. Always on, where `voiceTranspose` fades "
+                       "with the notes; the owner kept both.",
     "presetName": "the name, at 40px shrinking to 28 rather than eliding. "
                   "Asserted to be hidden rather than BLANKED when stale: the "
                   "type shrinks to fit, so an empty string re-lays-out the "
@@ -768,8 +768,7 @@ WELL_KNOWN: dict[str, str] = {
     "voiceTranspose": "the loaded preset's transposition at the right end "
                       "of the note-name line, while notes sound and only "
                       "when it has one: the names are the KEYS, this says "
-                      "the sound is elsewhere. On trial against "
-                      "`presetTranspose`.",
+                      "the sound is elsewhere. Fades with the names.",
     "voiceNotes": "the note names — the band that says WHICH note is being "
                   "played, one line of type bottom-aligned to the macro "
                   "bay's own bottom edge (the owner's alignment) with the x "

@@ -169,9 +169,9 @@ Item {
 
     // THE PRESET'S TRANSPOSITION, at the end of the line, while notes sound
     // and only when it has one. The names above are the KEYS pressed; this
-    // says the sound is elsewhere (`-1 OCT`). One of two homes being tried,
-    // with `PresetPanel`'s badge beside the name; the owner keeps whichever
-    // fits. It rides this item's own fade, so it comes and goes with them.
+    // says the sound is elsewhere (`-1 OCT`). It rides this item's own fade,
+    // so it comes and goes with them — the owner's reason for keeping it
+    // beside `PresetPanel`'s always-on badge.
     Text {
         objectName: "voiceTranspose"
         text: CurrentPreset.transposeLabel

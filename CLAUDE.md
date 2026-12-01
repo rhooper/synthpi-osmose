@@ -1335,9 +1335,9 @@ on five presets). `state.matrix_facets` states it as `transpose` and
 `Keyboard.transpose` takes it off, so a voice's `note` is the KEY pressed —
 which is also what lets the play port's velocity find a transposed note. Only
 the octave buttons move a note along the axis. The transposition is shown as a
-badge (`−1 OCT`, `+4 ST`), on trial in two places — beside the preset name
-(`presetTranspose`) and at the note line's end (`voiceTranspose`) — until the
-owner keeps one. `Theme.voiceHue` has nine entries (`Voices.OCTAVES`;
+badge (`−1 OCT`, `+4 ST`) in two places, both kept by the owner — beside the
+preset name (`presetTranspose`, always on) and at the note line's end
+(`voiceTranspose`, fading in and out with the names). `Theme.voiceHue` has nine entries (`Voices.OCTAVES`;
 `test_design` holds the count). At ~13px a semitone, colliding NOTE NAMES
 stagger: the `tier` role drops a name within `Voices.LABEL_GAP` of its
 neighbour one line BELOW the bay, because a raised line covered the knobs'

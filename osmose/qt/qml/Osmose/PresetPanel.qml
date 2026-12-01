@@ -167,9 +167,9 @@ Item {
 
                 // THE NAME, AND THE PRESET'S TRANSPOSITION BESIDE IT when it
                 // has one (`-1 OCT`). The note names on the panel are the KEYS
-                // pressed, and this is what says the sound is elsewhere. One
-                // of two homes being tried, with `VoiceNotes`' chip; the
-                // owner keeps whichever fits.
+                // pressed, and this is what says the sound is elsewhere. Always
+                // there, where `VoiceNotes`' chip comes and goes with the
+                // notes; the owner kept both.
                 Item {
                     width: parent.width
                     height: presetNameText.height

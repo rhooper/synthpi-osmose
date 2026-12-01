@@ -684,6 +684,7 @@ to **C0..C8**: c4197b8c reverted, ~13.3px a semitone, nine hues, 3px lane
 bars.
 
 The sound being elsewhere is stated by a badge — `-1 OCT`, `+4 ST` —
-in two places on trial, the owner keeping whichever fits: beside the preset's
-name (`presetTranspose`) and at the right end of the note line while notes
-sound (`voiceTranspose`).
+in two places: beside the preset's name (`presetTranspose`) and at the right
+end of the note line while notes sound (`voiceTranspose`). Both were on trial
+for one to be kept; the owner kept both — the line's end because it fades
+in and out with the notes.
