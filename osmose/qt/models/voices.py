@@ -80,33 +80,35 @@ class Voices(QAbstractListModel):
     # axis is how the two drawings would come to disagree, silently, with
     # every count and every order test still passing.
     #
-    # C0..C8 (MIDI 12..108), FIXED — the owner's ask of 2026-11-30: "all 8
-    # octaves fit without shifting left/right". The keybed is C2..C6 (36..84,
-    # measured: the committed `keyboard-mpe-haken` performance touches 36 and
-    # 84 exactly) and the octave buttons move it two octaves each way, so
-    # this is every note the keybed can play under any octave shift, on one
-    # axis that never moves. It replaces C1..C7-plus-a-slide (2026-09-18),
-    # whose window followed the lowest note in whole octaves; git history
-    # has it. (The axis's whole history: A0..C8 at birth, the measured
-    # C2..C6, C1..C7, C1..C7 sliding, this.)
+    # ALL OF MIDI, 0..127 (C-1..G9), FIXED — the owner's call of 2026-12-01,
+    # after C0..C8 (2026-11-30, "all 8 octaves fit without shifting") met a
+    # preset that TRANSPOSES. The Haken port reports the note the ENGINE
+    # plays, after the preset's own transposition, and 'distortion guitar'
+    # sounds an octave down: played across every octave shift it reached
+    # 1..96, so its whole bottom octave clamped to the left edge. Nothing in
+    # a preset states that offset ahead of the notes, so the only fixed axis
+    # that holds every preset is the whole wire range. Still fixed: it never
+    # moves. The keybed is C2..C6 (36..84, measured: the committed
+    # `keyboard-mpe-haken` performance touches 36 and 84 exactly).
+    # (The axis's whole history: A0..C8 at birth, the measured C2..C6,
+    # C1..C7, C1..C7 sliding, C0..C8, this; git history has each.)
     # `test_REAL_the_keybed_sits_INSIDE_the_axis` holds the containment.
     #
-    # Notes from OUTSIDE the axis are still defined: MIDI runs 0..127 and
-    # every drawing CLAMPS a pitch to the axis ends rather than drawing
-    # off-panel — a note at 120 pins at the right edge, visible and
-    # wrong-looking, which is the honest state.
-    PITCH_LO = 12.0
-    PITCH_HI = 108.0
+    # Nothing on the wire falls outside it: a note is 0..127. A BEND can
+    # carry a pitch past either end, and every drawing CLAMPS a pitch to the
+    # axis ends rather than drawing off-panel.
+    PITCH_LO = 0.0
+    PITCH_HI = 127.0
 
     #: How close two notes may be, in semitones, before their NAMES collide
-    #: and `VoiceNotes.qml` lifts one onto its second line. At 96 semitones
-    #: across the 1280px panel a semitone is ~13.3px and a name like `C#4`
-    #: is ~20px, so one semitone collides and two (~26.7px) clear.
+    #: and `VoiceNotes.qml` drops one onto its second line. At 127 semitones
+    #: across the 1280px panel a semitone is ~10.1px and a name like `C#4`
+    #: is ~20px, so one semitone collides and two (~20.2px) just clear.
     LABEL_GAP = 2.0
 
-    #: How many octave bands the axis holds: eight whole octaves C0..C8 plus
-    #: the top C, which is the last band alone (as is anything clamped in
-    #: from above). `Theme.voiceHue` must hold exactly this many entries —
+    #: How many octave bands the axis holds: ten whole octaves C-1..B8 plus
+    #: the partial C9..G9 at the top. The band index is the MIDI octave, so
+    #: band 0 is C-1. `Theme.voiceHue` must hold exactly this many entries —
     #: test_design compares the two counts — because the band index is this
     #: model's `octave` role and the colour is Theme's `voiceColour(octave, …)`.
     OCTAVES = int((PITCH_HI - PITCH_LO) // 12) + 1
@@ -230,12 +232,12 @@ class Voices(QAbstractListModel):
     # ── The axis, as QML reads it ────────────────────────────────────────
     @Property(float, constant=True)
     def pitchLo(self) -> float:
-        """The axis floor: C0, two octaves under the keybed."""
+        """The axis floor: MIDI 0, C-1."""
         return self.PITCH_LO
 
     @Property(float, constant=True)
     def pitchHi(self) -> float:
-        """The axis ceiling: C8, two octaves over the keybed."""
+        """The axis ceiling: MIDI 127, G9."""
         return self.PITCH_HI
 
     @Property(int, constant=True)

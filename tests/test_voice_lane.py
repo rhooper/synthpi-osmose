@@ -192,12 +192,13 @@ def ruler(surface):
             for item in probe.find_all(surface.window, "octaveLabel")]
 
 
-def test_the_ruler_reads_C0_to_C8_and_STAYS_there(surface):
-    """Nine ticks, C0..C8 — and a note far outside the keybed moves nothing:
-    the axis is fixed since 2026-11-30, the owner's "without shifting"."""
+def test_the_ruler_reads_C_minus_1_to_C9_and_STAYS_there(surface):
+    """Eleven ticks, C-1..C9 on the MIDI 0..127 axis — and a note far outside
+    the keybed moves nothing: the axis is fixed since 2026-11-30, the
+    owner's "without shifting", and all of MIDI since 2026-12-01."""
     surface.models.view.go("arp")
     surface.settle()
-    want = ["C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"]
+    want = ["C-1", "C0", "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9"]
     assert ruler(surface) == want
     surface.models.voices.set_voices((constructed(note=5, pressure=0.5),))
     surface.settle()

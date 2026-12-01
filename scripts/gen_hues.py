@@ -199,27 +199,25 @@ STATUS_HUES = {
 # ── The voice colours ────────────────────────────────────────────────────────
 # The keyboard visualisation's rule (VoiceLane + VoiceUnderlay, through
 # `Theme.voiceColour`): the BASE hue says which octave of the axis a note is
-# in, and PRESSURE blends it toward one orange. Nine entries — the axis is
-# C0..C8 (the measured keybed plus two octave-shifts each side, fixed),
-# eight whole octaves plus the top C, and `models/voices.py` clamps its `octave`
-# role to this table's length (a test holds the two counts together).
+# in, and PRESSURE blends it toward one orange. Eleven entries — the axis is
+# all of MIDI, 0..127 (C-1..G9, fixed), ten whole octaves plus the partial
+# top one, and `models/voices.py` clamps its `octave` role to this table's
+# length (a test holds the two counts together).
 #
-# The octave arc is deliberately COOL-TO-GREEN — magenta-purple at C0 rising
-# to yellow-green at C8 — and stops short of orange, so that warmth on this
+# The octave arc is deliberately COOL-TO-GREEN — magenta-purple at C-1 rising
+# to yellow-green at C9 — and stops short of orange, so that warmth on this
 # surface's voices can mean exactly one thing: how hard the note is being
-# pressed. Nine distinguishable hues is a harder ask than the five the
-# keybed axis needed: the steps are ~25.5 degrees over the SAME arc the
-# seven-entry table used (34-degree steps), which still tells NEIGHBOURS
-# apart beside each other, and notes two octaves apart are unmistakable — the
-# honest limit to state is that C3-vs-C4 is read mostly from POSITION, with
-# the hue confirming rather than carrying it. The nearest arc end to the hot
-# orange (hue 55) is 53 degrees away at rest.
+# pressed. Eleven hues over the SAME arc the seven- and nine-entry tables
+# used is ~20.4-degree steps: NEIGHBOURS still differ beside each other, and
+# notes two octaves apart are unmistakable — but C3-vs-C4 is read mostly
+# from POSITION, with the hue confirming rather than carrying it. The nearest
+# arc end to the hot orange (hue 55) is 53 degrees away at rest.
 #
 # The band is `hueHeld`'s (L 0.75, C 0.170): these are lit elements, like a
 # held control. The hot orange carries MORE chroma at the same lightness —
 # pressure is a STATE, and state on this surface is chroma, exactly the
 # rest/held distinction the category tables already make.
-VOICE_HUES = (312, 287, 261, 236, 210, 185, 159, 134, 108)   # C0 magenta ... C8 green
+VOICE_HUES = (312, 292, 271, 251, 230, 210, 190, 169, 149, 128, 108)   # C-1 magenta ... C9 green
 VOICE_BAND = (0.75, 0.170)
 VOICE_HOT = (55, 0.75, 0.210)             # orange: same L, chroma says state
 

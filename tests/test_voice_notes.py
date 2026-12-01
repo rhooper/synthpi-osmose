@@ -102,19 +102,19 @@ def test_every_sounding_voice_is_NAMED(surface):
 
 
 def test_MIDDLE_C_IS_C4_which_is_the_convention_the_whole_panel_uses(surface):
-    """MIDI 60 is C4 here — the voice axis runs C0 (12) to C8 (108), the lane
+    """MIDI 60 is C4 here — the voice axis runs C-1 (0) to G9 (127), the lane
     labels its ticks off that, and the vendor's presets are written against
     it. An octave-out note table is the one thing `Theme.noteName` can get
     wrong while every count and position test in this file still passes."""
     surface.models.voices.set_voices((
-        constructed(note=12, pressure=0.5),     # C0, the axis floor
+        constructed(note=0, pressure=0.5),      # C-1, the axis floor
         constructed(note=60, pressure=0.5),     # middle C
         constructed(note=61, pressure=0.5),     # sharps, never flats
-        constructed(note=108, pressure=0.5),    # C8, the axis ceiling
+        constructed(note=127, pressure=0.5),    # G9, the axis ceiling
     ))
     surface.settle()
     assert [spoken(item) for item in labels(surface)] == \
-        ["C0", "C4", "C#4", "C8"]
+        ["C-1", "C4", "C#4", "G9"]
 
 
 def test_the_WORD_is_the_key_struck_and_only_the_POSITION_follows_the_bend(
@@ -338,7 +338,7 @@ def test_SPACED_labels_share_ONE_baseline_whatever_their_note(surface):
 
 def test_the_x_is_NOT_confined_to_the_macro_bay(surface):
     """"...not a constraint on where on the x axis to draw." The real
-    chord is C2..F2, which on the C0..C8 axis is nowhere near the bay: these
+    chord is C2..F2, which on the MIDI 0..127 axis is nowhere near the bay: these
     labels land on the preset panel's own lower chassis, and that is
     correct. A later tidy-up that parented this inside the bay would pass
     every other test in this file and fail this one."""
@@ -444,7 +444,7 @@ def test_the_fade_is_fed_by_the_ease_the_freeze_reaches(surface):
 
 
 def test_a_SEMITONE_neighbour_drops_ONE_line_below_and_keeps_its_x(surface):
-    """THE STAGGER (2026-11-30). On the C0..C8 axis a semitone is ~13px and
+    """THE STAGGER (2026-11-30). On the C0..C8 axis a semitone was ~13px (~10px on 0..127) and
     a name ~20px, so a chromatic neighbour drops one `linePitch` under the
     baseline — DOWN, the owner's choice, because a raised line sat over each
     macro knob's tick dash — and its x still centres on its own column."""

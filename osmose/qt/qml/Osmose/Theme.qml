@@ -414,15 +414,15 @@ QtObject {
 
     // ── The voice colours — ONE rule for the lane and the underlay ───────
     // Generated (gen_hues.py): the BASE hue says which octave of the axis a
-    // note is in — nine entries, C0 at the magenta-purple end rising to
-    // yellow-green at C8 — and PRESSURE blends it toward `voiceHot`. The
+    // note is in — eleven entries, C-1 at the magenta-purple end rising to
+    // yellow-green at C9 — and PRESSURE blends it toward `voiceHot`. The
     // octave arc is deliberately cool-to-green and stops short of orange, so
     // warmth on a voice means exactly one thing: how hard the note is being
-    // pressed. At nine entries the steps are ~25.5 degrees — neighbours still
+    // pressed. At eleven entries the steps are ~20.4 degrees — neighbours still
     // tell apart, two octaves are unmistakable, and the hue CONFIRMS the
     // position rather than carrying it alone; the generator says so.
     readonly property var voiceHue: [
-        "#D28BFB", "#A89AFF", "#6EABFF", "#00BCFF", "#00C9E9", "#00CFBC", "#11CD85", "#7FC44B", "#B9B400"
+        "#D28BFB", "#B297FF", "#87A5FF", "#4FB2FF", "#00BFFF", "#00C9E9", "#00CEC6", "#00CF9B", "#4FCB6F", "#8EC13A", "#B9B400"
     ]
     readonly property color voiceHot: "#FF8000"
 
@@ -831,7 +831,7 @@ QtObject {
     // octave one out — on another.
     //
     // MIDDLE C IS C4, which is the octave convention the whole project
-    // already uses: the voice axis runs C0 (12) to C8 (108), `VoiceLane.qml`
+    // already uses: the voice axis runs C-1 (0) to G9 (127), `VoiceLane.qml`
     // labels its ticks off that, and the vendor's own presets are written
     // against it. That is the `- 1` below, and it is the one thing in this
     // function anybody ever gets wrong.

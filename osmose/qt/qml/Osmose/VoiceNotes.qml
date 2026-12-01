@@ -75,8 +75,8 @@ import Osmose
 Item {
     id: root
 
-    // The axis, from the SAME home the lane and the underlay bind — C0 (12)
-    // .. C8 (108). A local copy is how three drawings of one fact would come
+    // The axis, from the SAME home the lane and the underlay bind — MIDI
+    // 0 .. 127. A local copy is how three drawings of one fact would come
     // to disagree about where that fact is.
     readonly property real pitchLo: Voices.pitchLo
     readonly property real pitchHi: Voices.pitchHi
@@ -151,7 +151,7 @@ Item {
             // and a label centred on an end would hang half off the edge.
             //
             // STAGGERED, since the axis became C0..C8 (2026-11-30): a
-            // semitone is ~13.3px there and a name ~20px, so neighbours
+            // semitone is ~10.1px on today's MIDI 0..127 and a name ~20px, so neighbours
             // collide on every chromatic step. `model.tier` (Voices'
             // `_tiers`) DROPS the colliding name one line, below the bay's
             // bottom edge — the owner's choice: a raised line sat over each
