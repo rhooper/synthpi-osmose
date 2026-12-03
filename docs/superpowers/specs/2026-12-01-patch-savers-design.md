@@ -240,6 +240,13 @@ piano roll radiating out.
     the last 2 s), brightening and swelling as playing gets busier.
   A **radar sweep** arm turns once every 6 s; anything it passes brightens
   briefly behind it.
+  **Amended 2026-12-03, the owner's asks on seeing it:** a hexagon and two
+  counter-turning triangles sit round the heart; the whole core is lit from
+  above (stacked plates, a sunk well, shadows, a shaded sphere); the colours
+  are the theme's hues at full saturation (`vivid()`); and nothing snaps —
+  glow and swell are eased and the notes' clock is per-frame, not 30 Hz.
+  Shapes thrown outward by each strike were tried and REMOVED: too fast.
+  The frame cost of all this on the Pi is unmeasured (§8).
 - **The notes.** Angle is the key (C0..C8 around 330°, a gap at the bottom),
   radius is AGE: a strike appears at the heart's edge as a dot plus a radial
   streak (length by energy) in its note colour, and travels outward to the
