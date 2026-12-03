@@ -16,10 +16,11 @@
 #
 #   * EXPRESSION MOVED (bend, pressure, slide) — the common case, every tick
 #     while playing. The voice SET is unchanged, so this is one
-#     `dataChanged(0, n-1, [Pitch, Pressure, Slide])` and the delegates
-#     persist; only the bindings on those three roles re-evaluate.
-#   * A NOTE BEGAN OR ENDED — once per key event, not per tick. The rows
-#     change identity, so this is a model reset of at most a dozen rows.
+#     `dataChanged` over the rows and the roles that moved, and the delegates
+#     persist; only the bindings on those roles re-evaluate.
+#   * A NOTE BEGAN OR ENDED — once per key event, not per tick. That note's
+#     own row is inserted or removed and no other delegate is touched; it was
+#     a model reset until 2026-12-03 (`_match_rows` has the measurement).
 #
 # The identity of a row is `(channel, note)`, exactly the key the decoder
 # holds a sounding note by, and the order is the decoder's own — by note then
@@ -144,7 +145,7 @@ class Voices(QAbstractListModel):
 
     #: What can move without a note beginning or ending. `Note` and `Channel`
     #: are the row's IDENTITY — when either changes the row is a different
-    #: voice and the set path below resets instead. `Velocity` and
+    #: voice and `_match_rows` replaces it instead. `Velocity` and
     #: `VelocityKnown` are here because the strike may REACH BACK: the play
     #: port can drain after the Haken port in the same poll, correcting a
     #: voice already on screen — a role left off this list is a value the
@@ -152,6 +153,8 @@ class Voices(QAbstractListModel):
     #: because a bend can carry the continuous pitch across a C, and `Tier`
     #: because a bend can carry it next to (or away from) a neighbour.
     MOVED = [Pitch, Pressure, Velocity, VelocityKnown, Octave, Flare, Tier]
+    _AT = {Pitch: 0, Pressure: 1, Velocity: 2, VelocityKnown: 3, Octave: 4,
+           Flare: 5, Tier: 6}
 
     countChanged = Signal()
 
@@ -161,8 +164,10 @@ class Voices(QAbstractListModel):
         #: attributes straight off them — copying into dicts per update would
         #: be work per tick for no reader.
         self._voices: tuple = ()
-        #: Each row's label line, parallel to `_voices`. See `_tiers`.
-        self._tier: tuple = ()
+        #: What each row answers for the `MOVED` roles, parallel to `_voices`.
+        #: Worked out once a publication (`_say`), because every drawing asks
+        #: for every role, and compared with the last to see what moved.
+        self._rows: list = []
         #: The moment `_voices` describes, on the engine's clock. `Flare` is
         #: the only reader; it is stored rather than sampled because a model
         #: that called `time.monotonic()` itself would disagree with
@@ -180,59 +185,12 @@ class Voices(QAbstractListModel):
     def data(self, index: QModelIndex, role: int = Qt.DisplayRole):
         if not index.isValid() or not 0 <= index.row() < len(self._voices):
             return None
-        voice = self._voices[index.row()]
         if role == self.Channel:
-            return voice.channel
+            return self._voices[index.row()].channel
         if role == self.Note:
-            return voice.note
-        if role == self.Pitch:
-            return voice.pitch
-        if role == self.Pressure:
-            return voice.pressure
-        if role == self.Velocity:
-            # 0..1, the drawings' unit — pressure and slide already arrive
-            # normalised from the core, and a delegate dividing by 127 itself
-            # is a constant waiting to be wrong in one of two files.
-            return voice.velocity / 127.0
-        if role == self.VelocityKnown:
-            return voice.velocity_known
-        if role == self.Flare:
-            # THE STRIKE AS AN ATTACK, 1.0 down to 0.0 over `FLARE_S`.
-            #
-            # WHY THE UNDERLAY CANNOT JUST DRAW `Velocity` THE WAY THE LANE
-            # DOES. Expressive E state the mechanism (docs/VENDOR_DOCUMENTATION
-            # §6.1): the Osmose does not use MIDI velocity internally, and the
-            # velocity it sends is derived from the pressure axis MOTION. So
-            # velocity is a RATE, sampled as the note begins, where `pressure`
-            # is a LEVEL that goes on moving for as long as the key is held.
-            # The lane can spend a rate on bar HEIGHT because a bar is read
-            # once; a layer of light that stood at the strike forever would be
-            # asserting that the rate is still true a minute later.
-            #
-            # An attack is the honest shape for it, and it is the shape the
-            # instrument itself has: velocity IS how fast pressure came on.
-            #
-            # ZERO WHEN THE STRIKE IS NOT A MEASUREMENT, which is the same
-            # refusal `velocity_known` exists for — the Haken port sends a
-            # constant 127 and a flare drawn off it would fire identically for
-            # every note ever played, which is a fact about the wire.
-            if not voice.velocity_known:
-                return 0.0
-            age = self._at - voice.started_at
-            if age < 0.0 or age >= self.FLARE_S:
-                return 0.0
-            # Quadratic ease-out: most of it is spent in the first third, so it
-            # reads as a hit decaying rather than a linear ramp being lowered.
-            return (voice.velocity / 127.0) * (1.0 - age / self.FLARE_S) ** 2
-        if role == self.Tier:
-            return self._tier[index.row()]
-        if role == self.Octave:
-            # Which band of the keybed the CONTINUOUS pitch is in right now —
-            # clamped, like the drawings' x, so an out-of-axis note wears the
-            # end band's colour rather than indexing off the table.
-            return max(0, min(self.OCTAVES - 1,
-                              int((voice.pitch - self.PITCH_LO) // 12)))
-        return None
+            return self._voices[index.row()].note
+        at = self._AT.get(role)
+        return None if at is None else self._rows[index.row()][at]
 
     # ── The axis, as QML reads it ────────────────────────────────────────
     @Property(float, constant=True)
@@ -304,23 +262,97 @@ class Voices(QAbstractListModel):
         """
         voices = tuple(voices)
         self._at = at
-        same_set = (
-            len(voices) == len(self._voices)
-            and all(new.channel == old.channel and new.note == old.note
-                    for new, old in zip(voices, self._voices))
-        )
-        if same_set:
-            if not voices:
-                return                      # still nothing; nothing to say
-            self._voices = voices
-            self._tier = self._tiers(voices)
-            self.dataChanged.emit(self.index(0, 0),
-                                  self.index(len(voices) - 1, 0), self.MOVED)
-            return
-        count_moved = len(voices) != len(self._voices)
-        self.beginResetModel()
+        count_was = len(self._voices)
+        if not voices and not count_was:
+            return                          # still nothing; nothing to say
+        before = self._match_rows(voices)
         self._voices = voices
-        self._tier = self._tiers(voices)
-        self.endResetModel()
-        if count_moved:
+        self._rows = self._say_all(voices)
+        if before is not None:
+            self._emit_moved(before)
+        if len(voices) != count_was:
             self.countChanged.emit()
+
+    def _match_rows(self, voices: tuple) -> list | None:
+        """Make the ROWS be `voices`' notes, touching only those that came or
+        went. Returns what each row last said (None for a new one), or None
+        when only a reset would do.
+
+        A RESET REBUILDS EVERY HELD NOTE'S DELEGATE in every drawing, 40 ms a
+        key on the Pi under a patch screensaver (measured 2026-12-03 off the
+        owner's own playing, one key in five frames). A reset is left for the
+        pictures rows cannot be matched by: an emptying, one identity twice,
+        or survivors in a different order — `Keyboard.voices()` sorts by key,
+        so the app itself never sends the last.
+        """
+        old = [(v.channel, v.note) for v in self._voices]
+        new = [(v.channel, v.note) for v in voices]
+        stay = set(old) & set(new)
+        if (not new or len(set(new)) != len(new) or len(set(old)) != len(old)
+                or [i for i in old if i in stay] != [i for i in new if i in stay]):
+            self.beginResetModel()
+            self._voices = voices
+            self._rows = self._say_all(voices)
+            self.endResetModel()
+            return None
+        rows = list(self._rows)
+        held = list(self._voices)
+        for i in range(len(old) - 1, -1, -1):
+            if old[i] not in stay:
+                self.beginRemoveRows(QModelIndex(), i, i)
+                del held[i], rows[i]
+                self._voices, self._rows = tuple(held), list(rows)
+                self.endRemoveRows()
+        fresh = self._say_all(voices)
+        for i, voice in enumerate(voices):
+            if new[i] not in stay:
+                self.beginInsertRows(QModelIndex(), i, i)
+                held.insert(i, voice)
+                rows.insert(i, fresh[i])
+                self._voices, self._rows = tuple(held), list(rows)
+                self.endInsertRows()
+        return rows
+
+    def _emit_moved(self, before: list) -> None:
+        """One `dataChanged` over the rows that moved, naming only the ROLES
+        that did: each one named is a Python call per row per drawing."""
+        moved = [i for i, row in enumerate(self._rows) if row != before[i]]
+        if not moved:
+            return
+        roles = [role for at, role in enumerate(self.MOVED)
+                 if any(self._rows[i][at] != before[i][at] for i in moved)]
+        self.dataChanged.emit(self.index(moved[0], 0),
+                              self.index(moved[-1], 0), roles)
+
+    def _say_all(self, voices: tuple) -> list:
+        return [self._say(v, t) for v, t in zip(voices, self._tiers(voices))]
+
+    def _say(self, voice, tier: int) -> tuple:
+        """What a row answers, in `MOVED`'s order.
+
+        VELOCITY IS 0..1, the drawings' unit, as pressure already is.
+
+        THE FLARE IS THE STRIKE AS AN ATTACK, 1.0 down to 0.0 over `FLARE_S`.
+        Expressive E state the mechanism (docs/VENDOR_DOCUMENTATION §6.1): the
+        velocity this instrument sends is the pressure axis's MOTION — a RATE,
+        sampled as the note begins — so a bar may wear it as height, and a
+        layer of light that stood at it forever would assert the rate is still
+        true a minute later. ZERO WHEN THE STRIKE IS NOT A MEASUREMENT: the
+        Haken port sends a constant 127, and a flare off that would fire the
+        same for every note ever played. Quadratic, so it reads as a hit
+        decaying rather than a ramp being lowered.
+
+        THE OCTAVE is the band the CONTINUOUS pitch is in, clamped like the
+        drawings' x, so an out-of-axis note wears the end band's colour.
+        """
+        flare = 0.0
+        if voice.velocity_known:
+            age = self._at - voice.started_at
+            if 0.0 <= age < self.FLARE_S:
+                flare = (voice.velocity / 127.0) * (1.0 - age / self.FLARE_S) ** 2
+        pitch = voice.pitch
+        return (pitch, voice.pressure, voice.velocity / 127.0,
+                voice.velocity_known,
+                max(0, min(self.OCTAVES - 1,
+                           int((pitch - self.PITCH_LO) // 12))),
+                flare, tier)

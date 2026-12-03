@@ -173,7 +173,7 @@ Rectangle {
         // `dataChanged` — so playing on the FX page would otherwise re-bind
         // bars nobody can see at up to sixty a second. With `null` there are
         // no delegates at all until the lane is actually on screen.
-        model: root.visible ? Voices : null
+        model: root.visible && Device.idleState !== "saver" ? Voices : null
 
         // `required property var model`, never the role names — a delegate
         // asking for `pressure` by name would shadow nothing here, but the

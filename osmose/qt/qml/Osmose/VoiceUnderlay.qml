@@ -122,7 +122,8 @@ Item {
     readonly property real pitchHi: Voices.pitchHi
 
     opacity: Voices.count > 0 ? 1 : 0
-    visible: opacity > 0 && !ViewState.browsing
+    // ...and not under a SCREENSAVER, which covers the panel the same way.
+    visible: opacity > 0 && !ViewState.browsing && Device.idleState !== "saver"
     Behavior on opacity { NumberAnimation { duration: Theme.easeExternal } }
 
     function pitchX(pitch) {

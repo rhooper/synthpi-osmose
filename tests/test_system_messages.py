@@ -598,3 +598,22 @@ def test_END_TO_END_a_real_dump_with_a_sysex_in_it_reaches_everything():
         keys.feed(message, index * 0.001)
     assert keys.voices() == ()
     assert keys.notes_played == 0
+
+
+def test_a_port_that_WANTS_note_ons_still_records_and_counts_the_rest():
+    """The play port, 2026-12-03: one reader, one type, and over half of every
+    message parsed while a chord was held was pressure nobody read. Skipping
+    the parse must not skip the recording, nor the idle policy's count."""
+    from osmose.wire.backend_usb import UsbTransport
+    from osmose.wire.ports import OSMOSE_KEYS
+
+    wire = [[0x92, 60, 80], [0xD2, 40], [0xE2, 0, 64], [0xF8], [0x82, 60, 0]]
+    ring = Ring(megabytes=1.0, chunks=4)
+    transport = UsbTransport(OSMOSE_KEYS, listen_only=True, ring=ring,
+                             wants=0x90)
+    transport._in = FakeIn(wire)
+
+    assert [m.type for m in transport.poll()] == ["note_on"]
+    assert transport.received == len(wire)
+    assert transport.performance == 4
+    assert [list(e.data) for e in ring.events()] == wire

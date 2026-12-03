@@ -70,7 +70,8 @@ class UsbTransport:
     """One rtmidi input and one output, tracking the same named port."""
 
     def __init__(self, spec: PortSpec, listen_only: bool = False,
-                 discard: bool = False, ring: Ring | None = None):
+                 discard: bool = False, ring: Ring | None = None,
+                 wants: int | None = None):
         self.spec = spec
         self.label = spec.label or spec.contains
         # ── THE RING SITS BELOW THE DECISION NOT TO DECODE ────────────────
@@ -100,6 +101,12 @@ class UsbTransport:
         # and fanning every one of them out to listeners that immediately drop
         # them, is work with no reader.
         self.discard = discard
+        #: The one status nibble anything above this port reads (0x90, say), or
+        #: None for all of it. Counted and RECORDED either way; what is skipped
+        #: is building a message object nobody looks at — on the play port that
+        #: was over half of everything parsed while the owner played a chord
+        #: (2026-12-03), and parsing is the dearest step on the way in.
+        self.wants = wants
         self.received = 0
         # Messages that mean SOMEBODY IS PLAYING, counted apart from the rest.
         # The surface uses this to decide it is not idle, and the distinction is
@@ -261,6 +268,9 @@ class UsbTransport:
                     self.performance += 1
                 if self.discard:
                     continue            # counted, never parsed — see __init__
+                if (self.wants is not None
+                        and not (data and data[0] & 0xF0 == self.wants)):
+                    continue            # recorded, never parsed — likewise
                 try:
                     received.append(mido.Message.from_bytes(data))
                 except (ValueError, IndexError):

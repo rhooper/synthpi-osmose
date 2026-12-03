@@ -586,7 +586,11 @@ def build_router(serial_device: str | None = None, *,
     # knows which port an Osmose would speak on as it died, and a ring watching
     # only the port we happen to decode could not answer the question it exists
     # for.
-    router.add(KEYS, UsbTransport(OSMOSE_KEYS, listen_only=True, ring=ring))
+    #
+    # NOTE-ONS ALONE COME UP FROM IT: `Keyboard.strike` is the port's one
+    # reader, and that is all it reads.
+    router.add(KEYS, UsbTransport(OSMOSE_KEYS, listen_only=True, ring=ring,
+                                  wants=0x90))
 
     if serial_device:
         from ..wire.backend_serial import SerialTransport

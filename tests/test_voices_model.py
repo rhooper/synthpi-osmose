@@ -3,9 +3,9 @@
 #
 # `models/voices.py` exists for one rate: up to sixty updates a second while
 # somebody plays, which no other model on this surface is asked to take. Its
-# whole design is the split between EXPRESSION MOVED (dataChanged on three
-# roles, delegates persist) and A NOTE BEGAN OR ENDED (a reset, once per key
-# event). The tests here pin that split, because getting it wrong does not
+# whole design is the split between EXPRESSION MOVED (dataChanged on the
+# roles that moved, delegates persist) and A NOTE BEGAN OR ENDED (that note's
+# own row comes or goes). The tests here pin that split, because getting it wrong does not
 # fail — it re-instantiates a dozen delegates sixty times a second on a
 # throttled Pi and reads as "the panel stutters while playing".
 #
@@ -143,10 +143,10 @@ def test_REAL_expression_moving_is_an_update_and_never_a_reset():
 
     assert updates > 5, "the stimulus never occurred — no expression moved"
     assert changes and not resets and not counts
-    top_left, bottom_right, roles = changes[0]
-    assert top_left.row() == 0
-    assert bottom_right.row() == model.count - 1
-    assert roles == Voices.MOVED
+    moved = {role for _a, _b, roles in changes for role in roles}
+    assert Voices.Pressure in moved and moved <= set(Voices.MOVED)
+    assert any(set(roles) != set(Voices.MOVED) for _a, _b, roles in changes), \
+        "every role is named on every change, whatever moved"
 
 
 def test_REAL_the_sample_moment_is_a_usable_fixture():
@@ -208,25 +208,39 @@ def test_a_note_from_beyond_the_axis_wears_the_end_band():
 
 # ── Constructed: the transitions the captures cannot isolate ─────────────────
 
-def test_a_note_beginning_is_a_reset_and_a_count():
+def test_a_note_beginning_and_ending_touches_ONLY_ITS_OWN_ROW():
+    """A reset rebuilds every held note's delegate in every drawing: 40 ms a
+    key on the Pi, 2026-12-03, and the reactor saver stuttered under a chord."""
     model = Voices()
+    low, mid, high = (voice(channel=1, note=60), voice(channel=2, note=64),
+                      voice(channel=3, note=67))
+    model.set_voices((low, high))
     resets = emissions(model.modelReset)
+    added = emissions(model.rowsInserted)
+    gone = emissions(model.rowsRemoved)
     counts = emissions(model.countChanged)
 
-    model.set_voices((voice(note=60),))
-    assert model.count == 1
-    assert len(resets) == 1 and len(counts) == 1
+    model.set_voices((low, mid, high))
+    assert [(a[1], a[2]) for a in added] == [(1, 1)] and not gone
+    assert [row[1] for row in read(model)] == [60, 64, 67]
+
+    model.set_voices((mid, high))
+    assert [(g[1], g[2]) for g in gone] == [(0, 0)] and len(added) == 1
+    assert [row[1] for row in read(model)] == [64, 67]
+    assert not resets and len(counts) == 2
 
 
-def test_a_note_ending_is_a_reset_and_a_count():
+def test_survivors_in_ANOTHER_ORDER_and_a_DOUBLED_identity_reset():
+    """What rows cannot be matched by. The app sorts, so neither is ordinary;
+    both must still come out right."""
     model = Voices()
-    model.set_voices((voice(channel=1, note=60), voice(channel=2, note=64)))
+    a, b = voice(channel=1, note=60), voice(channel=2, note=64)
+    model.set_voices((a, b))
     resets = emissions(model.modelReset)
-    counts = emissions(model.countChanged)
-
-    model.set_voices((voice(channel=1, note=60),))
-    assert model.count == 1
-    assert len(resets) == 1 and len(counts) == 1
+    model.set_voices((b, a))
+    assert [row[1] for row in read(model)] == [64, 60] and len(resets) == 1
+    model.set_voices((a, a))
+    assert [row[1] for row in read(model)] == [60, 60] and len(resets) == 2
 
 
 def test_the_same_notes_moving_their_expression_do_not_reset():
@@ -242,18 +256,19 @@ def test_the_same_notes_moving_their_expression_do_not_reset():
     assert read(model)[0][3] == 0.9
 
 
-def test_a_voice_changing_identity_at_the_same_count_resets_quietly():
+def test_a_voice_changing_identity_at_the_same_count_is_a_new_row():
     """Legato between two ticks: one note released and another struck. The
     COUNT is unchanged — so `countChanged` must stay quiet or the readout
     re-renders for nothing — but the rows are different voices and reusing
     the delegate bindings would draw the old note at the new pitch."""
     model = Voices()
     model.set_voices((voice(channel=1, note=60),))
-    resets = emissions(model.modelReset)
+    added = emissions(model.rowsInserted)
+    gone = emissions(model.rowsRemoved)
     counts = emissions(model.countChanged)
 
     model.set_voices((voice(channel=3, note=67),))
-    assert len(resets) == 1 and not counts
+    assert len(added) == 1 and len(gone) == 1 and not counts
     assert read(model)[0][0] == 3 and read(model)[0][1] == 67
 
 
