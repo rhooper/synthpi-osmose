@@ -246,7 +246,7 @@ piano roll radiating out.
   are the theme's hues at full saturation (`vivid()`); and nothing snaps —
   glow and swell are eased and the notes' clock is per-frame, not 30 Hz.
   Shapes thrown outward by each strike were tried and REMOVED: too fast.
-  The frame cost of all this on the Pi is unmeasured (§8).
+  Its frame cost on the Pi is in §8.
 - **The notes.** Angle is the key (C0..C8 around 330°, a gap at the bottom),
   radius is AGE: a strike appears at the heart's edge as a dot plus a radial
   streak (length by energy) in its note colour, and travels outward to the
@@ -333,6 +333,25 @@ wiring.
 - **On the Pi**, per piece: CPU ms/frame with `vcgencmd get_throttled` clean,
   idle and while replaying 48 notes, and live with a held chord. Must hold
   60 Hz; record the numbers in this document.
+  **MEASURED 2026-12-03**, 12 s a piece, started by hand, 'karplus & modMan'
+  (42 points), NO NOTES SOUNDING, not throttled. Frames are the process's own
+  v3d render jobs (`/proc/PID/fdinfo`), GUI and render are % of one core:
+
+  | piece | first build: fps / GUI | now: fps / GUI / render / GPU |
+  |---|---|---|
+  | lissajous (reference) | 58.5 / 24 | — |
+  | aurora (reference) | 59.5 / 14 | — |
+  | horizon | 46 / 95 | 59.5 / 46 / 47 / 12 |
+  | reactor | 59.5 / 51 | 59.5 / 45 / 66 / 28 |
+  | constellation | 42 / 66 | 57.9 / 56 / 64 / 23 |
+
+  The cost was QML bindings per frame, not drawing: what moves together now
+  moves as one item, and a constellation dot is two constant weights. NOT yet
+  measured: an echo replaying, and a held chord live. **If a piece needs more,
+  the next step is a fragment shader (`pyside6-qsb` ships with PySide), the
+  owner's choice over a C++ item or a separate program** — at the price that
+  `render_ui.py` and the suite draw with the software backend, which shows
+  no `ShaderEffect` at all.
 - **Suite:** each piece put up and compared with itself 0.35 s later (the
   "a piece is a state of one Loader" trap); an empty patch renders without
   QML warnings; `NoteEcho` unit tests (history cap, velocity fallback,

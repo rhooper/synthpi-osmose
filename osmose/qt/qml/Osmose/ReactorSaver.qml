@@ -66,6 +66,17 @@ Item {
     NumberAnimation on now { from: 0; to: 86400; duration: 86400000
                              running: rx.active }
 
+    Timer {
+        interval: 250; repeat: true; running: rx.active
+        onTriggered: {
+            for (var i = 0; i < spikes.count; i++) {
+                var s = spikes.itemAt(i)
+                if (s !== null && s.flying && rx.now - s.born >= rx.life)
+                    s.flying = false
+            }
+        }
+    }
+
     // ── What the patch says ──────────────────────────────────────────────
     function sectionCategory(section) {
         switch (section) {
@@ -126,6 +137,7 @@ Item {
                 s.octave = octave
                 s.energy = energy
                 s.born = rx.now
+                s.flying = true
             }
             rx.nextSlot = (rx.nextSlot + 1) % spikes.count
             flash.restart()
@@ -460,11 +472,12 @@ Item {
             property int octave: 4
             property real energy: 0
             property real born: -1000
-            readonly property real age: rx.now - born
+            property bool flying: false     // a spent one stops following the clock
+            readonly property real age: flying ? rx.now - born : rx.life
             readonly property real fade: Math.max(0, 1 - age / rx.life)
             readonly property real reach: 40 + (age / rx.life) * (rx.rimR + 60)
             readonly property color tint: rx.vivid(Theme.voiceColour(octave, energy))
-            visible: born > -1000 && age < rx.life
+            visible: flying && age < rx.life
             x: rx.cx; y: rx.cy
             rotation: rx.keyAngle(key)
             Rectangle {                          // the streak

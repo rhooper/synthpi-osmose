@@ -16,6 +16,12 @@
 // Built from Rectangles, Repeaters and transforms only — Screensaver.qml's
 // header is the rule. Continuous motion is a handful of animated reals on
 // this root; per-note work is one 30 Hz clock, and only while active.
+//
+// WHAT MOVES TOGETHER MOVES AS ONE ITEM (measured on the Pi 2026-12-03: 46 fps
+// with the GUI thread at 95% when every star, spire and floor line solved its
+// own place each frame). Star layers and the ridge are containers holding two
+// copies side by side, the rays are constants under one moving origin, and a
+// sun slice's COLOUR follows its whole-band row rather than the frame.
 import QtQuick 2.15
 import Osmose 1.0
 
@@ -58,7 +64,14 @@ Item {
     }
     Timer {
         interval: 33; repeat: true; running: hz.active
-        onTriggered: hz.now += interval / 1000
+        onTriggered: {
+            hz.now += interval / 1000
+            for (var i = 0; i < pillars.count; i++) {
+                var p = pillars.itemAt(i)
+                if (p !== null && p.flying && hz.now - p.born >= hz.life)
+                    p.flying = false
+            }
+        }
     }
 
     // ── What the patch says ──────────────────────────────────────────────
@@ -98,6 +111,14 @@ Item {
         return best === "" ? "#FF2E88" : Theme.categoryColour(best, true, false)
     }
 
+    // The sun's own colours, top to bottom: gold to magenta, mixed once.
+    readonly property var sunRows: {
+        var rows = []
+        for (var i = 0; i < 61; i++)
+            rows.push(Theme.blend("#FFD34D", "#FF2E88", i / 61))
+        return rows
+    }
+
     // ── The notes' own geometry ─────────────────────────────────────────
     readonly property real life: 10.0
     function keyX(pitch) {
@@ -119,6 +140,7 @@ Item {
                 p.octave = octave
                 p.energy = energy
                 p.born = hz.now
+                p.flying = true
             }
             hz.nextSlot = (hz.nextSlot + 1) % pillars.count
         }
@@ -135,21 +157,42 @@ Item {
         }
     }
 
-    Repeater {
-        model: 70
-        Rectangle {
+    Repeater {                                   // three layers of stars
+        model: 3
+        Item {
+            id: sky
+            objectName: "horizonStars"
             required property int index
-            readonly property real seedX: (index * 0.6180339887 % 1) * hz.width
-            readonly property real depth: 0.3 + (index % 3) * 0.35
-            width: index % 5 === 0 ? 2 : 1
-            height: width
-            color: index % 7 === 0 ? "#9FE8FF" : "#FFFFFF"
-            x: ((seedX - hz.drift * depth) % hz.width + hz.width) % hz.width
-            // A hash, not a second golden step: x and y from the same
-            // sequence put every star on one diagonal.
-            readonly property real seedY: (Math.sin(index * 12.9898) * 43758.5453) % 1
-            y: Math.abs(seedY) * (hz.horizonY - 70) + 4
-            opacity: 0.35 + 0.55 * Math.abs(Math.sin(hz.slide * 6.283 * depth + index))
+            readonly property real depth: 0.3 + index * 0.35
+            NumberAnimation on x { from: 0; to: -hz.width; running: hz.active
+                                   duration: 140000 / sky.depth
+                                   loops: Animation.Infinite }
+            Repeater {                           // four twinkle together
+                model: 4
+                Item {
+                    id: cluster
+                    required property int index
+                    opacity: 0.35 + 0.55 * Math.abs(Math.sin(
+                        hz.slide * Math.PI * (1 + sky.index) + index * 0.8 + sky.index))
+                    Repeater {
+                        model: 12                // six stars, twice over
+                        Rectangle {
+                            required property int index
+                            readonly property int star:
+                                (index % 6) * 12 + cluster.index * 3 + sky.index
+                            width: star % 5 === 0 ? 2 : 1
+                            height: width
+                            color: star % 7 === 0 ? "#9FE8FF" : "#FFFFFF"
+                            x: (star * 0.6180339887 % 1) * hz.width
+                               + (index >= 6 ? hz.width : 0)
+                            // A hash, not a second golden step: x and y from
+                            // the same sequence put every star on one diagonal.
+                            y: Math.abs((Math.sin(star * 12.9898) * 43758.5453) % 1)
+                               * (hz.horizonY - 70) + 4
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -191,21 +234,21 @@ Item {
                     readonly property real band: sun.height / 61
                     // Slice centre, scrolled down through the disc and wrapped.
                     readonly property real cy: ((index + hz.slide * 61) % 61) * band
+                    readonly property int row: cy / band
                     readonly property real dy: cy + band / 2 - sun.radius
                     readonly property real half: Math.sqrt(Math.max(0,
                                                    sun.radius * sun.radius - dy * dy))
                     // The classic cut: unlit slices are thin, and thinner
                     // toward the bottom of the disc.
-                    height: lit ? band : band * (0.55 - 0.4 * cy / sun.height)
+                    height: lit ? band : band * (0.55 - 0.4 * row / 61)
                     y: cy + (band - height) / 2
                     width: half * 2
                     x: sun.radius - half
-                    readonly property color warm: Theme.blend("#FFD34D", "#FF2E88",
-                                                              cy / sun.height)
-                    color: lit ? Theme.blend(warm,
-                                             Theme.categoryColour(hz.sectionCategory(stripe.section),
-                                                                  true, false), 0.45)
-                               : warm
+                    readonly property color warm: hz.sunRows[row]
+                    readonly property color section: lit
+                        ? Theme.categoryColour(hz.sectionCategory(stripe.section), true, false)
+                        : "#000000"
+                    color: lit ? Theme.blend(warm, section, 0.45) : warm
                     opacity: stripe !== null && stripe.muted ? 0.5 : 1
                 }
             }
@@ -213,22 +256,27 @@ Item {
     }
 
     // ── SKYLINE: the column ridge, then the six macro towers ────────────
-    Repeater {
-        model: 61
-        Rectangle {
-            required property int index
-            readonly property real pitch: hz.width / 61
-            readonly property int load: hz.columnLoad[index]
-            width: pitch - 2
-            height: 6 + Math.min(60, load * 14) + (index * 7 % 11)
-            x: ((index * pitch - hz.drift * 0.25) % hz.width + hz.width) % hz.width
-            y: hz.horizonY - height
-            color: "#1B0B36"
+    Item {
+        NumberAnimation on x { from: 0; to: -hz.width; duration: 560000
+                               loops: Animation.Infinite; running: hz.active }
+        Repeater {
+            model: 122                           // the ridge, twice over
             Rectangle {
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 1
-                color: hz.gridColour
-                opacity: 0.25 + Math.min(0.6, parent.load * 0.15)
+                required property int index
+                readonly property int column: index % 61
+                readonly property real pitch: hz.width / 61
+                readonly property int load: hz.columnLoad[column]
+                width: pitch - 2
+                height: 6 + Math.min(60, load * 14) + (column * 7 % 11)
+                x: index * pitch
+                y: hz.horizonY - height
+                color: "#1B0B36"
+                Rectangle {
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: 1
+                    color: hz.gridColour
+                    opacity: 0.25 + Math.min(0.6, parent.load * 0.15)
+                }
             }
         }
     }
@@ -296,20 +344,20 @@ Item {
             opacity: Math.min(0.8, 1.6 / dist)
         }
     }
-    Repeater {                                   // lines from the vanishing point
-        model: 25
-        Rectangle {
-            required property int index
-            readonly property real footX: hz.vpX + (index - 12) * 150
-            readonly property real dx: footX - hz.vpX
-            width: 1.5
-            height: Math.sqrt(dx * dx + hz.floorH * hz.floorH)
-            x: hz.vpX
-            y: hz.horizonY
-            color: hz.gridColour
-            opacity: 0.45
-            transformOrigin: Item.Top
-            rotation: -Math.atan2(dx, hz.floorH) * 180 / Math.PI
+    Item {                                       // rays from the vanishing point
+        x: hz.vpX; y: hz.horizonY
+        Repeater {
+            model: 25
+            Rectangle {
+                required property int index
+                readonly property real dx: (index - 12) * 150
+                width: 1.5
+                height: Math.sqrt(dx * dx + hz.floorH * hz.floorH)
+                color: hz.gridColour
+                opacity: 0.45
+                transformOrigin: Item.Top
+                rotation: -Math.atan2(dx, hz.floorH) * 180 / Math.PI
+            }
         }
     }
 
@@ -325,11 +373,12 @@ Item {
             property int octave: 4
             property real energy: 0
             property real born: -1000
-            readonly property real age: hz.now - born
+            property bool flying: false     // a spent one stops following the clock
+            readonly property real age: flying ? hz.now - born : hz.life
             readonly property real dist: 1 + age * 0.55
             readonly property real fade: Math.max(0, 1 - age / hz.life)
             readonly property color tint: Theme.voiceColour(octave, energy)
-            visible: born > -1000 && age < hz.life
+            visible: flying && age < hz.life
 
             readonly property real baseY: hz.projectY(dist)
             readonly property real h: (40 + energy * 190) / dist

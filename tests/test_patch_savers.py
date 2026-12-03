@@ -89,6 +89,19 @@ def test_a_preset_change_under_a_live_piece_is_quiet(surface, name):
     surface.assert_quiet()
 
 
+def test_the_horizon_has_a_SPREAD_of_stars(surface):
+    """An `id: layer` (a built-in Item property) made every star's place NaN,
+    with no warning and every other test green, 2026-12-03."""
+    _, root = put_up(surface, "horizon")
+    places, stack = set(), list(probe.find_all(root, "horizonStars"))
+    while stack:
+        item = stack.pop()
+        if item.metaObject().className().startswith("QQuickRectangle"):
+            places.add((round(item.x()), round(item.y())))
+        stack.extend(item.childItems())
+    assert len(places) > 100, f"only {len(places)} distinct star places"
+
+
 def test_a_strike_raises_a_pillar(surface):
     _, root = put_up(surface, "horizon")
     before = len(visible_named(root, "horizonPillar"))
@@ -161,9 +174,9 @@ def test_the_patch_is_read_ONCE_per_piece_not_once_per_delegate():
             assert text.count(getter) <= 1, f"{name} reads {getter} {text.count(getter)} times"
 
 
-def test_constellation_dots_read_precomputed_positions():
-    """Final review, Important 3: the curve is solved once per tick for every
-    dot in `recompute()`, never per dot in a binding."""
+def test_constellation_dots_never_solve_their_own_curve():
+    """Final review, Important 3: a dot is two constant weights over its
+    link's ends (`Curve`), never a call to `curve()` in a binding."""
     text = (QML / "ConstellationSaver.qml").read_text()
     delegates = text[text.index("// ── Chains"):text.index("// ── Stars")]
     assert "cs.curve(" not in delegates

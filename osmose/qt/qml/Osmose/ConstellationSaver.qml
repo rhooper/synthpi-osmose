@@ -18,9 +18,11 @@
 //     with nothing touched launches from every link, so playing always shows.
 //   * NEBULA: soft blobs drifting behind, in the patch's two busiest sections.
 //
-// Rectangles, Repeaters and transforms only (Screensaver.qml's rule). The
-// geometry is recomputed ONCE per 30 Hz tick into plain arrays that every dot
-// reads, rather than each dot solving its own curve — only while active.
+// Rectangles, Repeaters and transforms only (Screensaver.qml's rule). One
+// 30 Hz tick places the STARS, only while active. A link's dots follow from
+// its two ends alone: the curve is bowed toward the centre, so about the
+// centre a dot is `a * wa + b * wb` with weights that never change (`Curve`).
+// Measured on the Pi 2026-12-03: 42 fps when each dot read a shared array.
 import QtQuick 2.15
 import Osmose 1.0
 
@@ -140,34 +142,7 @@ Item {
         for (var j = 0; j < dests.length; j++)
             dst.push(place(dests.length, j, width * 0.22, height * 0.22, -turn * 1.4 + 0.7))
         geo = { "src": src, "dst": dst }
-        // EVERY DOT'S POSITION, ONCE A TICK (final review): solving the curve
-        // per dot in a binding was ~5,000 evaluations a tick. Flat arrays,
-        // [x, y, near] per link dot and [x, y] per chain dot, indexed by the
-        // delegate's own index; a dot past its link's count stays off-screen.
-        var d = new Array(linkPool * dotsPerLink * 3).fill(-100)
-        for (var k = 0; k < links.length; k++) {
-            var a = src[links[k].src], b = dst[links[k].dst]
-            if (a === undefined || b === undefined)
-                continue
-            for (var n = 0; n < shownDots(links[k]); n++) {
-                var p = curve(a, b, (n + 0.5) / dotsPerLink)
-                var at = (k * dotsPerLink + n) * 3
-                d[at] = p.x; d[at + 1] = p.y; d[at + 2] = b.depth
-            }
-        }
-        var c = new Array(chainPool * 6 * 2).fill(-100)
-        for (var h = 0; h < chainLinks.length; h++) {
-            var from = dst[chainLinks[h].dst], to = src[chainLinks[h].src]
-            for (var m = 0; m < 6; m++) {
-                var q = curve(from, to, (m + 0.5) / 6)
-                c[(h * 6 + m) * 2] = q.x; c[(h * 6 + m) * 2 + 1] = q.y
-            }
-        }
-        dots = d
-        chainDots = c
     }
-    property var dots: []
-    property var chainDots: []
     function shownDots(link) {
         return link.muted ? 3 : 6 + Math.round(link.magnitude * (dotsPerLink - 6))
     }
@@ -201,6 +176,11 @@ Item {
                     held = Math.max(held, v.pressure)
             }
             cs.held = held
+            for (var k = 0; k < packets.count; k++) {
+                var p = packets.itemAt(k)
+                if (p !== null && p.flying && p.t > 2)
+                    p.flying = false
+            }
             cs.recompute()
         }
     }
@@ -232,6 +212,7 @@ Item {
                 p.energy = energy
                 p.chain = cs.chainFrom(link.col)
                 p.born = cs.now
+                p.flying = true
                 flares[link.dst] = cs.now + (1 - p.start) / p.speed
                 cs.nextPacket = (cs.nextPacket + 1) % cs.packetPool
             }
@@ -300,55 +281,93 @@ Item {
         }
     }
 
-    Repeater {                                   // the dust
-        model: 60
-        Rectangle {
+    Repeater {                                   // the dust, ten twinkling as one
+        model: 6
+        Item {
+            id: dust
             required property int index
-            width: 1; height: 1
-            color: "#CFE8FF"
-            x: Math.abs((Math.sin(index * 12.9898) * 43758.5453) % 1) * cs.width
-            y: Math.abs((Math.sin(index * 78.233) * 12543.123) % 1) * cs.height
             opacity: 0.25 + 0.5 * Math.abs(Math.sin(cs.now * 0.7 + index))
+            Repeater {
+                model: 10
+                Rectangle {
+                    required property int index
+                    readonly property int mote: index * 6 + dust.index
+                    width: 1; height: 1
+                    color: "#CFE8FF"
+                    x: Math.abs((Math.sin(mote * 12.9898) * 43758.5453) % 1) * cs.width
+                    y: Math.abs((Math.sin(mote * 78.233) * 12543.123) % 1) * cs.height
+                }
+            }
+        }
+    }
+
+    // The dots of one curve, between two stars of `geo`, about the centre.
+    component Curve: Item {
+        id: arc
+        property var from
+        property var to
+        property int count: 0            // dots drawn
+        property int slots: 12           // places along the whole curve
+        property real size: 2
+        property color tint: "#FFFFFF"
+        readonly property bool placed: from !== undefined && to !== undefined
+        readonly property real ax: placed ? from.x - cs.cx : 0
+        readonly property real ay: placed ? from.y - cs.cy : 0
+        readonly property real bx: placed ? to.x - cs.cx : 0
+        readonly property real by: placed ? to.y - cs.cy : 0
+        x: cs.cx - size / 2
+        y: cs.cy - size / 2
+        visible: placed
+        Repeater {
+            model: arc.count
+            Rectangle {
+                required property int index
+                readonly property real t: (index + 0.5) / arc.slots
+                readonly property real bow: 0.65 * t * (1 - t)
+                readonly property real wa: (1 - t) * (1 - t) + bow
+                readonly property real wb: t * t + bow
+                width: arc.size; height: width; radius: width / 2
+                x: arc.ax * wa + arc.bx * wb
+                y: arc.ay * wa + arc.by * wb
+                color: arc.tint
+            }
         }
     }
 
     // ── Chains: faint arcs, destination back to source ──────────────────
     Repeater {
-        model: cs.chainPool * 6
-        Rectangle {
+        model: cs.chainLinks.length
+        Curve {
             required property int index
-            readonly property int which: Math.floor(index / 6)
-            readonly property var chain: which < cs.chainLinks.length
-                                         ? cs.chainLinks[which] : null
-            visible: chain !== null
-            width: 2; height: 2; radius: 1
-            x: (cs.chainDots[index * 2] || -100) - 1
-            y: (cs.chainDots[index * 2 + 1] || -100) - 1
-            color: "#8FA9C8"
+            readonly property var chain: cs.chainLinks[index]
+            from: chain === undefined ? undefined : cs.geo.dst[chain.dst]
+            to: chain === undefined ? undefined : cs.geo.src[chain.src]
+            count: 6; slots: 6
+            tint: "#8FA9C8"
             opacity: 0.3
         }
     }
 
     // ── Links: dotted curves ─────────────────────────────────────────────
     Repeater {
-        model: cs.linkPool * cs.dotsPerLink
-        Rectangle {
+        model: cs.links.length
+        Curve {
             required property int index
-            readonly property int which: Math.floor(index / cs.dotsPerLink)
-            readonly property int step: index % cs.dotsPerLink
-            readonly property var link: which < cs.links.length ? cs.links[which] : null
-            readonly property int shown: link === null ? 0 : cs.shownDots(link)
-            visible: link !== null && step < shown
-            readonly property real near: visible ? (cs.dots[index * 3 + 2] || 0.5) : 0.5
-            width: 2 + near * 1.5; height: width; radius: width / 2
-            x: (cs.dots[index * 3] || -100) - width / 2
-            y: (cs.dots[index * 3 + 1] || -100) - height / 2
-            color: link === null ? "transparent"
-                 : Theme.blend(Theme.categoryColour(cs.kindCategory(link.kind), true, false),
-                               "#FF8000", link.edited ? 0.5 : 0)
-            opacity: link === null ? 0
-                     : (link.muted ? 0.25 : 0.5 + near * 0.4)
-                       + (link.touched ? cs.held * 0.4 : 0)
+            readonly property var link: cs.links[index]
+            readonly property bool there: link !== undefined
+            from: there ? cs.geo.src[link.src] : undefined
+            to: there ? cs.geo.dst[link.dst] : undefined
+            count: there ? cs.shownDots(link) : 0
+            slots: cs.dotsPerLink
+            readonly property real near: placed ? to.depth : 0.5
+            // In quarter pixels, so a dot is re-cut rarely and not every tick.
+            size: Math.round((2 + near * 1.5) * 4) / 4
+            tint: there ? Theme.blend(Theme.categoryColour(cs.kindCategory(link.kind), true, false),
+                                      "#FF8000", link.edited ? 0.5 : 0)
+                        : "#000000"
+            opacity: there ? (link.muted ? 0.25 : 0.5 + near * 0.4)
+                             + (link.touched ? cs.held * 0.4 : 0)
+                           : 0
         }
     }
 
@@ -408,10 +427,11 @@ Item {
             property real energy: 0
             property real born: -1000
             property color tint: "#FFFFFF"
-            readonly property real t: start + (cs.now - born) * speed
+            property bool flying: false     // a spent one stops following the clock
+            readonly property real t: flying ? start + (cs.now - born) * speed : 99
             readonly property bool onChain: t > 1 && chain >= 0
                                            && chain < cs.chainLinks.length
-            readonly property bool alive: born > -1000 && link >= 0
+            readonly property bool alive: flying && link >= 0
                                           && link < cs.links.length
                                           && (t <= 1 || (onChain && t <= 2))
             readonly property var at: alive ? cs.packetAt(link, chain, t) : null

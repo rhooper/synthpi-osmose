@@ -841,6 +841,9 @@ REPEATED: dict[str, str] = {
                     "patch as a neon landscape, the notes as light (patch-"
                     "savers design §6.1). Exists only while the saver's "
                     "Loader holds it.",
+    "horizonStars": "one of the horizon piece's three star layers, each "
+                    "moving as one item; what the test that the stars are "
+                    "SPREAD walks.",
     "horizonPillar": "one of the horizon piece's 48 note pillars, pooled and "
                      "recycled oldest-first; visible only while a strike "
                      "is younger than its life.",
@@ -1377,6 +1380,8 @@ UNREACHABLE: dict[str, str] = {
     "reactorBar": "inside the reactor piece, which no resting fixture loads",
     "saverHorizon": "the screensaver's Loader holding the horizon piece, "
                     "where no resting fixture ever is",
+    "horizonStars": "inside the horizon piece, which no resting fixture "
+                    "ever loads",
     "horizonPillar": "inside the horizon piece, which no resting fixture "
                      "ever loads",
     # tests/test_wifi_view.py opens the view and polls the fake service;
