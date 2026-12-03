@@ -17,9 +17,11 @@
 //   * The NOTES leave the heart at their key's angle (C0..C8 round 330°, the
 //     gap at the bottom) and travel outward as they age — a phrase leaves
 //     arcs, a chord a burst. Held notes, live only, are steady beams.
-//   * The WINGS either side are the patch as telemetry: one bar per patch
-//     point, kind-coloured, as long as its magnitude, scrolling up. A strike
-//     lights the bars where playing ENTERS the patch (axis or formula values).
+//   * The WINGS either side are THE PHRASE (the owner's ask, 2026-12-03; they
+//     were the patch's points): one bar a note, the newest at the bottom and
+//     the rest stepping up, so a melody leaves its own outline. As LONG as the
+//     key is high, as BRIGHT and thick as it was struck, in the key's own hue
+//     (`Theme.keyNeon`), which its spike wears too.
 //
 // Rectangles, Repeaters and transforms only (Screensaver.qml's rule). Ring
 // rotations are GPU transforms on containers; per-note work is one per-frame
@@ -43,7 +45,6 @@ Item {
 
     // The patch, read ONCE here (final review): each is a Python getter that
     // rebuilds and converts a whole list per read.
-    readonly property var pts: Matrix.points
     readonly property var ribbon: CurrentPreset.ribbon
     readonly property real rimR: 192
     readonly property real tickR: 168
@@ -53,15 +54,13 @@ Item {
     // ── Motion ───────────────────────────────────────────────────────────
     property real turn: 0           // 0..360, slow ring rotation
     property real sweep: 0          // 0..360, the radar arm
-    property real scroll: 0         // 0..1, the wings' telemetry
+    readonly property int arm: Math.floor((sweep - turn + 360) % 360 / 2) * 2
     property real now: 0            // seconds, the notes' clock
 
     NumberAnimation on turn { from: 0; to: 360; duration: 120000
                               loops: Animation.Infinite; running: rx.active }
     NumberAnimation on sweep { from: 0; to: 360; duration: 6000
                                loops: Animation.Infinite; running: rx.active }
-    NumberAnimation on scroll { from: 0; to: 1; duration: 24000
-                                loops: Animation.Infinite; running: rx.active }
     // A day long and linear: a clock that moves every frame, not a loop.
     NumberAnimation on now { from: 0; to: 86400; duration: 86400000
                              running: rx.active }
@@ -88,27 +87,6 @@ Item {
         }
         return ""
     }
-    function kindCategory(kind) {
-        switch (kind) {
-        case "axis":          return "macro"
-        case "formula":       return "depth"
-        case "formula_prime": return "envelope"
-        case "decimal":       return "level"
-        case "constant":      return "tone"
-        case "power":         return "time"
-        }
-        return "mix"
-    }
-
-    // The theme's own hue at full strength: its colours are budgeted for small
-    // marks beside type, and here they are the whole picture.
-    function vivid(colour) {
-        var c = Theme.asColour(colour)
-        if (c.hsvHue < 0)
-            return c
-        return Qt.hsva(c.hsvHue, Math.min(1, c.hsvSaturation * 1.45),
-                       Math.max(0.98, c.hsvValue), 1)
-    }
 
     // ── The notes ────────────────────────────────────────────────────────
     readonly property real life: 6.0
@@ -134,14 +112,14 @@ Item {
             var s = spikes.itemAt(rx.nextSlot)
             if (s !== null) {
                 s.key = key
-                s.octave = octave
                 s.energy = energy
                 s.born = rx.now
                 s.flying = true
             }
             rx.nextSlot = (rx.nextSlot + 1) % spikes.count
+            rx.write(key, energy)
             flash.restart()
-            rx.flashTint = rx.vivid(Theme.voiceColour(octave, energy))
+            rx.flashTint = Theme.keyNeon(key)
             var kept = rx.recent.filter(function (t) { return rx.now - t < 2.0 })
             kept.push(rx.now)
             rx.recent = kept
@@ -158,6 +136,9 @@ Item {
         NumberAnimation { target: rx; property: "flashLevel"; to: 0
                           duration: 1300; easing.type: Easing.InOutSine }
     }
+    // What the COLOURS follow, in sixteenths: the same fade to the eye, and not
+    // forty mixes a frame for as long as somebody plays.
+    readonly property real warmth: Math.round(flashLevel * 16) / 16
     // `busy` moves in eighths; this is what the drawing follows.
     property real swell: busy
     Behavior on swell { NumberAnimation { duration: 900
@@ -180,7 +161,8 @@ Item {
                 rotation: (index + 0.5) * 360 / poly.sides
                 // 1 facing the light above, -1 facing away.
                 readonly property real facing: poly.lit
-                    ? Math.cos((rotation + poly.rotation) * Math.PI / 180) : 0
+                    ? Math.round(Math.cos((rotation + poly.rotation)
+                                          * Math.PI / 180) * 24) / 24 : 0
                 Rectangle {
                     width: 2 * poly.r * Math.sin(Math.PI / poly.sides) + poly.line
                     height: poly.line
@@ -317,8 +299,10 @@ Item {
                 rotation: index * 360 / 61
                 // Brightened by the radar arm as it passes (both in the
                 // world frame, so the ring's own turn is added back in).
-                readonly property real gap: Math.abs(((rx.sweep - rotation - rx.turn)
-                                                      % 360 + 540) % 360 - 180)
+                // In whole steps of 2 degrees: sixty-one of these a frame was
+                // the piece's largest standing cost.
+                readonly property real gap: Math.abs((rx.arm - rotation + 900)
+                                                     % 360 - 180)
                 readonly property real glint: Math.max(0, 1 - (180 - gap) / 40)
                 Rectangle {
                     readonly property real len: tickArm.lit
@@ -327,7 +311,7 @@ Item {
                     width: 3; height: len
                     radius: 1
                     color: tickArm.lit
-                           ? rx.vivid(Theme.categoryColour(
+                           ? Theme.neon(Theme.categoryColour(
                                  rx.sectionCategory(tickArm.stripe.section), true, false))
                            : "#2A4A66"
                     opacity: (tickArm.lit ? 0.95 : 0.5) + tickArm.glint * 0.5
@@ -360,7 +344,7 @@ Item {
                             width: head ? 7 : 4; height: width
                             radius: width / 2
                             color: head ? "#FFFFFF"
-                                        : rx.vivid(Theme.categoryColour("macro", true, false))
+                                        : Theme.neon(Theme.categoryColour("macro", true, false))
                             opacity: index < gauge.lit ? 0.95 : 0.15
                         }
                     }
@@ -409,10 +393,12 @@ Item {
     Item {
         id: heart
         x: rx.cx; y: rx.cy
-        readonly property real r: 30 + rx.swell * 14
-                                  + Math.sin(rx.sweep * Math.PI / 90) * 1.5
+        // SCALED, never re-cut: a radius that moves rebuilds every circle's
+        // geometry every frame, and a scale is one number.
+        readonly property real r: 44
+        scale: (30 + rx.swell * 14 + Math.sin(rx.sweep * Math.PI / 90) * 1.5) / r
         readonly property color tint: Theme.blend("#00E0FF", rx.flashTint,
-                                                  rx.flashLevel * 0.7)
+                                                  rx.warmth * 0.7)
         Repeater {                               // its shadow in the well
             model: 4
             Rectangle {
@@ -425,16 +411,15 @@ Item {
             }
         }
         Repeater {                               // dark rim to bright crown
-            model: 22
+            model: 16
             Rectangle {
                 required property int index
-                readonly property real t: index / 21
+                readonly property real t: index / 15
                 readonly property real s: heart.r * (1 - t * 0.86)
                 x: -s; y: -s - heart.r * 0.42 * t
                 width: s * 2; height: width; radius: s
                 color: t < 0.6 ? Theme.blend("#052033", heart.tint, t / 0.6)
                                : Theme.blend(heart.tint, "#FFFFFF", (t - 0.6) * 1.6)
-                opacity: 0.8 + rx.swell * 0.2
             }
         }
     }
@@ -443,8 +428,9 @@ Item {
     Raised {
         x: rx.cx; y: rx.cy
         sides: 6; line: 5; lift: 6
-        r: 96 + rx.swell * 4
-        tint: Theme.blend("#FF1FB4", rx.flashTint, rx.flashLevel * 0.5)
+        r: 98
+        scale: 0.98 + rx.swell * 0.04
+        tint: Theme.blend("#FF1FB4", rx.flashTint, rx.warmth * 0.5)
         spin: -rx.turn * 2
     }
     Repeater {
@@ -453,9 +439,10 @@ Item {
             required property int index
             x: rx.cx; y: rx.cy
             sides: 3; line: 4; lift: 9 + index * 4
-            r: 86 + rx.swell * 4
+            r: 88
+            scale: 0.98 + rx.swell * 0.04
             tint: Theme.blend(index === 0 ? "#FFB300" : "#7A3DFF",
-                              rx.flashTint, rx.flashLevel * 0.5)
+                              rx.flashTint, rx.warmth * 0.5)
             spin: (index === 0 ? 1 : -1) * rx.turn * 2 + index * 60
         }
     }
@@ -469,29 +456,32 @@ Item {
             objectName: "reactorSpike"
             required property int index
             property int key: 60
-            property int octave: 4
             property real energy: 0
             property real born: -1000
             property bool flying: false     // a spent one stops following the clock
             readonly property real age: flying ? rx.now - born : rx.life
-            readonly property real fade: Math.max(0, 1 - age / rx.life)
+            readonly property real fade: Math.ceil(Math.max(0, 1 - age / rx.life) * 20) / 20
             readonly property real reach: 40 + (age / rx.life) * (rx.rimR + 60)
-            readonly property color tint: rx.vivid(Theme.voiceColour(octave, energy))
+            readonly property color tint: Theme.keyNeon(key)
+            readonly property color core: Theme.blend(tint, "#FFFFFF", 0.25)
             visible: flying && age < rx.life
             x: rx.cx; y: rx.cy
             rotation: rx.keyAngle(key)
-            Rectangle {                          // the streak
-                x: -1.5; y: -spike.reach
-                width: 3; height: 8 + spike.energy * 42
-                radius: 1.5
-                color: spike.tint
-                opacity: 0.85 * spike.fade
-            }
-            Rectangle {                          // the head
-                x: -5; y: -spike.reach - 5
-                width: 10; height: 10; radius: 5
-                color: Theme.blend(spike.tint, "#FFFFFF", 0.25)
-                opacity: spike.fade
+            Item {                               // one thing moves, not two
+                y: -spike.reach
+                Rectangle {                      // the streak
+                    x: -1.5
+                    width: 3; height: 8 + spike.energy * 42
+                    radius: 1.5
+                    color: spike.tint
+                    opacity: 0.85 * spike.fade
+                }
+                Rectangle {                      // the head
+                    x: -5; y: -5
+                    width: 10; height: 10; radius: 5
+                    color: spike.core
+                    opacity: spike.fade
+                }
             }
         }
     }
@@ -507,44 +497,86 @@ Item {
                 x: -width / 2; y: -rx.rimR
                 width: 2 + model.pressure * 5
                 height: rx.rimR - 30
-                color: rx.vivid(Theme.voiceColour(model.octave, model.pressure))
+                color: Theme.keyNeon(model.note)
                 opacity: 0.35 + model.pressure * 0.5
             }
         }
     }
 
-    // ── The wings: the patch as scrolling telemetry ─────────────────────
-    readonly property real wingW: cx - rimR - 130
-    readonly property int rowsPerWing: 40
-    readonly property real rowPitch: height / 32
+    // ── The wings: the phrase, newest at the bottom ─────────────────────
+    readonly property real wingW: width / 2 - 50 - rimR - 80
+    readonly property int bars: 36              // more than the panel is tall
+    readonly property real barPitch: 12.5
+    property int written: 0                     // notes since the piece came up
 
+    // ONE SLOT A NOTE, and the whole column steps up under it: the other bars
+    // are not asked anything. A slot's place is its note's number, for ever.
+    function write(key, energy) {
+        var bar = phrase.itemAt(written % bars)
+        if (bar === null)
+            return
+        bar.key = key
+        bar.energy = energy
+        bar.number = written
+        written += 1
+    }
+    Component.onCompleted: {
+        var heard = NoteEcho.phrase().slice(-bars)
+        for (var i = 0; i < heard.length; i++)
+            write(heard[i].key, heard[i].energy)
+        step.enabled = true                     // what was heard is just THERE
+    }
+
+    Item {
+        // Swaying, so a phrase left standing does not park on the panel.
+        x: Math.sin(rx.turn * Math.PI / 60) * 10
+        y: rx.height - 14 - (rx.written - 1) * rx.barPitch
+        Behavior on y {
+            id: step
+            enabled: false
+            NumberAnimation { duration: 220; easing.type: Easing.OutCubic }
+        }
+        Repeater {
+            id: phrase
+            model: rx.bars
+            Item {
+                id: bar
+                objectName: "reactorBar"
+                required property int index
+                property int key: 60
+                property real energy: 0
+                property int number: -1
+                readonly property real len: 24 + (rx.wingW - 24)
+                    * Math.max(0, Math.min(1, (key - 24) / 72))
+                readonly property real thick: 4 + energy * 5
+                readonly property color tint: Theme.keyNeon(key)
+                visible: number >= 0
+                y: number * rx.barPitch
+                opacity: 0.6 + energy * 0.4
+                Repeater {
+                    model: 2                    // the left wing and its mirror
+                    Rectangle {
+                        required property int index
+                        x: index === 0 ? 24 : rx.width - 24 - width
+                        y: -height / 2
+                        width: bar.len; height: bar.thick; radius: height / 2
+                        color: bar.tint
+                    }
+                }
+            }
+        }
+    }
+    // Older bars sink into the dark as they climb.
     Repeater {
-        model: rx.rowsPerWing * 2
+        model: 2
         Rectangle {
-            id: bar
-            objectName: "reactorBar"
             required property int index
-            readonly property var points: rx.pts
-            readonly property bool onRight: index >= rx.rowsPerWing
-            readonly property int slot: index % rx.rowsPerWing
-            readonly property var point: points.length > 0
-                ? points[(index * 7) % points.length] : null
-            readonly property bool touched: point !== null && point.touched
-            readonly property real flash: touched ? rx.flashLevel : 0
-            visible: point !== null
-            readonly property real wrapH: rx.rowsPerWing * rx.rowPitch
-            readonly property real len: point === null ? 0
-                                        : 8 + point.magnitude * (rx.wingW - 8)
-            width: len * (0.85 + 0.15 * Math.sin(rx.scroll * 6.283 * 3 + index))
-            height: Math.max(2, rx.rowPitch * 0.28)
-            radius: height / 2
-            x: onRight ? rx.width - 24 - width : 24
-            y: ((slot * rx.rowPitch - (onRight ? -1 : 1) * rx.scroll * wrapH)
-                % wrapH + wrapH) % wrapH - rx.rowPitch
-            color: point === null ? "transparent"
-                   : Theme.blend(rx.vivid(Theme.categoryColour(rx.kindCategory(point.kind), true, false)),
-                                 rx.flashTint, flash)
-            opacity: (point !== null && point.muted ? 0.2 : 0.78) + flash * 0.22
+            x: index === 0 ? 0 : rx.width - width
+            width: rx.wingW + 40; height: rx.height * 0.7
+            gradient: Gradient {
+                GradientStop { position: 0; color: "#E603050D" }
+                GradientStop { position: 1; color: "#0003050D" }
+            }
         }
     }
 }

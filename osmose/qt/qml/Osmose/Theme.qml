@@ -436,6 +436,25 @@ QtObject {
         return blend(voiceHue[idx], voiceHot, Math.min(1, pressure) * 0.85)
     }
 
+    // A hue at full strength, for the SCREENSAVERS: the palette is budgeted for
+    // small marks beside type, and there they are the whole picture.
+    function neon(colour) {
+        const c = asColour(colour)
+        if (c.hsvHue < 0)
+            return c
+        return Qt.hsva(c.hsvHue, Math.min(1, c.hsvSaturation * 1.45),
+                       Math.max(0.98, c.hsvValue), 1)
+    }
+    // ...and the nine octaves', mixed once: a held note asks every frame.
+    readonly property var voiceNeon: voiceHue.map(h => neon(h))
+    // A KEY's own neon: violet at the bottom round through blue, green and gold
+    // to red at the top, five degrees a semitone. The octave table gives one
+    // hue to a whole melody; where the phrase IS the drawing that is one colour.
+    function keyNeon(key) {
+        const t = Math.max(0, Math.min(1, (key - 30) / 60))
+        return Qt.hsva(0.84 - 0.84 * t, 0.92, 1, 1)
+    }
+
     // The one place a tag asks what colour it is, keyed by the code itself.
     // The fallback is inkFaint, for the codes Haken never defined — the
     // library really contains a few — so an unknown tag reads as quietly

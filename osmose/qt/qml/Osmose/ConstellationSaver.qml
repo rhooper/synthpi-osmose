@@ -18,6 +18,11 @@
 //     with nothing touched launches from every link, so playing always shows.
 //   * NEBULA: soft blobs drifting behind, in the patch's two busiest sections.
 //
+// THE MAP IS DIM AND DUSTY, THE NOTES ARE NOT (the owner's ask, 2026-12-03: a
+// quiet note was lost among the link dots). Links lean toward slate and stay
+// under half strength; a packet is its key's own neon round a
+// white core, never smaller than a near star, however softly it was struck.
+//
 // Rectangles, Repeaters and transforms only (Screensaver.qml's rule). One
 // 30 Hz tick places the STARS, only while active. A link's dots follow from
 // its two ends alone: the curve is bowed toward the centre, so about the
@@ -197,7 +202,7 @@ Item {
             for (var i = 0; i < cs.links.length; i++)
                 if (cs.links[i].touched) { any = true; break }
             var flares = Object.assign({}, cs.flareAt)
-            var tint = Theme.voiceColour(octave, energy)
+            var tint = Theme.keyNeon(key)
             for (var j = 0; j < cs.links.length; j++) {
                 var link = cs.links[j]
                 if (any && !link.touched)
@@ -275,7 +280,7 @@ Item {
             hue: cs.nebulaHues[index % 2]
             band: 5
             bands: 32 + index * 8
-            peak: 0.22
+            peak: 0.13
             x: cs.cx + Math.cos(cs.turn * 0.6 + index * 1.7) * cs.width * 0.3
             y: cs.cy + Math.sin(cs.turn * 0.45 + index * 2.3) * cs.height * 0.3
         }
@@ -363,9 +368,9 @@ Item {
             // In quarter pixels, so a dot is re-cut rarely and not every tick.
             size: Math.round((2 + near * 1.5) * 4) / 4
             tint: there ? Theme.blend(Theme.categoryColour(cs.kindCategory(link.kind), true, false),
-                                      "#FF8000", link.edited ? 0.5 : 0)
+                                      link.edited ? "#FF8000" : "#4C5A80", 0.5)
                         : "#000000"
-            opacity: there ? (link.muted ? 0.25 : 0.5 + near * 0.4)
+            opacity: there ? (link.muted ? 0.15 : 0.28 + near * 0.27)
                              + (link.touched ? cs.held * 0.4 : 0)
                            : 0
         }
@@ -436,18 +441,18 @@ Item {
                                           && (t <= 1 || (onChain && t <= 2))
             readonly property var at: alive ? cs.packetAt(link, chain, t) : null
             visible: alive
-            readonly property real size: (6 + energy * 6) * (onChain ? 0.6 : 1)
+            readonly property real size: (9 + energy * 6) * (onChain ? 0.7 : 1)
             width: size; height: size; radius: size / 2
             x: at === null ? 0 : at.x - size / 2
             y: at === null ? 0 : at.y - size / 2
-            color: Theme.blend(tint, "#FFFFFF", 0.35)
-            opacity: onChain ? 0.5 : 1
+            color: Theme.blend(tint, "#FFFFFF", 0.6)
+            opacity: onChain ? 0.75 : 1
             Glow {
                 x: parent.width / 2; y: parent.height / 2
-                scale: parent.width * 1.8 / 12
+                scale: parent.width * 1.7 / 12
                 bands: 2; band: 6       // 96 of these: the §8 budget
                 hue: packet.tint
-                peak: 0.35
+                peak: 0.95
             }
         }
     }

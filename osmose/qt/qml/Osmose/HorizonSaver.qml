@@ -433,7 +433,7 @@ Item {
             x: hz.keyX(model.pitch) - width / 2
             y: 0
             radius: width / 2
-            color: Theme.voiceColour(model.octave, model.pressure)
+            color: Theme.voiceNeon[model.octave]
             opacity: 0.25 + model.pressure * 0.5
             transformOrigin: Item.Bottom
             rotation: lean

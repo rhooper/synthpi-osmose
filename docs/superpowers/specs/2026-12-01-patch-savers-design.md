@@ -243,10 +243,14 @@ piano roll radiating out.
   **Amended 2026-12-03, the owner's asks on seeing it:** a hexagon and two
   counter-turning triangles sit round the heart; the whole core is lit from
   above (stacked plates, a sunk well, shadows, a shaded sphere); the colours
-  are the theme's hues at full saturation (`vivid()`); and nothing snaps —
+  are the theme's hues at full saturation (`Theme.neon()`); and nothing snaps —
   glow and swell are eased and the notes' clock is per-frame, not 30 Hz.
   Shapes thrown outward by each strike were tried and REMOVED: too fast.
   Its frame cost on the Pi is in §8.
+  The WINGS became the PHRASE the same day (a bar a note, length by key,
+  brightness by strike, `Theme.keyNeon`), replacing the patch-point telemetry
+  and the touched-point flash below; constellation's map was dimmed and its
+  packets brightened so a quiet note is never lost in it.
 - **The notes.** Angle is the key (C0..C8 around 330°, a gap at the bottom),
   radius is AGE: a strike appears at the heart's edge as a dot plus a radial
   streak (length by energy) in its note colour, and travels outward to the
@@ -347,7 +351,14 @@ wiring.
 
   The cost was QML bindings per frame, not drawing: what moves together now
   moves as one item, and a constellation dot is two constant weights. NOT yet
-  measured: an echo replaying, and a held chord live. **If a piece needs more,
+  measured: an echo replaying. **LIVE PLAYING, the same day:** the owner's
+  chords (1,000-4,800 messages a second, both ports) took the reactor to
+  10-40 fps with the GUI thread at 100%. Replayed through the app on the Pi,
+  the MIDI itself was 1.2 ms a tick and `Voices` -> QML 6.2: a model RESET a
+  key, every role re-sent, and the page's glow and names re-binding unseen
+  under the piece. Rows now come and go one at a time (0.5 ms), the hidden
+  drawings rest, and the play port parses note-ons alone. The first of those
+  builds held 41-56 fps under the same playing. **If a piece needs more,
   the next step is a fragment shader (`pyside6-qsb` ships with PySide), the
   owner's choice over a C++ item or a separate program** — at the price that
   `render_ui.py` and the suite draw with the software backend, which shows

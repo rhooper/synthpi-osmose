@@ -834,9 +834,9 @@ REPEATED: dict[str, str] = {
                     "(patch-savers design §6.2).",
     "reactorSpike": "one of the reactor's 48 note spikes, pooled; visible "
                     "only while a strike is younger than its life.",
-    "reactorBar": "one telemetry bar in the reactor's wings, a patch point "
-                  "as a kind-coloured bar; carries `touched` and `flash` "
-                  "for the test that a strike lights where playing enters.",
+    "reactorBar": "one note of the phrase in the reactor's wings, drawn left "
+                  "and mirrored right; carries `key` and `len` for the test "
+                  "that a melody leaves its outline.",
     "saverHorizon": "the horizon screensaver piece's root — the loaded "
                     "patch as a neon landscape, the notes as light (patch-"
                     "savers design §6.1). Exists only while the saver's "

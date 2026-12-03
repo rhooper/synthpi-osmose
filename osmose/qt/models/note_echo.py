@@ -27,7 +27,7 @@
 
 from collections import deque
 
-from PySide6.QtCore import Property, QObject, Signal
+from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from .voices import Voices
 
@@ -152,6 +152,12 @@ class NoteEcho(QObject):
         """The remembered strikes, oldest first."""
         return [{"key": k, "octave": o, "energy": e, "at": a}
                 for k, o, e, a, _known in self._history]
+
+    @Slot(result="QVariantList")
+    def phrase(self) -> list:
+        """The remembered strikes for a piece that has just come up, so one
+        that draws the PHRASE is not empty until the next note."""
+        return self.history()
 
     def _begin_cycle(self, start: float) -> None:
         self._phrase = [tuple(s[:3]) for s in self._history]

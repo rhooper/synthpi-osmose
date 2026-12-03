@@ -110,24 +110,43 @@ def test_a_strike_raises_a_pillar(surface):
     assert len(visible_named(root, "horizonPillar")) == before + 1
 
 
-def test_a_strike_fires_a_spike_and_flashes_the_touched_bars(surface):
-    """Playing enters the patch at its TOUCHED points (an axis or a formula
-    value), so those are the wing bars a strike lights — and only those."""
-    surface.models.matrix.set_cells(sample_cells())
-    assert any(p["touched"] for p in surface.models.matrix.points), \
-        "the fixture's patch has no touched point to light"
+def test_a_strike_fires_a_spike_and_writes_a_bar_of_the_phrase(surface):
+    """The wings are the phrase: a bar a note, the newest lowest, longer the
+    higher the key."""
     _, root = put_up(surface, "reactor")
-    before = len(visible_named(root, "reactorSpike"))
-    surface.models.note_echo.struck.emit(64, 4, 0.8, True)
+    spikes = len(visible_named(root, "reactorSpike"))
+    assert not visible_named(root, "reactorBar"), "nothing has been played"
+    for key, octave in ((48, 3), (72, 5)):
+        surface.models.note_echo.struck.emit(key, octave, 0.2, True)
     run_for(0.1)
-    assert len(visible_named(root, "reactorSpike")) == before + 1
-    bars = visible_named(root, "reactorBar")
-    assert bars, "the wings drew no bars for a patch with points"
-    for bar in bars:
-        if bar.property("touched"):
-            assert bar.property("flash") > 0, "a touched bar did not flash"
-        else:
-            assert bar.property("flash") == 0, "an untouched bar flashed"
+    assert len(visible_named(root, "reactorSpike")) == spikes + 2
+    low, high = sorted(visible_named(root, "reactorBar"), key=lambda b: b.y())
+    assert (low.property("key"), high.property("key")) == (48, 72)
+    assert high.property("len") > low.property("len") + 50
+
+
+def test_the_reactor_comes_up_WITH_the_phrase_already_played(surface):
+    from osmose.core.keyboard import Voice
+    for at, note in enumerate((60, 64, 67)):
+        surface.models.note_echo.set_voices(
+            (Voice(channel=1, note=note, velocity=90, bend=0.0, pressure=0.5,
+                   slide=0.0, started_at=at, velocity_known=True),), at)
+    _, root = put_up(surface, "reactor")
+    bars = sorted(visible_named(root, "reactorBar"), key=lambda b: b.y())
+    assert [b.property("key") for b in bars][:3] == [60, 64, 67]
+
+
+def test_the_hidden_note_drawings_REST_under_a_saver(surface):
+    """Covered is not free: the glow and the names re-bound behind the piece
+    at every poll, 2026-12-03."""
+    from .surface import sample_voices
+    surface.models.voices.set_voices(sample_voices())
+    run_for(0.1)
+    names = ("voiceGlow", "voiceNote")
+    page = surface.window.contentItem()
+    assert all(probe.find_all(page, n) for n in names), "nothing was drawn"
+    put_up(surface, "reactor")
+    assert not any(probe.find_all(page, n) for n in names)
 
 
 def _three_links(touched):
