@@ -131,6 +131,15 @@ only while an older piece happened to be on would be arbitrary).
 `Device`/`IdleSaver` exposes `saverLive` (bool) for the host to hand to
 `NoteEcho.live` and to the pieces.
 
+**Amended 2026-12-03, the owner's ask: the three pieces are SCREENS.** "Left/
+right swipe to switch between the 4 'screens' — main display, visualizer 1, 2,
+3." `ViewState.screen` is which one, in a loop; a visualizer reached that way
+is hand-started and live as above, but a touch does not wake it — a swipe turns
+the screen and a tap returns to the display — and the dwell never moves it on.
+My calls: the loop, the tap, the order (horizon, reactor, constellation), and
+that a drag starting on a draggable control stays that control's. The picker in
+SYSTEM and the idle saver behave as before.
+
 ### 5.3 Patch inputs each piece may read
 
 | Source | What | Notifies |

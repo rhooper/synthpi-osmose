@@ -60,6 +60,14 @@
 # 2026-08-07 into a tab of `InfoView` — see `viewstate.INFO_VIEWS`'s own
 # docstring). The wake is still swallowed as ever; the view is a
 # CONSEQUENCE of the wake, not something the finger landed on.
+#
+# ─── ...AND A SAVER YOU SWIPED TO IS A SCREEN, so a touch does not wake it ───
+#
+# `ViewState.screen` (the ordinary display and three visualizers, a sideways
+# swipe apart) puts the saver up by the same `sleep_now`. While it is up,
+# touches are for IT — a swipe turns the screen, a tap goes back — so the
+# filter lets them through, and `AppShell`'s gesture item answers them. A USB
+# key still wakes, and any wake puts the screen back to 0 (`app.py`).
 ################################################################################
 
 import time
@@ -217,8 +225,12 @@ class IdlePolicy(QObject):
 
     def __init__(self, app, device, activity_source=None,
                  machine: IdleMachine | None = None, period_s: float = PERIOD_S,
-                 parent=None, start_idle: bool = False):
+                 parent=None, start_idle: bool = False,
+                 screen_up=lambda: False):
         super().__init__(parent)
+        #: Is the saver a screen that was swiped to? Asked, never copied:
+        #: `ViewState` is where the answer lives.
+        self._screen_up = screen_up
         self._device = device
         self._machine = machine or IdleMachine()
         self._activity_source = activity_source
@@ -426,12 +438,17 @@ class IdlePolicy(QObject):
         if kind not in WAKING:
             return False
 
+        on_screen = self._machine.state == SAVER and self._screen_up()
+        if on_screen and kind != QEvent.KeyPress:
+            return False                    # the visualizer's own gesture
+
         was_asleep = self._machine.state != AWAKE
         # The picker-return verdict, read BEFORE the wake spends the intent:
         # `wake()` publishes `awake`, and `_publish` clears `_hand_started`
         # on any departure from `saver`. Decided on the machine's state, not
         # the model's, for the same reason `was_asleep` is.
-        reopen = self._hand_started and self._machine.state == SAVER
+        reopen = (self._hand_started and self._machine.state == SAVER
+                  and not on_screen)
         self.wake()
         if reopen:
             # After the wake, so the menu opens over an awake panel — and

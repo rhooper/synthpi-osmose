@@ -71,6 +71,24 @@ Item {
         anchors.fill: parent
     }
 
+    // ── The swipe to the visualizers ─────────────────────────────────────
+    //
+    // The display and three visualizers are a loop of four screens, a
+    // sideways swipe apart. BENEATH every control, so a knob keeps its own
+    // drag — see `SwipeZone.qml`. Off in the browser, whose list is dragged.
+    SwipeZone {
+        objectName: "displaySwipe"
+        anchors.fill: parent
+        enabled: Device.saverAllowed && !ViewState.modal
+                 && !ViewState.browsing && ViewState.page !== "points"
+        onSwiped: (step) => shell.turnScreen(step)
+    }
+
+    function turnScreen(step) {
+        saverLayer.arriving = step
+        ViewState.turnScreen(step)
+    }
+
     Header {
         id: header
         objectName: "header"
@@ -650,6 +668,17 @@ Item {
         anchors.fill: parent
         active: Device.idleState === "saver"
         order: Device.saverOrder
+    }
+
+    // ...AND THE SWIPE ONWARDS. Only over a visualizer that was swiped to: a
+    // saver that came up by itself is woken by a touch (`qt/idle.py`), and
+    // one picked in SYSTEM goes back there. A tap returns to the display.
+    SwipeZone {
+        objectName: "visualizerSwipe"
+        anchors.fill: parent
+        visible: ViewState.screen > 0
+        onSwiped: (step) => shell.turnScreen(step)
+        TapHandler { onTapped: ViewState.screen = 0 }
     }
 
     // THE SAVERS' NOTES (patch-savers design §5.1/§5.2): live while a

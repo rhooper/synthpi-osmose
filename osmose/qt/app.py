@@ -400,7 +400,8 @@ def build_shell(param_map, *, no_midi: bool = False,
     idle_kind = NeverIdle if no_saver else IdlePolicy
     idle = idle_kind(QGuiApplication.instance(), models.device,
                      activity_source=lambda: engine.keys_received, parent=parent,
-                     start_idle=saver_now and not no_saver)
+                     start_idle=saver_now and not no_saver,
+                     screen_up=lambda: models.view.screen > 0)
 
     # THE DEVICE MENU'S MANUAL SAVER TRIGGER. Connected here rather than in
     # `wiring.py` because the idle policy is not the engine's — it is a fact
@@ -428,6 +429,27 @@ def build_shell(param_map, *, no_midi: bool = False,
         models.view.infoView = "device"
 
     idle.handSaverWokenByTouch.connect(return_to_picker)
+
+    # THE SCREENS YOU SWIPE BETWEEN. `ViewState.screen` is the request and the
+    # idle policy still owns the state, so the two are kept in step here and
+    # in both directions: turning to a visualizer is a hand-started saver,
+    # turning back is a wake, and a wake by any other road (a USB key,
+    # `saver.stop`) puts the display back. Between two visualizers the saver
+    # is already up and only the piece changes, which is the QML's business.
+    def follow_screen() -> None:
+        if not models.view.screen:
+            idle.wake()
+        elif models.device.idleState != "saver":
+            idle.sleep_now()
+            if models.device.idleState != "saver":   # --no-saver refused it
+                models.view.screen = 0
+
+    def follow_wake() -> None:
+        if models.device.idleState != "saver":
+            models.view.screen = 0
+
+    models.view.screenChanged.connect(follow_screen)
+    models.device.idleChanged.connect(follow_wake)
 
     # AFTER the wiring, because it is what the tick now drives. The timers are
     # not started here in any case — `main()` does that once the window is up.

@@ -801,6 +801,11 @@ WELL_KNOWN: dict[str, str] = {
                    "with no DPMS is a burnt-in one, so it is reviewed by "
                    "eye from `render_ui.py --saver N` and carries no pixel "
                    "gate.",
+    "displaySwipe": "the sideways swipe from the ordinary display to a "
+                    "visualizer. Beneath every control, so a test can assert "
+                    "a knob's own drag never turns the screen.",
+    "visualizerSwipe": "the same swipe over a visualizer that was swiped to, "
+                       "plus the tap that goes back to the display.",
     "saverCaption": "the device menu's screensaver row — WHY a button is "
                     "disabled, composed from `DeviceMenu.saverCaption()` "
                     "rather than a single sentence since 2026-08-09, so a "

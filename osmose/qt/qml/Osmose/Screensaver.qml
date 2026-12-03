@@ -144,6 +144,40 @@ Item {
     // following draw honours it like any other showing.
     property int nextPiece: -1
 
+    // A SCREEN THAT WAS SWIPED TO STAYS THAT SCREEN. `ViewState.visualizer`
+    // names it, and while it does the piece is neither drawn at random nor
+    // moved on by the dwell. READ THROUGH A FUNCTION, not a bound property:
+    // the screen changing is what flips `active`, inside one call stack, and
+    // a binding could still hold the old answer — the Loader would build a
+    // random piece and throw it away.
+    function chosen() { return names.indexOf(ViewState.visualizer) }
+
+    // Which side the next chosen piece comes in from: +1 the right, -1 the
+    // left. Staged by `AppShell` as the swipe ends, like `nextPiece`.
+    property int arriving: 1
+
+    function showChosen() {
+        fade.stop()
+        stage.opacity = 1
+        index = chosen()
+        arrive.restart()
+    }
+
+    Connections {
+        target: ViewState
+        function onScreenChanged() {
+            if (root.active && root.chosen() >= 0)
+                root.showChosen()
+        }
+    }
+
+    NumberAnimation {
+        id: arrive
+        target: slide; property: "x"
+        from: root.arriving * root.width; to: 0
+        duration: Theme.easeExternal * 2; easing.type: Easing.OutCubic
+    }
+
     // THE RANDOM SOURCE HAS A SEAM, because Math.random has already produced
     // a false pass in this file's tests once — twelve rounds of `assert
     // index != 5` passed one run in nine against a broken skip. A REAL in
@@ -248,6 +282,7 @@ Item {
         // artefact that reads as a glitch rather than as a cycle. A
         // single-entry `--saver-order` is a request to sit and look at one.
         running: root.active && root.cycle.length > 1
+                 && ViewState.visualizer === ""
         onTriggered: fade.restart()
     }
 
@@ -267,7 +302,9 @@ Item {
     // — no index change, no signal, and a piece about to be SHOWN again must
     // still be the newest thing in the memory.
     onActiveChanged: if (active) {
-        if (nextPiece >= 0) {
+        if (chosen() >= 0) {
+            showChosen()
+        } else if (nextPiece >= 0) {
             // The manual pick, first and consumed: it outranks both draws
             // for this one activation and no other. A silent pick falls
             // through `advance` rather than showing a whole dwell of
@@ -301,6 +338,7 @@ Item {
     Loader {
         id: stage
         anchors.fill: parent
+        transform: Translate { id: slide }
         active: root.active
         sourceComponent: root.index === 0 ? lissajous
                        : root.index === 1 ? partials

@@ -107,6 +107,12 @@ INFO_VIEWS = ("diagnostics", "patch", "device")
 #: `infoView`'s own reset below.
 DETAIL_PANES = ("log", "wire")
 
+#: The screens a sideways swipe turns to, left of the ordinary display and
+#: right of it: `screen` 0 is the display, 1.. are these, and the row is a
+#: LOOP. Names out of `Screensaver.names` — the three pieces that draw the
+#: patch and the playing, which is what makes them worth swiping to.
+VISUALIZERS = ("horizon", "reactor", "constellation")
+
 
 class ViewState(QObject):
     """Page and modal state. Registered as `ViewState` under `import Osmose`."""
@@ -120,6 +126,7 @@ class ViewState(QObject):
     settingActionsChanged = Signal()
     infoViewChanged = Signal()
     detailPaneChanged = Signal()
+    screenChanged = Signal()
 
     def __init__(self, pages: list[str] | tuple[str, ...] = (), parent=None):
         super().__init__(parent)
@@ -142,6 +149,7 @@ class ViewState(QObject):
         self._setting_actions = -1
         self._info_view = INFO_VIEWS[0]
         self._detail_pane = DETAIL_PANES[0]
+        self._screen = 0
 
     # ── Where you are ────────────────────────────────────────────────────
 
@@ -253,6 +261,32 @@ class ViewState(QObject):
         """
         self.go(self._pages[0] if self._pages else "")
 
+    # ── The screens you swipe between ────────────────────────────────────
+
+    @Property(int, notify=screenChanged)
+    def screen(self) -> int:
+        """0 is the ordinary display; 1.. is a visualizer. See `VISUALIZERS`.
+
+        It counts as `modal`: a visualizer takes touches rather than being
+        woken by them, and what it covers must not hear them too.
+        """
+        return self._screen
+
+    @screen.setter
+    def screen(self, screen: int) -> None:
+        self._set_modal("_screen", int(screen) % (len(VISUALIZERS) + 1),
+                        self.screenChanged)
+
+    @Property(str, notify=screenChanged)
+    def visualizer(self) -> str:
+        """The piece this screen shows, or empty on the ordinary display."""
+        return VISUALIZERS[self._screen - 1] if self._screen else ""
+
+    @Slot(int)
+    def turnScreen(self, step: int) -> None:
+        """One screen along: +1 for a swipe LEFT, as on any paged display."""
+        self.screen = self._screen + step
+
     # ── What is on top ───────────────────────────────────────────────────
 
     @Property(bool, notify=scanChanged)
@@ -361,7 +395,8 @@ class ViewState(QObject):
     def modal(self) -> bool:
         """Anything modal is up, so the surface underneath must be DISABLED."""
         return (self._scan_open or self._info_open
-                or self._save_setting_open or self._setting_actions >= 0)
+                or self._save_setting_open or self._setting_actions >= 0
+                or self._screen > 0)
 
     @Slot()
     def dismissModals(self) -> None:
@@ -375,10 +410,15 @@ class ViewState(QObject):
         self._scan_open = self._info_open = False
         self._save_setting_open = False
         self._setting_actions = -1
+        had_screen, self._screen = self._screen, 0
         self.scanChanged.emit()
         self.infoChanged.emit()
         self.saveSettingChanged.emit()
         self.settingActionsChanged.emit()
+        # Only if it moved: the idle policy follows this one, and an idle
+        # saver must not be woken by somebody shutting a modal.
+        if had_screen:
+            self.screenChanged.emit()
         if was_modal:
             self.modalChanged.emit()
 
