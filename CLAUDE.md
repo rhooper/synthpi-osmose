@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,452: 3,447 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,474: 3,469 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -1369,6 +1369,15 @@ a point's `value` is a CODE, so `Matrix.points` carries `magnitude` and
 `touched`. `render_ui.py --saver N --echo 'C3,E4,G4'` strikes a phrase into a
 piece for a still. `docs/superpowers/specs/2026-12-01-patch-savers-design.md`
 is the design.
+
+**THE DISPLAY AND THREE VISUALIZERS ARE A LOOP OF FOUR SCREENS**, a sideways
+swipe apart (2026-12-03): `ViewState.screen`, 0 the display, then `VISUALIZERS`
+— horizon, reactor, constellation. A tap on one goes back to the display.
+`SwipeZone.qml` sits BENEATH every control, so a drag that starts on a knob,
+scale or tempo stays that control's own (sideways on a knob is its gain rail).
+A visualizer is a hand-started saver to `qt/idle.py`, which lets its touches
+through instead of waking; it stays on its piece with no dwell, and `screen > 0`
+counts as `modal`. `tests/test_screens.py` drives it with real touches.
 
 **THE PI'S LAYOUT: `~/osmose` is the app, `~/osmose-data` is the
 database.** One database, `~/osmose-data/preset_database_v2.db`, holding
