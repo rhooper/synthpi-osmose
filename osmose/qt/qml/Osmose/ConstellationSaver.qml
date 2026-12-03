@@ -258,31 +258,45 @@ Item {
         return -1
     }
 
+    // A soft round glow, centred on its own origin. NESTED BANDS, NOT STACKED
+    // DISCS: each pixel is covered once, so its level is rounded once. Discs
+    // faint enough not to show an edge each round to nothing in 8 bits, and
+    // ones strong enough to survive draw a visible ring apiece.
+    component Glow: Item {
+        id: glow
+        property int bands: 10
+        property int band: 2        // px, whole: a border snaps to pixels
+        property real peak: 0.3
+        property color hue: "#FFFFFF"
+        Repeater {
+            model: glow.bands
+            Rectangle {
+                required property int index
+                readonly property real t: (index + 0.5) / glow.bands
+                readonly property real r: (index + 1) * glow.band
+                x: -r; y: -r
+                width: r * 2; height: width; radius: r
+                color: "transparent"
+                border.width: glow.band
+                border.color: Qt.rgba(glow.hue.r, glow.hue.g, glow.hue.b,
+                                      glow.peak * Math.pow(1 - t * t, 2))
+            }
+        }
+    }
+
     // ── Background ──────────────────────────────────────────────────────
     Rectangle { anchors.fill: parent; color: "#04030C" }
 
     Repeater {                                   // the nebula
         model: 4
-        Item {
-            id: blob
+        Glow {
             required property int index
-            readonly property color hue: cs.nebulaHues[index % 2]
-            readonly property real r: 150 + index * 40
-            x: cs.cx + Math.cos(cs.turn * 0.6 + index * 1.7) * cs.width * 0.3 - r
-            y: cs.cy + Math.sin(cs.turn * 0.45 + index * 2.3) * cs.height * 0.3 - r
-            width: r * 2; height: r * 2
-            Repeater {
-                model: 8
-                Rectangle {
-                    required property int index
-                    readonly property real k: 1 - index * 0.115
-                    anchors.centerIn: parent
-                    width: blob.width * k; height: width
-                    radius: width / 2
-                    color: blob.hue
-                    opacity: 0.022
-                }
-            }
+            hue: cs.nebulaHues[index % 2]
+            band: 5
+            bands: 32 + index * 8
+            peak: 0.22
+            x: cs.cx + Math.cos(cs.turn * 0.6 + index * 1.7) * cs.width * 0.3
+            y: cs.cy + Math.sin(cs.turn * 0.45 + index * 2.3) * cs.height * 0.3
         }
     }
 
@@ -351,11 +365,12 @@ Item {
             y: at === undefined ? -20 : at.y - size / 2
             color: cs.familyHue[modelData.family] || Theme.voiceHue[0]
             opacity: at === undefined ? 0 : 0.55 + at.depth * 0.45
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width * 2.6; height: width; radius: width / 2
-                color: parent.color
-                opacity: 0.12
+            Glow {
+                x: parent.width / 2; y: parent.height / 2
+                scale: parent.width * 1.6 / 21
+                bands: 7; band: 3
+                hue: parent.color
+                peak: 0.4
             }
         }
     }
@@ -407,11 +422,12 @@ Item {
             y: at === null ? 0 : at.y - size / 2
             color: Theme.blend(tint, "#FFFFFF", 0.35)
             opacity: onChain ? 0.5 : 1
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width * 3; height: width; radius: width / 2
-                color: packet.tint
-                opacity: 0.18
+            Glow {
+                x: parent.width / 2; y: parent.height / 2
+                scale: parent.width * 1.8 / 12
+                bands: 2; band: 6       // 96 of these: the §8 budget
+                hue: packet.tint
+                peak: 0.35
             }
         }
     }
