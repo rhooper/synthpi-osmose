@@ -1,6 +1,6 @@
 {
   "name": "rhodes",
-  "version": "0.1",
+  "version": "0.2",
   "about": "A Rhodes-like modal voice: the base preset's struck resonator bank, heard through a pickup (a tanh stage with a little DC for asymmetry, driven by the strike) over a pressure-held sine fundamental. Edits over the base; recalling the base undoes them. Slot 3 is left alone: retyped to a high-pass to block the pickup's DC, it was silent on most voices (measured 2026-12-07).",
   "base": {
     "bank": 33,
@@ -26,13 +26,13 @@
       }
     },
     "24": {
-      "why": "B' - the fundamental's level: live pressure on SG5's steep fall. Every note sounds; SG5 starts on only about half of them, and the rest hold until the key's own pressure lets go. A persisted strike detector decayed better and left whole notes silent",
-      "from": "34-078",
-      "selector": 12,
+      "why": "B' - the fundamental's level: the gate times live pressure (and Y). No envelope of its own: SG5 as a one-shot sat at zero on half the notes and left them with no fundamental, and the two curves tried in its place (a power, a persisted derivative) silenced whole notes",
+      "from": "31-026",
+      "selector": 7,
       "set": {
-        "Sg W": 6,
-        "Shape W": 9,
-        "Init Z": 0
+        "Mult Z": 3,
+        "VEnd Z": 100,
+        "Height W": 100
       }
     },
     "25": {
@@ -124,19 +124,6 @@
       "col": 1,
       "value": 0,
       "why": "...and right"
-    },
-    {
-      "row": 13,
-      "col": 59,
-      "value": 49,
-      "dec_hi": 25,
-      "why": "SG5's rate: how fast the fundamental dies"
-    },
-    {
-      "row": 13,
-      "col": 60,
-      "value": 45,
-      "why": "SG5 starts on the gate"
     }
   ],
   "rename": {

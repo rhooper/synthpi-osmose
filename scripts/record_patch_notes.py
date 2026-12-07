@@ -69,7 +69,10 @@ def measure(x: np.ndarray, rate: int, expect_hz: float | None = None) -> dict:
     def rms(a, b):
         seg = cut(a, b)
         return db(float(np.sqrt(np.mean(seg ** 2)))) if len(seg) else -180.0
-    return {"f0": float(f0), "peak": db(float(np.abs(x).max())),
+    # What is under 30 Hz, against the whole: DC that reached the output and
+    # is being wobbled by a tremolo shows here and nowhere else.
+    sub = db(float(np.sqrt((s[f < 30] ** 2).sum() / max((s ** 2).sum(), 1e-18))))
+    return {"f0": float(f0), "peak": db(float(np.abs(x).max())), "sub": sub,
             "decay_db": rms(0.1, 0.4) - rms(1.6, 1.9),
             "sustain": [round(float(h - hs[0]), 1) for h in hs],
             "attack": [round(float(h - ha[0]), 1) for h in ha],
@@ -78,7 +81,7 @@ def measure(x: np.ndarray, rate: int, expect_hz: float | None = None) -> dict:
 
 def show(label: str, m: dict) -> None:
     print(f"{label:<14} f0 {m['f0']:7.1f} Hz  peak {m['peak']:6.1f} dBFS  "
-          f"decay {m['decay_db']:5.1f} dB/1.5s  centroid {m['centroid_attack']:5.0f} -> "
+          f"decay {m['decay_db']:5.1f} dB/1.5s  <30Hz {m['sub']:4.0f} dB  centroid {m['centroid_attack']:5.0f} -> "
           f"{m['centroid_sustain']:5.0f} Hz")
     print(f"{'':<14} sustain H1..8 {m['sustain']}")
     print(f"{'':<14} attack  H1..8 {m['attack']}")
