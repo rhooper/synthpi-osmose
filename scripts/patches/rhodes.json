@@ -1,5 +1,6 @@
 {
   "name": "rhodes",
+  "version": "0.1",
   "about": "A Rhodes-like modal voice: the base preset's struck resonator bank, heard through a pickup (a tanh stage with a little DC for asymmetry, driven by the strike) over a pressure-held sine fundamental. Edits over the base; recalling the base undoes them. Slot 3 is left alone: retyped to a high-pass to block the pickup's DC, it was silent on most voices (measured 2026-12-07).",
   "base": {
     "bank": 33,
