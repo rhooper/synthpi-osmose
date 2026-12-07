@@ -31,8 +31,6 @@ PATH is the panel's control socket, usually forwarded from the Pi:
 # NOTHING ACKNOWLEDGES A WRITE, so the run ends by asking for the
 # configuration, and for each written formula, and comparing. A mismatch is
 # reported and the exit code is 1; nothing is retried.
-from __future__ import annotations
-
 import argparse
 import json
 import sys
