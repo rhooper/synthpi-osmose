@@ -98,7 +98,7 @@ def play(args) -> int:
     from osmose.wire.proxy_transport import connect_unix
 
     wire = connect_unix(args.socket, port_label=OSMOSE_HAKEN.label)
-    plan = [(n, v) for n in NOTES for v in VELOCITIES]
+    plan = [(n, v) for n in args.notes for v in args.velocities]
     slot = HOLD_S + GAP_S
     take = sd.rec(int(RATE * (slot * len(plan) + 1.0)), samplerate=RATE, channels=2,
                   dtype="float32", device=args.device)
@@ -127,8 +127,12 @@ def play(args) -> int:
         return 1
     for i, (note, velocity) in enumerate(plan):
         seg = mono[int((0.5 + i * slot) * RATE):int((0.5 + (i + 1) * slot) * RATE)]
+        step = RATE // 5                          # the level, every 200 ms
+        print(f"note {note} v{velocity:<4} " + " ".join(
+            f"{db(float(np.sqrt(np.mean(seg[i:i + step] ** 2)))):4.0f}"
+            for i in range(0, len(seg) - step, step)))
         seg = seg[onset(seg, RATE):]
-        show(f"note {note} v{velocity}", measure(seg, RATE, 440 * 2 ** ((note - 69) / 12)))
+        show("", measure(seg, RATE, 440 * 2 ** ((note - 69) / 12)))
     return 0
 
 
@@ -153,6 +157,10 @@ def main() -> int:
     p.add_argument("--socket", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--device", default=DEVICE)
+    p.add_argument("--notes", type=lambda t: [int(n) for n in t.split(",")], default=NOTES,
+                   help="wire note numbers, comma-separated; repeat one to test retriggering")
+    p.add_argument("--velocities", type=lambda t: [int(n) for n in t.split(",")],
+                   default=VELOCITIES)
     p.set_defaults(run=play)
     m = sub.add_parser("measure")
     m.add_argument("files", nargs="+")

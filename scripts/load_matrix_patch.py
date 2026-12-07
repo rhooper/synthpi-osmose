@@ -78,7 +78,9 @@ def resolve(patch: dict, archive: Path = PRESET_ARCHIVE) -> dict:
                                         dec_hi=c.get("dec_hi", 0), dec_lo=c.get("dec_lo", 0))
              for c in patch.get("cells", [])}
     config = {int(k): int(v["value"]) for k, v in patch.get("config", {}).items()}
-    return {"formulas": formulas, "cells": cells, "config": config}
+    return {"formulas": formulas, "cells": cells, "config": config,
+            "name": patch.get("rename", {}).get("name"),
+            "control_text": patch.get("rename", {}).get("control_text")}
 
 
 def refusals(want: dict, base: Dump) -> list[str]:
@@ -105,6 +107,12 @@ def messages(want: dict) -> list[mido.Message]:
             out += haken.poke(haken.Stream.FORM_POKE, poke_id, value)
     for poke_id, value in want["config"].items():
         out += haken.poke(haken.Stream.MAT_POKE, poke_id, value)
+    # The name and the macro labels: builders read out of the header, first
+    # sent 2026-12-07. They describe the edit buffer; nothing is stored.
+    if want.get("name"):
+        out += haken.set_name(want["name"])
+    if want.get("control_text"):
+        out += haken.set_control_text(want["control_text"])
     out += haken.cell_writes(((rc, c.value, c.muted, c.dec_hi, c.dec_lo)
                               for rc, c in want["cells"].items()))
     return out
@@ -126,6 +134,10 @@ def differences(want: dict, got: Dump) -> list[str]:
         if got.matrix.get(poke_id) != value:
             out.append(f"config {matrix_names.matrix_name(poke_id)}: wanted {value}, "
                        f"holds {got.matrix.get(poke_id)}")
+    if want.get("name") and got.preset_name.strip() != want["name"]:
+        out.append(f"name: wanted {want['name']!r}, holds {got.preset_name!r}")
+    if want.get("control_text") and got.control_text.strip() != want["control_text"].strip():
+        out.append(f"control text: wanted {want['control_text']!r}, holds {got.control_text!r}")
     return out
 
 

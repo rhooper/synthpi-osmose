@@ -92,6 +92,8 @@ def test_a_read_back_that_matches_is_silent_and_one_that_does_not_is_named(want,
         else:
             base.cells.pop(rc, None)
     base.matrix.update(want["config"])
+    assert [w.split(":")[0] for w in L.differences(want, base)] == ["name", "control text"]
+    base.preset_name, base.control_text = want["name"], want["control_text"]
     assert L.differences(want, base) == []
 
     created = next(rc for rc, c in want["cells"].items() if c.value)

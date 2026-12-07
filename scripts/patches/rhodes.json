@@ -137,5 +137,9 @@
       "value": 0,
       "why": "...and bank B no longer feeds its bandpass"
     }
-  ]
+  ],
+  "rename": {
+    "name": "rhodes tine",
+    "control_text": "i=bark_drive ii=damping_damping iii=tremDpth_tremolo iv=tremSpd_speed g1=relNoise_mechanism g2=body_body\nC=KY_EP_EL\n"
+  }
 }
