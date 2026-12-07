@@ -1,140 +1,23 @@
 {
   "name": "rhodes",
-  "version": "0.3",
-  "about": "A Rhodes-like voice over 'tine': the struck resonator bank and a sine fundamental through a pickup (slot 1 as tanh, with DC for asymmetry, driven by macro i), then through the base's own band-pass to take the DC back out. Edits over the base; recalling the base undoes them.",
+  "version": "0.5",
+  "about": "A Rhodes-like voice over 'strikey', which already has what the first four versions tried to build onto 'tine': an FM pair through a low-pass into a tanh stage with a drive macro, two noise-struck resonator banks, a decay macro, tremolo, and four voices. CELLS AND FORMULAS ONLY, and that is the rule this patch exists to keep: a slot retyped by a config poke took effect on one DSP of three, and two keys in three were silent (measured on the keys, 2026-12-07). Edits over the base; recalling the base undoes them.",
   "base": {
-    "bank": 33,
-    "program": 97,
-    "name": "tine"
+    "bank": 34,
+    "program": 68,
+    "name": "strikey"
   },
-  "config": {
-    "72": {
-      "value": 15,
-      "why": "slot 1 becomes the tanh stage - the pickup. The base leaves slot 1 unused."
-    }
+  "rename": {
+    "name": "rhodes"
   },
-  "formulas": {
-    "23": {
-      "why": "A' - pickup drive: macro i (strike) times key position, Y and the strike's own pressure",
-      "from": "34-078",
-      "selector": 14,
-      "set": {
-        "SWMacr": 0,
-        "Mult W": 3,
-        "Height W": 127,
-        "Init Z": 0
-      }
-    },
-    "24": {
-      "why": "B' - the fundamental's level: the gate times live pressure (and Y). No envelope of its own: SG5 as a one-shot sat at zero on half the notes and left them with no fundamental, and the two curves tried in its place (a power, a persisted derivative) silenced whole notes",
-      "from": "31-026",
-      "selector": 7,
-      "set": {
-        "Mult Z": 3,
-        "VEnd Z": 100,
-        "Height W": 100
-      }
-    },
-    "25": {
-      "why": "C' - the output level: the gate, times ten to make up what the band-pass costs",
-      "from": "31-026",
-      "selector": 10,
-      "set": {
-        "Blend": 0,
-        "Mult W": 4
-      }
-    }
-  },
+  "config": {},
+  "formulas": {},
   "cells": [
     {
-      "row": 6,
-      "col": 12,
-      "value": 49,
-      "why": "bank A into the pickup, at a quarter: the tine's colour, under the fundamental",
-      "dec_hi": 25
-    },
-    {
-      "row": 13,
-      "col": 12,
-      "value": 49,
-      "dec_hi": 50,
-      "why": "DC into the pickup: the asymmetry that makes even harmonics"
-    },
-    {
       "row": 16,
-      "col": 12,
-      "value": 23,
-      "why": "the pickup's drive, A'"
-    },
-    {
-      "row": 2,
-      "col": 0,
-      "value": 0,
-      "why": "the fundamental reaches the output through the pickup only"
-    },
-    {
-      "row": 2,
-      "col": 1,
-      "value": 0,
-      "why": "the fundamental reaches the output through the pickup only"
-    },
-    {
-      "row": 6,
-      "col": 0,
-      "value": 0,
-      "why": "the bank is heard through the pickup only, left"
-    },
-    {
-      "row": 6,
-      "col": 1,
-      "value": 0,
-      "why": "...and right"
-    },
-    {
-      "row": 2,
-      "col": 12,
-      "value": 24,
-      "why": "the fundamental into the pickup too: its harmonics are the bark"
-    },
-    {
-      "row": 7,
-      "col": 18,
-      "value": 0,
-      "why": "...and bank B no longer feeds its bandpass"
-    },
-    {
-      "row": 1,
-      "col": 18,
+      "col": 16,
       "value": 50,
-      "why": "pickup into slot 3, the base's band-pass, left as the type it is"
-    },
-    {
-      "row": 13,
-      "col": 19,
-      "value": 46,
-      "why": "the band-pass follows the pitch"
-    },
-    {
-      "row": 13,
-      "col": 20,
-      "value": 58,
-      "why": "...as wide as a constant goes: it is there to take the pickup's DC out, not to colour"
-    },
-    {
-      "row": 3,
-      "col": 0,
-      "value": 25,
-      "why": "band-pass out, left, on the gate C'"
-    },
-    {
-      "row": 3,
-      "col": 1,
-      "value": 25,
-      "why": "...and right"
+      "why": "the modulator at the carrier's own pitch, where the base has it an octave below: 1:1 is the electric piano's bark, a half is hollow"
     }
-  ],
-  "rename": {
-    "name": "rhodes tine",
-    "control_text": "i=bark_drive ii=damping_damping iii=tremDpth_tremolo iv=tremSpd_speed g1=relNoise_mechanism g2=body_body\nC=KY_EP_EL\n"
-  }
+  ]
 }

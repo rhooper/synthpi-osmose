@@ -22,7 +22,20 @@ from osmose.store.presets import PRESET_ARCHIVE  # noqa: E402
 from osmose.wire import haken  # noqa: E402
 from osmose.wire.dump import Cell  # noqa: E402
 
-PATCH = json.loads((ROOT / "scripts" / "patches" / "rhodes.json").read_text())
+#: The shipped patch, which must always resolve and be writable over its base...
+SHIPPED = json.loads((ROOT / "scripts" / "patches" / "rhodes.json").read_text())
+#: ...and one with every kind of edit in it, so the loader's paths are all
+#: exercised whatever the shipped patch happens to need this week.
+PATCH = {
+    "name": "every kind of edit", "base": {"bank": 33, "program": 97, "name": "tine"},
+    "rename": {"name": "edited", "control_text": "i=a_drive\nC=KY\n"},
+    "config": {"72": {"value": 15}},
+    "formulas": {"23": {"from": "34-078", "selector": 14, "set": {"SWMacr": 0}}},
+    "cells": [{"row": 6, "col": 12, "value": 50},
+              {"row": 13, "col": 12, "value": 49, "dec_hi": 20},
+              {"row": 16, "col": 12, "value": 23},
+              {"row": 3, "col": 0, "value": 0}],
+}
 
 pytestmark = pytest.mark.skipif(
     not PRESET_ARCHIVE.is_dir(),
@@ -40,6 +53,14 @@ def base():
     slot = PATCH["base"]
     dump, _ = load_dump(PRESET_ARCHIVE / f"{slot['bank']}-{slot['program']:03d}.json")
     return dump
+
+
+def test_the_shipped_patch_may_be_written_over_its_base():
+    slot = SHIPPED["base"]
+    dump, _ = load_dump(PRESET_ARCHIVE / f"{slot['bank']}-{slot['program']:03d}.json")
+    assert dump.preset_name.strip() == slot["name"]
+    assert L.refusals(L.resolve(SHIPPED), dump) == []
+    assert L.messages(L.resolve(SHIPPED))
 
 
 def test_the_patch_may_be_written_over_its_base(want, base):
