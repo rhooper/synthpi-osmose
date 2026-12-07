@@ -82,10 +82,15 @@ def test_formulas_are_whole_and_carry_their_overrides(want):
             assert block[L.FORMULA_ID[name]] == value
 
 
-def test_formulas_then_config_then_cells(want):
-    msgs = L.messages(want)
-    for m in msgs:
+def test_formulas_then_config_then_cells_then_the_name(want):
+    named = L.messages(want)
+    for m in named:
         L._permitted(m)
+    msgs = L.messages({**want, "name": None, "control_text": None})
+    # The name is a suffix: the instrument answers it with a dump, and a dump
+    # moves the cursor every cell write depends on.
+    assert named[:len(msgs)] == msgs
+    assert len(named) > len(msgs)
 
     def first(cc):
         return next(i for i, m in enumerate(msgs)

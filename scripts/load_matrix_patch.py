@@ -22,7 +22,8 @@ PATH is the panel's control socket, usually forwarded from the Pi:
 # names them - the only formula write ever measured here was into a formula the
 # patch did not use - and in the order the device itself transmits the ids,
 # which is the one order known to satisfy the header's precedence rules
-# (docs/EAGANMATRIX_FORMULAS.md, question 6). Config next, cells last.
+# (docs/EAGANMATRIX_FORMULAS.md, question 6). Config next, then cells, and the
+# name last of all - see `messages`.
 #
 # IT HOLDS `yield` FOR THE WHOLE RUN. The matrix row and column are a cursor
 # the device's own dumps move, so the panel's idle poll must not be asking for
@@ -30,7 +31,8 @@ PATH is the panel's control socket, usually forwarded from the Pi:
 #
 # NOTHING ACKNOWLEDGES A WRITE, so the run ends by asking for the
 # configuration, and for each written formula, and comparing. A mismatch is
-# reported and the exit code is 1; nothing is retried.
+# reported, the patch is sent again (see `ATTEMPTS`), and the exit code is 1
+# only if it never reads back whole.
 import argparse
 import json
 import sys
@@ -47,13 +49,17 @@ from osmose.store.presets import PRESET_ARCHIVE
 from osmose.wire import haken, matrix_names
 from osmose.wire.dump import Cell, Dump, decode
 
-#: Messages per `midi.send`, and the pause between them. Nothing is known
-#: about how fast the instrument takes pokes; this is slow on purpose.
-CHUNK = 24
-CHUNK_PAUSE_S = 0.06
+#: About how many messages go in one burst, and the pause after it. MEASURED,
+#: 2026-12-07: at 24 and 60 ms the first burst landed and the cells in the
+#: second did not, on every attempt; at 4 and 120 ms - one cell, or two pokes,
+#: at a time - nine cells of nine landed first time.
+CHUNK = 4
+CHUNK_PAUSE_S = 0.12
 #: The wire has gone quiet when nothing has arrived for this long.
 QUIET_S = 1.5
 PATIENCE_S = 20.0
+#: How many times a load sends the patch before it gives up on the read-back.
+ATTEMPTS = 3
 
 FORMULA_ID = {matrix_names.formula_name(i): i for i in range(128)}
 
@@ -107,14 +113,22 @@ def messages(want: dict) -> list[mido.Message]:
             out += haken.poke(haken.Stream.FORM_POKE, poke_id, value)
     for poke_id, value in want["config"].items():
         out += haken.poke(haken.Stream.MAT_POKE, poke_id, value)
-    # The name and the macro labels: builders read out of the header, first
-    # sent 2026-12-07. They describe the edit buffer; nothing is stored.
+    # EVERY CELL STATES ITS OWN ROW AND COLUMN. `haken.cell_writes` leaves a
+    # repeated one out, which is right for one burst and wrong here: see
+    # `Wire.send`, which may pause between any two cells.
+    for (row, col), c in sorted(want["cells"].items()):
+        out += haken.set_cell(row, col, c.value, muted=c.muted,
+                              dec_hi=c.dec_hi, dec_lo=c.dec_lo)
+    # THE NAME AND THE MACRO LABELS GO LAST, AND IT IS NOT TIDINESS. The
+    # instrument answers a new name with a whole dump of its own, and a dump
+    # moves the matrix cursor: with the name ahead of them, two or three cells
+    # of nine landed nowhere on every attempt (2026-12-07). Builders read out
+    # of the header, first sent that day; they describe the edit buffer and
+    # store nothing.
     if want.get("name"):
         out += haken.set_name(want["name"])
     if want.get("control_text"):
         out += haken.set_control_text(want["control_text"])
-    out += haken.cell_writes(((rc, c.value, c.muted, c.dec_hi, c.dec_lo)
-                              for rc, c in want["cells"].items()))
     return out
 
 
@@ -174,11 +188,21 @@ class Wire:
         self._t = connect_unix(socket_path, port_label=OSMOSE_HAKEN.label)
 
     def send(self, msgs: list[mido.Message]) -> None:
-        for at in range(0, len(msgs), CHUNK):
-            for m in msgs[at:at + CHUNK]:
-                _permitted(m)
-                self._t.send(m)
-            time.sleep(CHUNK_PAUSE_S)
+        """In bursts of about CHUNK, with a pause between - and A BURST NEVER
+        ENDS INSIDE A WRITE. A cell is a row, a column and then a value, and a
+        poke is a stream select and then its pair; split across the pause, the
+        value landed nowhere (two cells of nine, every attempt, 2026-12-07)."""
+        sent = 0
+        for m in msgs:
+            _permitted(m)
+            opens = m.type == "control_change" and m.channel == haken.CH_CONFIG \
+                and m.control in (haken.CC.ROW, haken.CC.STREAM, haken.CC.FORM_SEL)
+            if opens and sent >= CHUNK:
+                time.sleep(CHUNK_PAUSE_S)
+                sent = 0
+            self._t.send(m)
+            sent += 1
+        time.sleep(CHUNK_PAUSE_S)
 
     def until_quiet(self, at_least: int = 0) -> list[mido.Message]:
         """Everything that arrives until the wire has been quiet for QUIET_S -
@@ -268,13 +292,23 @@ def main(argv: list[str] | None = None) -> int:
             print("\n".join(f"REFUSED: {w}" for w in refusals(want, dump)))
             return 1
         print("\n".join(describe(want, dump)))
-        wire.send(messages(want))
-        wrong = differences(want, wire.ask())
-        for sel, block in want["formulas"].items():
-            select = haken.control(haken.CC.FORM_SEL, sel, channel=haken.CH_CONFIG)
-            wrong += formula_differences(sel, block, wire.ask([select]))
-        print("\n".join(wrong) if wrong else "read back: everything written is there")
-        return 1 if wrong else 0
+        # A WRITE CAN BE DROPPED - two were in one day, a formula field and a
+        # cell - and nothing but the read-back says so. So the whole patch is
+        # sent again when it disagrees, out loud, and at most twice more.
+        for attempt in range(1, ATTEMPTS + 1):
+            wire.send(messages(want))
+            wrong = differences(want, wire.ask())
+            for sel, block in want["formulas"].items():
+                select = haken.control(haken.CC.FORM_SEL, sel, channel=haken.CH_CONFIG)
+                wrong += formula_differences(sel, block, wire.ask([select]))
+            if not wrong:
+                print("read back: everything written is there"
+                      + (f" (on attempt {attempt})" if attempt > 1 else ""))
+                return 0
+            print("\n".join(wrong))
+            if attempt < ATTEMPTS:
+                print(f"attempt {attempt} did not land whole - sending the patch again")
+        return 1
     finally:
         wire.close()
 
