@@ -103,6 +103,8 @@ def play(args) -> int:
     take = sd.rec(int(RATE * (slot * len(plan) + 1.0)), samplerate=RATE, channels=2,
                   dtype="float32", device=args.device)
     time.sleep(0.5)
+    if args.sustain:
+        wire.send(mido.Message("control_change", channel=0, control=64, value=127))
     try:
         for note, velocity in plan:
             wire.send(mido.Message("note_on", channel=0, note=note, velocity=velocity))
@@ -110,6 +112,7 @@ def play(args) -> int:
             wire.send(mido.Message("note_off", channel=0, note=note, velocity=0))
             time.sleep(GAP_S)
     finally:
+        wire.send(mido.Message("control_change", channel=0, control=64, value=0))
         wire.send(mido.Message("control_change", channel=0, control=123, value=0))
         time.sleep(0.3)
         wire.close()
@@ -157,6 +160,7 @@ def main() -> int:
     p.add_argument("--socket", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--device", default=DEVICE)
+    p.add_argument("--sustain", action="store_true", help="hold the sustain pedal (CC 64) down")
     p.add_argument("--notes", type=lambda t: [int(n) for n in t.split(",")], default=NOTES,
                    help="wire note numbers, comma-separated; repeat one to test retriggering")
     p.add_argument("--velocities", type=lambda t: [int(n) for n in t.split(",")],
