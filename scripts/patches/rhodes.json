@@ -1,6 +1,6 @@
 {
   "name": "rhodes",
-  "about": "A Rhodes-like modal voice: the base preset's struck resonator bank, heard through a pickup (a tanh stage with a little DC for asymmetry, driven by the strike) over a pressure-held sine fundamental. Edits over the base; recalling the base undoes them.",
+  "about": "A Rhodes-like modal voice: the base preset's struck resonator bank, heard through a pickup (a tanh stage with a little DC for asymmetry, driven by the strike) over a pressure-held sine fundamental. Edits over the base; recalling the base undoes them. Slot 3 is left alone: retyped to a high-pass to block the pickup's DC, it was silent on most voices (measured 2026-12-07).",
   "base": {
     "bank": 33,
     "program": 97,
@@ -10,10 +10,6 @@
     "72": {
       "value": 15,
       "why": "slot 1 becomes the tanh stage - the pickup. The base leaves slot 1 unused."
-    },
-    "74": {
-      "value": 13,
-      "why": "slot 3 becomes a one-pole high-pass: it takes the pickup's DC back out"
     }
   },
   "formulas": {
@@ -24,23 +20,28 @@
       "set": {
         "SWMacr": 0,
         "Mult W": 3,
-        "Height W": 127
+        "Height W": 127,
+        "Init Z": 0
       }
     },
     "24": {
-      "why": "B' - the fundamental's level: the strike's pressure on SG5's steep fall. A shape and not a power: W raised to a power went non-finite at the ramp's end and silenced the voice for good",
-      "from": "34-078",
-      "selector": 12,
+      "why": "B' - the fundamental's level: how fast the pressure rose (the strike), held by a long persistence so it dies away by itself. No shape generator: SG5's one-shot started on only some notes, whatever triggered it",
+      "from": "31-007",
+      "selector": 5,
       "set": {
-        "Sg W": 6,
-        "Shape W": 9
+        "Scale W": 0,
+        "VEnd Z": 100,
+        "Trans Z": 0,
+        "Persist": 70
       }
     },
     "25": {
-      "why": "C' - a pressure threshold: 1 while the key is down. The output's gate and SG5's trigger; the gate W fired on only half of MIDI-played notes",
+      "why": "C' - the pickup's output level: the gate, so a released key is damped",
       "from": "31-026",
-      "selector": 19,
-      "set": {}
+      "selector": 10,
+      "set": {
+        "Blend": 0
+      }
     }
   },
   "cells": [
@@ -95,13 +96,6 @@
       "why": "the fundamental into the pickup too: its harmonics are the bark"
     },
     {
-      "row": 13,
-      "col": 59,
-      "value": 49,
-      "dec_hi": 25,
-      "why": "SG5's rate: how fast the fundamental dies"
-    },
-    {
       "row": 7,
       "col": 18,
       "value": 0,
@@ -109,34 +103,27 @@
     },
     {
       "row": 1,
-      "col": 18,
-      "value": 50,
-      "why": "pickup into the high-pass"
-    },
-    {
-      "row": 13,
-      "col": 19,
-      "value": 49,
-      "dec_hi": 2,
-      "why": "the high-pass's corner: low, it is only there for the DC"
-    },
-    {
-      "row": 3,
       "col": 0,
       "value": 25,
-      "why": "high-pass out, left, while the key is down (C')"
+      "why": "pickup out, left, on the gate C'"
     },
     {
-      "row": 3,
+      "row": 1,
       "col": 1,
       "value": 25,
       "why": "...and right"
     },
     {
-      "row": 13,
-      "col": 60,
-      "value": 25,
-      "why": "SG5 starts when the key goes down (C')"
+      "row": 3,
+      "col": 0,
+      "value": 0,
+      "why": "the base's bank-B voice swells under a held note; it leaves the output, left"
+    },
+    {
+      "row": 3,
+      "col": 1,
+      "value": 0,
+      "why": "...and right"
     }
   ],
   "rename": {

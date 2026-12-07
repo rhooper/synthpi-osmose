@@ -98,7 +98,11 @@ def play(args) -> int:
     from osmose.wire.proxy_transport import connect_unix
 
     wire = connect_unix(args.socket, port_label=OSMOSE_HAKEN.label)
-    plan = [(n, v) for n in args.notes for v in args.velocities]
+    # A strike is the notes that go down together: one, or the whole chord.
+    # A chord's take is measured at each note's pitch in turn, so a voice that
+    # did not sound shows as a missing fundamental.
+    plan = [(args.notes, v) for v in args.velocities] if args.chord \
+        else [([n], v) for n in args.notes for v in args.velocities]
     slot = HOLD_S + GAP_S
     take = sd.rec(int(RATE * (slot * len(plan) + 1.0)), samplerate=RATE, channels=2,
                   dtype="float32", device=args.device)
@@ -106,10 +110,12 @@ def play(args) -> int:
     if args.sustain:
         wire.send(mido.Message("control_change", channel=0, control=64, value=127))
     try:
-        for note, velocity in plan:
-            wire.send(mido.Message("note_on", channel=0, note=note, velocity=velocity))
+        for together, velocity in plan:
+            for n in together:
+                wire.send(mido.Message("note_on", channel=0, note=n, velocity=velocity))
             time.sleep(HOLD_S)
-            wire.send(mido.Message("note_off", channel=0, note=note, velocity=0))
+            for n in together:
+                wire.send(mido.Message("note_off", channel=0, note=n, velocity=0))
             time.sleep(GAP_S)
     finally:
         wire.send(mido.Message("control_change", channel=0, control=64, value=0))
@@ -128,14 +134,15 @@ def play(args) -> int:
     if np.abs(take).max() < 10 ** (-60 / 20):
         print("NOTHING WAS RECORDED above -60 dBFS: wrong input, or the notes did not sound")
         return 1
-    for i, (note, velocity) in enumerate(plan):
+    for i, (together, velocity) in enumerate(plan):
         seg = mono[int((0.5 + i * slot) * RATE):int((0.5 + (i + 1) * slot) * RATE)]
         step = RATE // 5                          # the level, every 200 ms
-        print(f"note {note} v{velocity:<4} " + " ".join(
-            f"{db(float(np.sqrt(np.mean(seg[i:i + step] ** 2)))):4.0f}"
-            for i in range(0, len(seg) - step, step)))
+        print(f"{'+'.join(map(str, together))} v{velocity:<4} " + " ".join(
+            f"{db(float(np.sqrt(np.mean(seg[at:at + step] ** 2)))):4.0f}"
+            for at in range(0, len(seg) - step, step)))
         seg = seg[onset(seg, RATE):]
-        show("", measure(seg, RATE, 440 * 2 ** ((note - 69) / 12)))
+        for note in together:
+            show(f"  at {note}", measure(seg, RATE, 440 * 2 ** ((note - 69) / 12)))
     return 0
 
 
@@ -160,6 +167,7 @@ def main() -> int:
     p.add_argument("--socket", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--device", default=DEVICE)
+    p.add_argument("--chord", action="store_true", help="strike all the notes together")
     p.add_argument("--sustain", action="store_true", help="hold the sustain pedal (CC 64) down")
     p.add_argument("--notes", type=lambda t: [int(n) for n in t.split(",")], default=NOTES,
                    help="wire note numbers, comma-separated; repeat one to test retriggering")
