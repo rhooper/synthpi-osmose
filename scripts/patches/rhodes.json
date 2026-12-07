@@ -1,0 +1,32 @@
+{
+  "name": "rhodes",
+  "about": "A Rhodes-like modal voice: the base preset's struck resonator bank, heard through a pickup (a tanh stage with a little DC for asymmetry, driven by the strike) over a pressure-held sine fundamental. Edits over the base; recalling the base undoes them.",
+  "base": {"bank": 33, "program": 97, "name": "tine"},
+  "config": {
+    "72": {"value": 15, "why": "slot 1 becomes the tanh stage - the pickup. The base leaves slot 1 unused."}
+  },
+  "formulas": {
+    "23": {
+      "why": "A' - pickup drive: macro i (strike) times key position, Y and the strike's own pressure",
+      "from": "34-078", "selector": 14,
+      "set": {"SWMacr": 0}
+    },
+    "24": {
+      "why": "B' - the fundamental's level: gate times (Y + pressure), where the base wanted Y alone",
+      "from": "31-026", "selector": 7,
+      "set": {"Mult Z": 3, "VEnd Z": 100}
+    }
+  },
+  "cells": [
+    {"row": 6,  "col": 12, "value": 50, "why": "bank A into the pickup, at 1"},
+    {"row": 13, "col": 12, "value": 49, "dec_hi": 20, "why": "DC into the pickup: the asymmetry that makes even harmonics"},
+    {"row": 16, "col": 12, "value": 23, "why": "the pickup's drive, A'"},
+    {"row": 1,  "col": 0,  "value": 4,  "why": "pickup out, left, on the bank's own level formula D"},
+    {"row": 1,  "col": 1,  "value": 4,  "why": "pickup out, right"},
+    {"row": 2,  "col": 0,  "value": 24, "why": "fundamental, left: B' where the base had T"},
+    {"row": 2,  "col": 1,  "value": 24, "why": "fundamental, right"},
+    {"row": 3,  "col": 0,  "value": 0,  "why": "the mbira attack leaves the output, left"},
+    {"row": 3,  "col": 1,  "value": 0,  "why": "...and right"},
+    {"row": 7,  "col": 18, "value": 0,  "why": "...and bank B no longer feeds its bandpass"}
+  ]
+}
