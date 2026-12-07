@@ -250,6 +250,14 @@ python3 scripts/clean_loop_capture.py summary keyboard-mpe-globalbend-haken  # o
 python3 scripts/clean_loop_capture.py read FILE --stripped --all   # decode, filtered to only the forbidden traffic
 python3 scripts/clean_loop_capture.py clean FILE --out /tmp/cleaned.json   # writes a NEW file; never the input, never tests/fixtures/
 
+# A DESIGNED PATCH, WRITTEN OVER A BASE PRESET through the running panel's
+# control socket (forward the Pi's with `ssh -N -L ./o.ctl:/run/osmose/osmose.ctl`
+# — a RELATIVE local path needs the `./`, and keep it short: 104 bytes).
+# Formulas are copied from ../osmose-data at run time. Recalling the base undoes it.
+python3 scripts/load_matrix_patch.py plan scripts/patches/rhodes.json   # NO HARDWARE — what would be sent
+python3 scripts/load_matrix_patch.py load scripts/patches/rhodes.json --socket ./o.ctl   # recall base, write, READ BACK
+python3 scripts/load_matrix_patch.py undo scripts/patches/rhodes.json --socket ./o.ctl   # recall the base
+
 python3 scripts/ascii_vendor.py             # grep LIES on HakenMidi.h — make a clean copy FIRST
 python3 scripts/ascii_vendor.py --check     # ...are the copies current?
 
