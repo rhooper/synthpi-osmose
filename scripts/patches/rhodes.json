@@ -25,14 +25,13 @@
       }
     },
     "24": {
-      "why": "B' - the fundamental's level: how fast the pressure rose (the strike), held by a long persistence so it dies away by itself. No shape generator: SG5's one-shot started on only some notes, whatever triggered it",
-      "from": "31-007",
-      "selector": 5,
+      "why": "B' - the fundamental's level: live pressure on SG5's steep fall. Every note sounds; SG5 starts on only about half of them, and the rest hold until the key's own pressure lets go. A persisted strike detector decayed better and left whole notes silent",
+      "from": "34-078",
+      "selector": 12,
       "set": {
-        "Scale W": 0,
-        "VEnd Z": 100,
-        "Trans Z": 0,
-        "Persist": 70
+        "Sg W": 6,
+        "Shape W": 9,
+        "Init Z": 0
       }
     },
     "25": {
@@ -124,6 +123,19 @@
       "col": 1,
       "value": 0,
       "why": "...and right"
+    },
+    {
+      "row": 13,
+      "col": 59,
+      "value": 49,
+      "dec_hi": 25,
+      "why": "SG5's rate: how fast the fundamental dies"
+    },
+    {
+      "row": 13,
+      "col": 60,
+      "value": 45,
+      "why": "SG5 starts on the gate"
     }
   ],
   "rename": {
