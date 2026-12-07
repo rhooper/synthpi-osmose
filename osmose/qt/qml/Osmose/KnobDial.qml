@@ -769,5 +769,65 @@ Control {
         }
     }
 
+    // ── Taps ─────────────────────────────────────────────────────────────
+    // Two gestures beside the drag, and neither replaces it.
+    //
+    // A SINGLE TAP ON THE RING SETS THE VALUE to the angle tapped: the ring
+    // is the band between the hub and the rim, where the arc and the pointer
+    // are drawn, so the finger lands where the pointer will be. A tap on the
+    // HUB sets nothing — it is where a thumb rests before a drag, and it
+    // holds the reading the tap would be changing. The gap at the bottom of
+    // the sweep belongs to whichever end is nearer.
+    //
+    // A DOUBLE TAP ANYWHERE ON THE CAP GOES `home` — the parameter's declared
+    // default. A double tap on the ring therefore sets and then restores,
+    // which costs one extra value on the wire and no delay on the single tap:
+    // waiting out the double-tap interval before acting on a single one would
+    // put a third of a second between a finger and a sound.
+    //
+    // A `TapHandler` at its default policy: travel past the drag threshold
+    // cancels it, so a drag is never also a tap, and `eventPoint.position` is
+    // in this item's own coordinates, so the rotation is already taken off.
+    // It is on the ROOT and not on the cap: the cap is what a stale reading
+    // hides, and a hidden value is still settable, exactly as it is still
+    // draggable. So the position arrives in the cell's coordinates and the
+    // cap's origin is taken off it; `valueAt` works in the cap's own.
+    function valueAt(x, y) {
+        const dx = x - cap.width / 2
+        const dy = y - cap.height / 2
+        const r = Math.sqrt(dx * dx + dy * dy)
+        if (r < cap.inner || r > cap.outer + 6)
+            return -1
+        // From twelve o'clock, clockwise, in the frame `angle` is in.
+        const a = Math.max(-root.sweep / 2, Math.min(root.sweep / 2,
+                      Math.atan2(dx, -dy) * 180 / Math.PI))
+        return root.lo + Math.round((a + root.sweep / 2) / root.sweep
+                                    * (root.hi - root.lo))
+    }
+
+    function put(v) {
+        if (v === root.value)
+            return
+        root.value = v
+        root.moved(v)
+    }
+
+    TapHandler {
+        enabled: !root.unused
+        onSingleTapped: (point) => {
+            const v = root.valueAt(point.position.x - cap.x,
+                                   point.position.y - cap.y)
+            if (v >= 0)
+                root.put(v)
+        }
+        onDoubleTapped: (point) => {
+            const dx = point.position.x - cap.x - cap.width / 2
+            const dy = point.position.y - cap.y - cap.height / 2
+            if (dx * dx + dy * dy <= (cap.outer + 6) * (cap.outer + 6)
+                    && root.home >= root.lo && root.home <= root.hi)
+                root.put(root.home)
+        }
+    }
+
     held: touch.pressed
 }
