@@ -10,6 +10,10 @@
     "72": {
       "value": 15,
       "why": "slot 1 becomes the tanh stage - the pickup. The base leaves slot 1 unused."
+    },
+    "74": {
+      "value": 13,
+      "why": "slot 3 becomes a one-pole high-pass: it takes the pickup's DC back out"
     }
   },
   "formulas": {
@@ -24,23 +28,19 @@
       }
     },
     "24": {
-      "why": "B' - the fundamental's level: the strike's pressure on SG5's ramp down, raised to a power so it falls like a decay and not a line",
+      "why": "B' - the fundamental's level: the strike's pressure on SG5's steep fall. A shape and not a power: W raised to a power went non-finite at the ramp's end and silenced the voice for good",
       "from": "34-078",
       "selector": 12,
       "set": {
         "Sg W": 6,
-        "Anc Op": 6,
-        "Anc Val": 8,
-        "Anc Dom": 1
+        "Shape W": 9
       }
     },
     "25": {
-      "why": "C' - the pickup's output level: the gate, so a released key is damped",
+      "why": "C' - a pressure threshold: 1 while the key is down. The output's gate and SG5's trigger; the gate W fired on only half of MIDI-played notes",
       "from": "31-026",
-      "selector": 10,
-      "set": {
-        "Blend": 0
-      }
+      "selector": 19,
+      "set": {}
     }
   },
   "cells": [
@@ -63,18 +63,6 @@
       "col": 12,
       "value": 23,
       "why": "the pickup's drive, A'"
-    },
-    {
-      "row": 1,
-      "col": 0,
-      "value": 25,
-      "why": "pickup out, on the gate C'"
-    },
-    {
-      "row": 1,
-      "col": 1,
-      "value": 25,
-      "why": "pickup out, on the gate C'"
     },
     {
       "row": 2,
@@ -114,28 +102,41 @@
       "why": "SG5's rate: how fast the fundamental dies"
     },
     {
-      "row": 13,
-      "col": 60,
-      "value": 45,
-      "why": "SG5 starts on the gate"
-    },
-    {
-      "row": 3,
-      "col": 0,
-      "value": 0,
-      "why": "the base's bank-B voice swells under a held note; it leaves the output, left"
-    },
-    {
-      "row": 3,
-      "col": 1,
-      "value": 0,
-      "why": "...and right"
-    },
-    {
       "row": 7,
       "col": 18,
       "value": 0,
       "why": "...and bank B no longer feeds its bandpass"
+    },
+    {
+      "row": 1,
+      "col": 18,
+      "value": 50,
+      "why": "pickup into the high-pass"
+    },
+    {
+      "row": 13,
+      "col": 19,
+      "value": 49,
+      "dec_hi": 2,
+      "why": "the high-pass's corner: low, it is only there for the DC"
+    },
+    {
+      "row": 3,
+      "col": 0,
+      "value": 25,
+      "why": "high-pass out, left, while the key is down (C')"
+    },
+    {
+      "row": 3,
+      "col": 1,
+      "value": 25,
+      "why": "...and right"
+    },
+    {
+      "row": 13,
+      "col": 60,
+      "value": 25,
+      "why": "SG5 starts when the key goes down (C')"
     }
   ],
   "rename": {
