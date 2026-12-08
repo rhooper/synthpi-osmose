@@ -2,7 +2,7 @@
 
 A single tap on the RING — the band between the hub and the rim — sets the
 value to the angle tapped; a double tap anywhere on the cap puts the control
-back on its parameter's declared default. Driven with real presses, at every
+back where the loaded preset had it. Driven with real presses, at every
 rotation the surface supports, because the angle is taken off a position and
 a position read in the wrong frame is a quarter turn out and still plausible.
 """
@@ -21,6 +21,10 @@ from .test_controls import a_macro_knob, controls_of, drag_on
 def surface(request, param_map, tmp_path):
     built = Surface(param_map, tmp_path, rotation=request.param)
     built.turned = request.param
+    # What the engine says once a preset has stated its values; without it
+    # no dial has a home and a double tap is ignored (asserted below).
+    built.models.params.set_homes({f"macro_{n}": 3000 for n in range(1, 7)})
+    built.settle()
     yield built
     built.close()
 

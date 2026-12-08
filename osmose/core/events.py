@@ -173,6 +173,19 @@ class ValuesChanged(Event):
 
 
 @dataclass(frozen=True)
+class Homes(Event):
+    """What each control held when the loaded preset LOADED, WHOLE.
+
+    A replacement, not a merge: empty means nothing is known — the name has
+    just changed and the new preset has not stated its values yet. It is what
+    a double tap on a dial puts back. Preset-scoped parameters only; an
+    instrument-wide one has no per-preset value to return to.
+    """
+
+    values: dict[str, int]
+
+
+@dataclass(frozen=True)
 class LabelsChanged(Event):
     """The per-preset control names, WHOLE. Replacement, not a merge.
 
@@ -637,6 +650,8 @@ class EngineSnapshot:
     reading: bool = False
     stale: dict[str, bool] = field(default_factory=dict)
     values: dict[str, Reading] = field(default_factory=dict)
+    #: See `Homes`.
+    homes: dict[str, int] = field(default_factory=dict)
     labels: dict[str, str] = field(default_factory=dict)
     preset_name: str = ""
     author: str = ""

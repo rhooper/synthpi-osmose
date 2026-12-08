@@ -198,8 +198,14 @@ drag is the CONTROL.**
 **Two taps beside the drag** (2026-12-07, the owner's request). A tap on the
 ring — between the hub and the rim, where the arc is drawn — sets the value at
 that angle; the gap at the bottom goes to the nearer end, and the hub does
-nothing. A double tap anywhere on the knob restores `home`, the parameter's
-declared default (`Row.home`, -1 where none is known, and then it is ignored).
+nothing. A double tap anywhere on the knob restores `home`: what the control
+held when the loaded preset LOADED, never the parameter table's default (the
+owner's correction, 2026-12-08 — a macro's table default is 50%, which is no
+preset's setting). The engine states it (`Homes`) from the cached recall dump
+at the tap and from the configuration that answers the preset change; the
+idle poll and anything after a touch may not move it. -1 where none is known
+— the preset has not answered yet, or the parameter is instrument-wide — and
+then the double tap is ignored.
 The single tap acts at once and is not held back to wait for a second, so a
 double tap on the ring sets and then restores. `ValueWell` has neither.
 

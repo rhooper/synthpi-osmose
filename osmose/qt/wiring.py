@@ -235,6 +235,7 @@ class Wiring:
         params.set_slider_macro(snapshot.slider_macro)
         params.apply({param_id: reading.value
                       for param_id, reading in snapshot.values.items()})
+        params.set_homes(dict(snapshot.homes))
 
         current.set_identity(name=snapshot.preset_name, author=snapshot.author,
                              tags=snapshot.tags)
@@ -347,6 +348,10 @@ class Wiring:
         """
         self._models.params.apply({param_id: reading.value
                                    for param_id, reading in event.values.items()})
+
+    def _on_homes(self, event: ev.Homes) -> None:
+        """What a double tap on each dial restores: the preset as it loaded."""
+        self._models.params.set_homes(dict(event.values))
 
     def _on_labels(self, event: ev.LabelsChanged) -> None:
         self._models.params.apply_labels(dict(event.labels))
@@ -762,6 +767,7 @@ class Wiring:
         ev.ClockState: _on_clock,
         ev.LooperState: _on_looper,
         ev.ValuesChanged: _on_values,
+        ev.Homes: _on_homes,
         ev.LabelsChanged: _on_labels,
         ev.SliderMacro: _on_slider,
         ev.Stale: _on_stale,

@@ -106,6 +106,9 @@ class Deriver:
         self._map = param_map
         self.values: dict[str, int] = {p.id: p.default for p in param_map.params}
         self.labels: dict[str, str] = {}
+        #: What each control held as the loaded preset LOADED; a parameter
+        #: missing from it has no home, and a double tap on it does nothing.
+        self.homes: dict[str, int] = {}
         self.slider_macro: str = ""
 
     # ── The FX algorithm, which renames and disables its neighbours ──────
@@ -213,7 +216,7 @@ class Deriver:
                       or param.category),
             linked=param.id == self.slider_macro,
             bits=param.bits,
-            home=param.default,
+            home=self.homes.get(param.id, -1),
             # `matches` crosses to QML because the DELEGATE has to answer the
             # same question this file does — which option a device value is
             # sitting on — and a rule the model applied and the drawing did not
