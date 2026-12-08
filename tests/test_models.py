@@ -705,7 +705,7 @@ def test_the_roles_are_the_control_contract(params):
     names = {bytes(v).decode() for v in params.pageModel("fx").roleNames().values()}
     assert names == {"paramId", "label", "widget", "lo", "hi", "value",
                      "centred", "provisional", "unused", "display", "category",
-                     "linked", "options", "answered", "bits"}
+                     "linked", "options", "answered", "bits", "home"}
 
 
 def test_the_macro_page_has_a_model_even_though_it_has_no_tab(params):

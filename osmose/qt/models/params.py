@@ -80,6 +80,7 @@ class PageModel(QAbstractListModel):
     Options = Qt.UserRole + 13
     Answered = Qt.UserRole + 14
     Bits = Qt.UserRole + 15
+    Home = Qt.UserRole + 16
 
     #: Role → the name a delegate reads it by. These names ARE the control
     #: contract (§8.4) and `test_controls.py` asserts the three forms declare
@@ -89,7 +90,7 @@ class PageModel(QAbstractListModel):
         Hi: b"hi", Value: b"value", Centred: b"centred",
         Provisional: b"provisional", Unused: b"unused", Display: b"display",
         Category: b"category", Linked: b"linked", Options: b"options",
-        Answered: b"answered", Bits: b"bits",
+        Answered: b"answered", Bits: b"bits", Home: b"home",
     }
 
     #: Roles the DELEGATE uses and the control never sees. `paramId` says which
@@ -194,6 +195,8 @@ class PageModel(QAbstractListModel):
             return self._answered.get(row.id, False)
         if role == self.Bits:
             return row.bits
+        if role == self.Home:
+            return row.home
         return None
 
     # ── Reading it from Python ───────────────────────────────────────────

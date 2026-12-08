@@ -74,6 +74,10 @@ class Row:
     #: has right and the drawing never asks for again.
     bits: int = 7
     options: list[dict] = field(default_factory=list)
+    #: Where a double-tap puts the control: the parameter's DECLARED default,
+    #: off `Param.default`. Structural, like `bits`. -1 is "none known", and
+    #: a control holding it ignores the double-tap.
+    home: int = -1
 
     def with_value(self, value: int) -> Row:
         """The same row holding a different number.
@@ -85,7 +89,8 @@ class Row:
         """
         return Row(self.id, self.label, self.widget, self.lo, self.hi, value,
                    self.centred, self.provisional, self.unused, self.display,
-                   self.category, self.linked, self.bits, self.options)
+                   self.category, self.linked, self.bits, self.options,
+                   self.home)
 
 
 class Deriver:
@@ -208,6 +213,7 @@ class Deriver:
                       or param.category),
             linked=param.id == self.slider_macro,
             bits=param.bits,
+            home=param.default,
             # `matches` crosses to QML because the DELEGATE has to answer the
             # same question this file does — which option a device value is
             # sitting on — and a rule the model applied and the drawing did not

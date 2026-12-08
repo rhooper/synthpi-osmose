@@ -55,6 +55,7 @@ Loader {
             unused: slot.model.unused
             display: slot.model.display
             bits: slot.model.bits
+            home: slot.model.home
             options: slot.model.options
             category: slot.model.category
             linked: slot.model.linked
@@ -79,6 +80,7 @@ Loader {
             unused: slot.model.unused
             display: slot.model.display
             bits: slot.model.bits
+            home: slot.model.home
             options: slot.model.options
             category: slot.model.category
             linked: slot.model.linked
@@ -103,6 +105,7 @@ Loader {
             unused: slot.model.unused
             display: slot.model.display
             bits: slot.model.bits
+            home: slot.model.home
             options: slot.model.options
             category: slot.model.category
             linked: slot.model.linked
@@ -127,6 +130,7 @@ Loader {
             unused: slot.model.unused
             display: slot.model.display
             bits: slot.model.bits
+            home: slot.model.home
             options: slot.model.options
             category: slot.model.category
             linked: slot.model.linked

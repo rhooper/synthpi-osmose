@@ -53,6 +53,10 @@ Item {
     // STRUCTURAL — it never changes for a parameter — so it rides in the
     // initial data rather than being derived per repaint.
     property int bits: 7
+    // Where a double-tap puts the control: the parameter's declared default.
+    // -1 is "none known" — a form built by hand, outside a ControlSlot — and
+    // a form holding it ignores the double-tap.
+    property int home: -1
     property var options: []             // [{ id, label, value, tint }]
 
     // ── What is known about what it holds ────────────────────────────────
