@@ -1093,6 +1093,83 @@ def test_only_the_answering_dump_is_kept(panel):
 
 
 ################################################################################
+# The homes — what a double tap on a dial puts back
+#
+# The same rule as the cached dump, for the same reason: a home has to mean
+# WHAT THIS PRESET LOADS AS, so it is taken from the cache or from the dump
+# that answers the preset change, and never from anything after a touch.
+################################################################################
+
+def homes(panel) -> dict:
+    return panel.snapshot.homes
+
+
+def test_the_dump_answering_a_recall_states_the_homes(panel):
+    known(panel.store, 30, 7, "alenvers")
+    panel.engine.recall(30, 7)
+    panel.deliver(valued_messages("alenvers"))
+
+    assert homes(panel).get("macro_1") == panel.value("macro_1")
+    assert homes(panel)["macro_1"] != panel.engine._map.by_id("macro_1").default, \
+        "the fixture's value is the YAML default, so this test proves nothing"
+
+
+def test_a_touched_control_keeps_its_home(panel):
+    known(panel.store, 30, 7, "alenvers")
+    panel.engine.recall(30, 7)
+    panel.deliver(valued_messages("alenvers"))
+    home = homes(panel)["macro_1"]
+
+    panel.engine.set_value("macro_1", 40)
+    poll_is_due(panel)
+    panel.deliver(valued_messages("alenvers", value=3))
+
+    assert homes(panel)["macro_1"] == home
+
+
+def test_the_idle_poll_cannot_move_a_home(panel):
+    """A knob turned on the INSTRUMENT never passes `note_user_send`, so the
+    poll that reports it would otherwise be taken for the preset's own state."""
+    known(panel.store, 30, 7, "alenvers")
+    panel.engine.recall(30, 7)
+    panel.deliver(valued_messages("alenvers"))
+    home = homes(panel)["macro_1"]
+
+    poll_is_due(panel)
+    panel.deliver(valued_messages("alenvers", value=3))
+
+    assert panel.value("macro_1") != home, "the poll's value never arrived"
+    assert homes(panel)["macro_1"] == home
+
+
+def test_a_second_recall_has_its_homes_at_the_tap(panel):
+    """From the cache, before the device answers."""
+    known(panel.store, 30, 7, "alenvers")
+    known(panel.store, 30, 8, "other")
+    panel.engine.recall(30, 7)
+    panel.deliver(valued_messages("alenvers"))
+    home = homes(panel)["macro_1"]
+    panel.engine.recall(30, 8)
+    panel.deliver(valued_messages("other", value=3), dt=1.5)
+    assert homes(panel)["macro_1"] != home
+
+    panel.engine.recall(30, 7)
+
+    assert homes(panel)["macro_1"] == home
+
+
+def test_a_new_name_drops_the_homes_until_its_values_arrive(panel):
+    known(panel.store, 30, 7, "alenvers")
+    panel.engine.recall(30, 7)
+    panel.deliver(valued_messages("alenvers"))
+    assert homes(panel)
+
+    panel.deliver(announcement_messages("never seen"), dt=1.5)
+
+    assert homes(panel) == {}
+
+
+################################################################################
 # ...and the announcement must not spend what the config needs
 #
 # A preset load is TWO bursts, and v1 took the recall's slot and its clean flag

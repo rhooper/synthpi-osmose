@@ -779,8 +779,8 @@ Control {
     // holds the reading the tap would be changing. The gap at the bottom of
     // the sweep belongs to whichever end is nearer.
     //
-    // A DOUBLE TAP ANYWHERE ON THE CAP GOES `home` — the parameter's declared
-    // default. A double tap on the ring therefore sets and then restores,
+    // A DOUBLE TAP ANYWHERE ON THE CAP GOES `home` — what the control held
+    // when the loaded preset loaded. A double tap on the ring therefore sets and then restores,
     // which costs one extra value on the wire and no delay on the single tap:
     // waiting out the double-tap interval before acting on a single one would
     // put a third of a second between a finger and a sound.

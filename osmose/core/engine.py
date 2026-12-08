@@ -73,6 +73,7 @@ from .events import (
     EventBus,
     FormulaRead,
     FormulaWrite,
+    Homes,
     KeyboardState,
     LabelsChanged,
     LibraryChanged,
@@ -221,6 +222,10 @@ class Engine:
         # costs one movement of the knobs and not two, which is the entire
         # payoff of keeping each preset's dump.
         self._values: dict = {}
+        #: What each preset-scoped control held as the loaded preset LOADED,
+        #: and whether the next clean dump may still say so — see `_note_homes`.
+        self._homes: dict[str, int] = {}
+        self._homes_armed = True
         self._labels: dict[str, str] = {}
         self._name = ""
         self._author = ""
@@ -1308,7 +1313,11 @@ class Engine:
         cached = self._store.snapshot_for(bank, program)
         if cached:
             remembered = dump_from_snapshot(cached)
-            self._publish_values(values_from_dump(remembered, self._map))
+            as_loaded = values_from_dump(remembered, self._map)
+            self._publish_values(as_loaded)
+            # THE CACHE IS "AS IT LOADS" BY ITS OWN RULE, so it is the homes
+            # outright — no question of whether anything has been touched.
+            self._note_homes(as_loaded)
             note("values")
             # THE PATCH VIEW IS NOT ON THE CRITICAL PATH AND MUST NOT BE ON IT:
             # `patch_from_dump` is 0.15 ms on a Mac and 9.42 ms on the Pi, which
@@ -1525,7 +1534,16 @@ class Engine:
         cleared: dict[str, bool] = {}
 
         if Facet.VALUES in facets:
-            self._publish_values(values_from_dump(dump, self._map))
+            stated = values_from_dump(dump, self._map)
+            self._publish_values(stated)
+            if self._homes_armed and self._conversation.clean_since_identity:
+                self._note_homes(stated)
+            if dump.matrix:
+                # The configuration has spoken, so every later dump is the
+                # idle poll: it reports whatever a hand has done since,
+                # including on the instrument's own knobs, which never pass
+                # `note_user_send`.
+                self._homes_armed = False
         if Facet.NAME in facets:
             self._publish_identity(name=dump.preset_name)
             cleared["name"] = False
@@ -3246,6 +3264,28 @@ class Engine:
         self._values.update(moved)
         self.events.publish(ValuesChanged(values=dict(moved)))
 
+    def _note_homes(self, stated: dict) -> None:
+        """These readings are the loaded preset AS IT LOADS: keep them as the
+        value a double tap on each dial restores.
+
+        Read back out of `_values`, after `_publish_values`, so a home is at
+        the resolution the control is HELD at — a seven-bit reading of a
+        fourteen-bit macro is widened there and nowhere else.
+        """
+        homes = dict(self._homes)
+        for pid in stated:
+            reading = self._values.get(pid)
+            if reading is None or self._map.by_id(pid).scope != "preset":
+                continue
+            homes[pid] = reading.value
+        self._publish_homes(homes)
+
+    def _publish_homes(self, homes: dict[str, int]) -> None:
+        if homes == self._homes:
+            return
+        self._homes = dict(homes)
+        self.events.publish(Homes(values=dict(homes)))
+
     def _publish_labels(self, labels: dict[str, str]) -> None:
         if labels == self._labels:
             return
@@ -3269,6 +3309,9 @@ class Engine:
             # ribbon` now carries on every `Ribbon` it sends, so wiring can
             # ask instead of re-deriving it from a latch of its own.
             self._conversation.identity_changed()
+            # ...and the homes described the preset just left.
+            self._homes_armed = True
+            self._publish_homes({})
             # A DIFFERENT SOUND IS LOADED, SO WHAT WE WROTE INTO THE LAST ONE
             # IS NO LONGER A CLAIM ABOUT ANYTHING. `(13, 13)` means
             # `Direct1 -> OscFilF1` in every preset and means something
@@ -3416,7 +3459,8 @@ class Engine:
             connected=self._connected, port_name=self._port_name,
             identity=self._identity, dsp_usage=dict(self._dsp_usage),
             reading=self._reading, stale=dict(self._stale),
-            values=dict(self._values), labels=dict(self._labels),
+            values=dict(self._values), homes=dict(self._homes),
+            labels=dict(self._labels),
             preset_name=self._name, author=self._author, tags=self._tags,
             slider_macro=self._slider_macro, ribbon=dict(self._ribbon),
             patch=dict(self._patch), clock=self._clock_state,

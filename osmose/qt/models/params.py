@@ -326,7 +326,7 @@ class PageModel(QAbstractListModel):
         if moved:
             self.dataChanged.emit(self.index(0, 0),
                                   self.index(len(self._rows) - 1, 0),
-                                  self.INFLUENCED + [self.Value])
+                                  self.INFLUENCED + [self.Value, self.Home])
 
     def _wanted(self) -> list:
         """The parameters this model shows, in the page's declared order.
@@ -643,6 +643,19 @@ class Params(QObject):
             return
         self._deriver.labels = dict(labels)
         self._resync_pages()
+
+    def set_homes(self, homes: dict[str, int]) -> None:
+        """What each control held as the loaded preset loaded, WHOLE — the
+        value a double tap on a dial restores. Clamped as `apply` clamps."""
+        clamped = {}
+        for param_id, value in homes.items():
+            if param_id not in self._deriver.values:
+                continue
+            param = self._map.by_id(param_id)
+            clamped[param_id] = max(param.lo, min(param.hi, int(value)))
+        if clamped != self._deriver.homes:
+            self._deriver.homes = clamped
+            self._resync_pages()
 
     def set_slider_macro(self, macro: int | None) -> None:
         """Which macro the Osmose's own slider drives, or None.
