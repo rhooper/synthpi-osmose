@@ -2347,3 +2347,54 @@ is its successor), `probe_favourite.py`,
   (`test_a_front_panel_preset_change_mid_apply_aborts`). **What neither check
   covers:** a front-panel change to a DIFFERENT preset that carries the SAME
   name, which a comparison of names cannot see.
+
+### A SAVE ON THE OSMOSE WRITES THE SLOT THE EDIT WAS LOADED OVER
+
+- **A SAVE ON THE OSMOSE WRITES THE SLOT THE EDIT WAS LOADED OVER.** Found
+  2026-12-08, firmware 10.52. `rhodes` 0.8 had been loaded over factory
+  `strikey` (bank 34, program 68) by `load_matrix_patch.py` and saved from the
+  instrument's own panel the day before. A recall of 34:68 then answered with
+  the name `strikey`, 67 cells where the capture in osmose-data has 64, the
+  eleven cells of the patch and formula A' filled in — after recalling two
+  other presets in between, after a power cycle, and when selected on the
+  instrument with nothing sent from here. The name, the control text, the six
+  macro values and all 18 formulas the factory patch uses were unchanged.
+
+  Repaired the same day: the eleven cells written back from the capture, A'
+  overwritten with the block read from an untouched formula (selector 26), the
+  owner saved again, and a recall of another preset and then 34:68 read back
+  identical to the capture. The next patch was written over a loaded USER
+  preset with no recall and DUPLICATED on the panel: the new slot held it
+  across a reload, and 34:68 was still factory.
+
+  **What this does not establish:** which panel action wrote the factory slot
+  (the owner's account was "save (duplicate)"), or whether any MIDI recall
+  reaches a user preset — none has been tried outside banks 30-34.
+
+### A CONFIG POKE THAT RETYPES A FILTER SLOT TAKES ON ONE DSP OF THREE
+
+- **A CONFIG POKE THAT RETYPES A FILTER SLOT TAKES ON ONE DSP OF THREE.**
+  Measured on the keys 2026-12-07, firmware 10.52, with `rhodes` 0.3 over
+  `tine`: a stream-20 poke retyping an oscillator-filter slot read back
+  correct, and played from the keyboard two notes in three were silent and
+  one note of every triad. Twelve notes of twelve had sounded when injected as
+  channel-1 note-ons, because those all land on the one DSP that took the
+  change — so an injected test passes on a patch that is two-thirds dead.
+  Fifteen notes on fifteen member channels is the test that shows it (6 of 15
+  dead on 0.3, none on 0.6). `rhodes` 0.5 onward writes cells and formulas
+  only. **Not measured:** whether the 24 ids the CONFIG editor writes behave
+  the same way; none of them retypes a slot that a loaded patch routes through.
+
+### A NEW NAME IS ANSWERED WITH A DUMP, AND A DUMP MOVES THE MATRIX CURSOR
+
+- **A NEW NAME IS ANSWERED WITH A DUMP, AND A DUMP MOVES THE MATRIX CURSOR.**
+  2026-12-07, writing `scripts/load_matrix_patch.py`. With the preset name
+  sent ahead of the cells, two or three cells of nine landed nowhere on every
+  attempt: the instrument answers a name with a whole configuration, and the
+  row and column are a cursor its own dumps move. Two more losses the same
+  afternoon, each named by the read-back: bursts of 24 messages at 60 ms lost
+  whatever was in the second burst, and a burst that ended between a cell's
+  column and its value lost that value. The loader sends formulas, config,
+  cells and then the name; a burst is one cell or two pokes at 120 ms and
+  never ends inside a write; and a patch that does not read back whole is
+  sent again, out loud, up to three times.

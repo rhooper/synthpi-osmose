@@ -250,6 +250,17 @@ python3 scripts/clean_loop_capture.py summary keyboard-mpe-globalbend-haken  # o
 python3 scripts/clean_loop_capture.py read FILE --stripped --all   # decode, filtered to only the forbidden traffic
 python3 scripts/clean_loop_capture.py clean FILE --out /tmp/cleaned.json   # writes a NEW file; never the input, never tests/fixtures/
 
+# A DESIGNED PATCH, WRITTEN OVER A BASE PRESET through the running panel's
+# control socket (forward the Pi's with `ssh -N -L ./o.ctl:/run/osmose/osmose.ctl`
+# — a RELATIVE local path needs the `./`, and keep it short: 104 bytes).
+# Formulas are copied from ../osmose-data at run time. Recalling the base undoes it.
+python3 scripts/load_matrix_patch.py plan scripts/patches/rhodes.json   # NO HARDWARE — what would be sent
+python3 scripts/load_matrix_patch.py load scripts/patches/rhodes.json --socket ./o.ctl   # recall base, write, READ BACK
+python3 scripts/load_matrix_patch.py undo scripts/patches/rhodes.json --socket ./o.ctl   # recall the base
+python3 scripts/load_matrix_patch.py plan scripts/patches/suitcase.json # ...the Suitcase variant: deep tremolo, both sides
+python3 scripts/record_patch_notes.py play --socket ./o.ctl --out take.wav   # NEEDS THE INSTRUMENT AND EARS OFF: plays, records, measures
+python3 scripts/record_patch_notes.py measure reference.wav            # NO HARDWARE — the same numbers for any one-note recording
+
 python3 scripts/ascii_vendor.py             # grep LIES on HakenMidi.h — make a clean copy FIRST
 python3 scripts/ascii_vendor.py --check     # ...are the copies current?
 
@@ -740,6 +751,15 @@ there, in this order, with what was measured and what it does not cover.
   WHEN THE NAME MOVES.** A name and `s_Mat_Poke` are not enough — the idle
   poll's leftover dump of the SAME preset passes both and describes the moment
   before the recall; and a front-panel change never reaches `recall()`.
+- **A SAVE ON THE OSMOSE WRITES THE SLOT THE EDIT WAS LOADED OVER.** A patch
+  loaded over factory 34:68 and saved on the panel replaced the factory
+  preset, under its old name. Duplicate from a USER preset; verify by recall.
+- **A CONFIG POKE THAT RETYPES A FILTER SLOT TAKES ON ONE DSP OF THREE**, and
+  injected channel-1 notes all land on that one, so every injected test
+  passes. A patch here is cells and formulas only.
+- **A NEW NAME IS ANSWERED WITH A DUMP, AND A DUMP MOVES THE MATRIX CURSOR.**
+  `load_matrix_patch.py` sends the name LAST, one cell or two pokes a burst,
+  and reads everything back.
 
 ## Writing QML
 
