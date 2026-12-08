@@ -1,0 +1,115 @@
+{
+  "name": "suitcase",
+  "version": "0.4",
+  "about": "A Suitcase variant of 'rhodes' 0.8 (same base, same rule: cells and formulas only). The tremolo is the Suitcase's: both sides at a fixed depth, about 62% each and 178 degrees apart at 4.2 Hz, measured. The gain into the overdrive stage was set against recordings of a real 1977 Mark I (the jRhodes3d sample set - a Stage 73 taken direct, so the tine and not the cabinet). NOT matched: bass notes are brighter than the real one when played soft and do not decay while held, and loud notes carry more of harmonics 4-8. A lower low-pass (NegDirect -> OscFilF4 at .20) and a quieter tanh path were both tried and measured no better.",
+  "base": {
+    "bank": 34,
+    "program": 68,
+    "name": "strikey"
+  },
+  "rename": {
+    "name": "suitcase"
+  },
+  "config": {},
+  "formulas": {
+    "24": {
+      "why": "B' - the left side's tremolo: the base's own T, deeper. T itself cannot be rewritten while the base uses it",
+      "from": "34-068",
+      "selector": 20,
+      "set": {
+        "Height W": 60
+      }
+    },
+    "25": {
+      "why": "C' - the right side's tremolo: the base's own U, at a fixed depth whatever macro vi says. Not A', which 'rhodes' uses: a formula a loaded cell names is never rewritten",
+      "from": "34-068",
+      "selector": 21,
+      "set": {
+        "Scale W": 0,
+        "Height W": 60
+      }
+    }
+  },
+  "cells": [
+    {
+      "row": 16,
+      "col": 16,
+      "value": 50,
+      "why": "the modulator at the carrier's own pitch, where the base has it an octave below: 1:1 is the electric piano's bark, a half is hollow"
+    },
+    {
+      "row": 3,
+      "col": 0,
+      "value": 51,
+      "why": "the tanh stage to the output at 2, as 'rhodes' has it. At 1 the loud notes came out BRIGHTER (measured 2026-12-08): the stage is what holds the fundamental up"
+    },
+    {
+      "row": 3,
+      "col": 1,
+      "value": 51,
+      "why": "the tanh stage to the output at 2, as 'rhodes' has it. At 1 the loud notes came out BRIGHTER (measured 2026-12-08): the stage is what holds the fundamental up"
+    },
+    {
+      "row": 4,
+      "col": 0,
+      "value": 51,
+      "why": "the low-pass to the output at 2, where the base has 1: the base is 15-20 dB quieter than the instrument's other pianos"
+    },
+    {
+      "row": 4,
+      "col": 1,
+      "value": 51,
+      "why": "the low-pass to the output at 2, where the base has 1: the base is 15-20 dB quieter than the instrument's other pianos"
+    },
+    {
+      "row": 6,
+      "col": 0,
+      "value": 51,
+      "why": "bank A to the output at 2, where the base has 1: the base is 15-20 dB quieter than the instrument's other pianos"
+    },
+    {
+      "row": 6,
+      "col": 1,
+      "value": 51,
+      "why": "bank A to the output at 2, where the base has 1: the base is 15-20 dB quieter than the instrument's other pianos"
+    },
+    {
+      "row": 7,
+      "col": 0,
+      "value": 49,
+      "dec_hi": 50,
+      "why": "bank B - the struck-bar resonator the base only uses to colour the oscillators - straight to the output at a half: the tine's ting on the attack"
+    },
+    {
+      "row": 7,
+      "col": 1,
+      "value": 49,
+      "dec_hi": 50,
+      "why": "bank B - the struck-bar resonator the base only uses to colour the oscillators - straight to the output at a half: the tine's ting on the attack"
+    },
+    {
+      "row": 16,
+      "col": 1,
+      "value": 25,
+      "why": "the right output's tremolo is C': opposite the left, the same depth"
+    },
+    {
+      "row": 14,
+      "col": 59,
+      "value": 50,
+      "why": "a floor under the tremolo's rate: 4.3 Hz with macro vi at 0, measured. The knob still adds speed"
+    },
+    {
+      "row": 16,
+      "col": 0,
+      "value": 24,
+      "why": "the left output's tremolo is B': as deep as the right"
+    },
+    {
+      "row": 4,
+      "col": 18,
+      "value": 53,
+      "why": "the low-pass into the tanh stage at 4 where the base has 9. At 9 a loud D4 or B4 held level for seconds; at 4 they fall 6 dB in 1.5 s, where a real Mark I falls 7-10. At 2 nothing measurable was gained and soft notes lost 4 dB"
+    }
+  ]
+}
