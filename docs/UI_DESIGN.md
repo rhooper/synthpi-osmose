@@ -195,6 +195,14 @@ A rotary you actually rotate would be a mistake on glass: there is no detent
 under your finger and no centre you can feel. **The rotary is the READOUT, the
 drag is the CONTROL.**
 
+**Two taps beside the drag** (2026-12-07, the owner's request). A tap on the
+ring — between the hub and the rim, where the arc is drawn — sets the value at
+that angle; the gap at the bottom goes to the nearer end, and the hub does
+nothing. A double tap anywhere on the knob restores `home`, the parameter's
+declared default (`Row.home`, -1 where none is known, and then it is ignored).
+The single tap acts at once and is not held back to wait for a second, so a
+double tap on the ring sets and then restores. `ValueWell` has neither.
+
 The knob carries two marks that say different things and neither replaces the
 other: the **pointer** is the precise reading, the **fill arc** is the
 magnitude — which is what a fader gave you for free and a lone pointer cannot.

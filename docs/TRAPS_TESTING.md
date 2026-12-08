@@ -901,4 +901,15 @@ other file would produce a different `#rrggbb`, which is the whole assertion.
   and rebuild. It reads like a packaging bug and is a stale cache: check
   `build/lib` for the missing-on-disk name before touching `pyproject.toml`.
 
+### TWO `QTest.mouseClick`s ARE NEVER A DOUBLE TAP
+
+- **TWO `QTest.mouseClick`s ARE NEVER A DOUBLE TAP.** 2026-12-07, writing
+  `tests/test_dial_taps.py`: two `mouseClick`s at one point on a `KnobDial`
+  fired `TapHandler.onSingleTapped` twice and `onDoubleTapped` never, which
+  reads as the handler being wrong. QTest advances its own event timestamps
+  past the double-click interval after each click, on purpose, so consecutive
+  clicks in a test never merge. `QTest.mouseDClick` is the double. Not
+  measured: a double tap built from `QTest.touchEvent`, which nothing here
+  drives yet.
+
 ---

@@ -46,7 +46,7 @@ source .venv/bin/activate && pip install -r requirements.txt
 python3 -m osmose.qt.app                           # run locally (1280x400 window)
 python3 -m osmose.qt.app --no-midi                 # ...with no instrument; echoes the wire
 python3 -m osmose.qt.app --full                    # ...as the panel runs it
-QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,474: 3,469 pass, 5 skipped — everywhere,
+QT_QPA_PLATFORM=offscreen pytest tests/ -q         # 3,514: 3,509 pass, 5 skipped — everywhere,
                                                     # while SEQ is commented out of osmose.yaml
                                                     # (tests/test_seq_page.py). Nothing skips on
                                                     # the Mac alone any more: the 3D savers' real-
@@ -1233,6 +1233,9 @@ runs it — the config is not the gate, the test is.
 - **A RENAMED QML FILE LIVES ON IN A STALE `build/lib`, and the wheel test
   reads both.** `test_packaging.py` then reports a file "in the wheel but not
   on disk". `rm -rf build`; it is a cache, not a packaging bug.
+- **TWO `QTest.mouseClick`s ARE NEVER A DOUBLE TAP.** QTest moves its own
+  clock past the double-click interval after every click. Use
+  `QTest.mouseDClick`.
 
 ---
 
